@@ -8,3 +8,9 @@ The user explicitly rejects project-specific entity settings as the primary conf
 **Why:** This product is a universal ERP constructor, not a sales-specific application. One record may need multiple independently configured collections of files.
 
 **How to apply:** Prefer a multiple-files field with field-level configuration; a number-generator field with field-level settings; a global ERP VAT default copied into stored record values; and configurable interactive automation steps for selecting related positions/quantities before transfer. Preserve existing transactional allocation, permission, idempotency, numbering and historical VAT safeguards underneath those generic surfaces. This clarification does not itself authorize a destructive migration or immediate refactor: discuss the design first and preserve existing data if implementation is approved.
+
+For multiple files the user wants the existing single-file settings reused per document type, including storage destination and saved filename format, with tags retained.
+
+**Why:** Different document types within the same field need different storage and naming rules; field-wide rules alone are insufficient.
+
+**How to apply:** Configure routing and naming by document type, not by arbitrary tag combinations. Clarify actual file conversion separately from filename formatting rather than promising conversion from a naming template.
