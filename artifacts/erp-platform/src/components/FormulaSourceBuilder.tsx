@@ -171,6 +171,13 @@ export function FormulaSourceBuilder({
     relation.sourceEntityId === draft.entityId || relation.targetEntityId === draft.entityId);
   const projectedFields = draft.pageId == null ? targetFields : targetPageFields;
 
+  // Numeric aggregates over entity fields accept number/percent and LOCAL
+  // formulas only (same rules as the server's local-formula-aggregate): no
+  // external sources, no grouped results, no non-numeric dependencies or cycles.
+  const numericAggregate = ["sum", "average", "min", "max"].includes(draft.aggregate);
+  const valueFieldOptions = draft.pageId == null && numericAggregate
+    ? targetFields.filter((field) => field.isActive && localNumericAggregateField(field.fieldKey, targetFields))
+    : projectedFields;
   const patch = (next: Partial<Draft>) => setDraft((old) => ({ ...old, ...next }));
   const baseReference = (token: string) => {
     const page = /^page:(\d+)\.(.+)$/.exec(token);
@@ -375,7 +382,7 @@ export function FormulaSourceBuilder({
           <Label className="text-xs">{t("fields.formulaValueField", "Поле значения")}</Label>
           <Select value={draft.valueFieldKey} onValueChange={(v) => patch({ valueFieldKey: v })}>
             <SelectTrigger className="h-8"><SelectValue placeholder={t("common.select", "Выберите")} /></SelectTrigger>
-            <SelectContent>{projectedFields.map((field) => {
+            <SelectContent>{valueFieldOptions.map((field) => {
               const key = "fieldKey" in field ? field.fieldKey : "";
               return <SelectItem key={key} value={key}>{ml(field.nameJson) || key}</SelectItem>;
             })}</SelectContent>
@@ -393,4 +400,24 @@ export function FormulaSourceBuilder({
       </Button>
     </div>
   );
+}
+type AggregateFieldShape = { fieldKey: string; fieldType: string; formulaConfigJson?: unknown };
+/** Client mirror of the server rule: may this field be a numeric aggregate value? */
+export function localNumericAggregateField(key: string, fields: readonly AggregateFieldShape[]): boolean {
+  const visiting = new Set<string>();
+  const ok = (k: string): boolean => {
+    if (visiting.has(k)) return false;
+    const f = fields.find((x) => x.fieldKey === k);
+    if (!f) return false;
+    if (f.fieldType === "number" || f.fieldType === "percent") return true;
+    if (f.fieldType !== "function") return false;
+    const c = (f.formulaConfigJson ?? {}) as { expression?: string; sources?: unknown[]; groupResult?: { enabled?: boolean } };
+    if (!c.expression || c.sources?.length || c.groupResult?.enabled) return false;
+    visiting.add(k);
+    const deps = [...c.expression.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]);
+    const result = deps.every(ok);
+    visiting.delete(k);
+    return result;
+  };
+  return ok(key);
 }

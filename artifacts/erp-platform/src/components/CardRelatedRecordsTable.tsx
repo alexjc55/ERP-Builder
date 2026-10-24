@@ -1,27 +1,97 @@
-import type { ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode, type KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   getRecord,
   getEntityRelatedValues,
   useListEntityFields,
   useListEntityRelations,
+  useCreateEntityRecord,
+  useUpdateRecord,
   getListEntityFieldsQueryKey,
   type EntityRecord,
   type Field,
   type PageRelatedValue,
 } from "@workspace/api-client-react";
+import { Plus, Loader2, X, Check, Lock } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { useML, useT } from "@/lib/i18n";
+import { useToast } from "@/hooks/use-toast";
+import { isAutoNumberField } from "@/lib/numberingVat";
+
+/** Scalar types the inline grid edits with a plain input. Everything else stays read-only here. */
+const TEXT_TYPES = new Set(["text", "textarea", "email", "url", "phone"]);
+const NUMBER_TYPES = new Set(["number", "percent"]);
+
+export type RelationDraftInputArgs = {
+  /** The related (child) entity that owns the relation field. */
+  entityId: number;
+  field: Field;
+  value: number | null;
+  onChange: (id: number | null) => void;
+};
+export type RelationRowEditorArgs = {
+  entityId: number;
+  field: Field;
+  record: EntityRecord;
+  currentLinkedId: number | null;
+  display: ReactNode;
+  onChanged: () => void;
+};
+
+type DraftValue = string | number | null;
+type Draft = { key: number; values: Record<string, DraftValue>; error?: string };
+
+function isEmpty(v: unknown) { return v == null || v === ""; }
+
+/** Single-select catalog relation without dependency/page projection: the shared picker supports it as-is. */
+function relationInlineSupported(f: Field) {
+  const c = f.relationConfigJson;
+  return f.fieldType === "relation" && c?.selectionMode !== "multiple" && !c?.relatedPageId
+    && !(f.dependencyConfigJson?.dependsOnFieldKey);
+}
+function scalarInlineSupported(f: Field) {
+  return (TEXT_TYPES.has(f.fieldType) || NUMBER_TYPES.has(f.fieldType)) && !isAutoNumberField(f);
+}
+
+/** Converts input text into the stored scalar; throws on an invalid number. */
+function toStored(f: Field, raw: DraftValue): string | number | null {
+  if (isEmpty(raw)) return null;
+  if (NUMBER_TYPES.has(f.fieldType)) {
+    const n = typeof raw === "number" ? raw : Number(String(raw).trim().replace(/\s/g, "").replace(",", "."));
+    if (!Number.isFinite(n)) throw new Error("NaN");
+    return n;
+  }
+  return String(raw);
+}
+
+function errStatus(e: unknown) { return (e as { status?: number } | null)?.status; }
+function errText(e: unknown): string | undefined {
+  const data = (e as { data?: { error?: unknown } } | null)?.data;
+  if (data && typeof data.error === "string") return data.error;
+  return e instanceof Error ? e.message : undefined;
+}
 
 /**
  * Embedded related-records table for a card "relatedTable" block. Records are
  * fetched one by one through getRecord, so the server's record-level
  * authorization decides what is shown; denied records are counted, never
  * rendered. Columns are limited to fields the viewer may see on the related
- * entity. Linking/creating is done by the relation field's own picker above.
+ * entity.
+ *
+ * When `editable` is set and a saved parent record exists, the table becomes a
+ * small grid: scalar text/number cells save in place (expectedVersion CAS), and
+ * draft rows create child records with the back-reference to the parent sent
+ * atomically in relationSelections. Relation cells use the caller's shared
+ * pickers (render props); unsupported field types remain read-only and a
+ * required unsupported field disables inline adding (use the full form).
  */
-export function CardRelatedRecordsTable({ entityId, field, relatedEntityIdHint, ids, columns, renderValue, refreshKey = 0 }: {
+export function CardRelatedRecordsTable({
+  entityId, field, relatedEntityIdHint, ids, columns, renderValue, refreshKey = 0,
+  editable = false, parentRecordId = null, onChanged, renderRelationDraftInput, renderRelationRowEditor,
+}: {
   entityId: number;
   field: Field;
   relatedEntityIdHint?: number;
@@ -30,10 +100,19 @@ export function CardRelatedRecordsTable({ entityId, field, relatedEntityIdHint, 
   /** Bumped by the form after link changes / linked-record saves to reload values. */
   refreshKey?: number;
   renderValue: (field: Field, value: unknown) => ReactNode;
+  /** The card mode allows writing (edit mode, not view-only). Permissions are still checked here. */
+  editable?: boolean;
+  /** Saved parent record id; inline editing is never offered without it. */
+  parentRecordId?: number | null;
+  /** Called after a child record was created/updated so the form reloads links. */
+  onChanged?: () => void;
+  renderRelationDraftInput?: (args: RelationDraftInputArgs) => ReactNode;
+  renderRelationRowEditor?: (args: RelationRowEditorArgs) => ReactNode;
 }) {
   const t = useT();
   const ml = useML();
-  const { fieldAccess } = useAuth();
+  const { toast } = useToast();
+  const { fieldAccess, canRecord } = useAuth();
   const { data: relations = [] } = useListEntityRelations(entityId);
   const relationId = field.relationConfigJson?.relationId;
   const relation = relations.find(r => r.id === relationId);
@@ -76,11 +155,123 @@ export function CardRelatedRecordsTable({ entityId, field, relatedEntityIdHint, 
     },
   });
 
+  // ---- Inline editing capability (computed, never assumed) ----
+  // The child's back-reference to the parent: the related entity's field on the same relation.
+  const backField = useMemo(() => {
+    if (relationId == null || relatedEntityId == null || relatedEntityId === entityId) return undefined;
+    return relFields.find(f => f.isActive && f.fieldType === "relation" && f.relationConfigJson?.relationId === relationId);
+  }, [relFields, relationId, relatedEntityId, entityId]);
+  const parentReady = editable && parentRecordId != null && relatedEntityId != null;
+  const cellEditable = (c: Field) => fieldAccess(c, relatedEntityId as number) === "edit" && c.fieldKey !== backField?.fieldKey
+    && (scalarInlineSupported(c) || (relationInlineSupported(c) && !!renderRelationDraftInput));
+  const draftCols = parentReady ? cols.filter(cellEditable) : [];
+  const blockingRequired = parentReady
+    ? relFields.filter(f => f.isActive && f.isRequired && f.fieldKey !== backField?.fieldKey
+        && !isAutoNumberField(f) && !["function", "lookup", "created_at", "activity"].includes(f.fieldType)
+        && !draftCols.some(c => c.fieldKey === f.fieldKey))
+    : [];
+  const canCreate = parentReady && !!backField && canRecord(relatedEntityId as number, "create");
+  const canAdd = canCreate && draftCols.length > 0 && blockingRequired.length === 0;
+  const canUpdate = parentReady && canRecord(relatedEntityId as number, "update");
+
+  const createMutation = useCreateEntityRecord();
+  const updateMutation = useUpdateRecord();
+  const createRef = useRef(createMutation.mutateAsync);
+  createRef.current = createMutation.mutateAsync;
+  const updateRef = useRef(updateMutation.mutateAsync);
+  updateRef.current = updateMutation.mutateAsync;
+  const onChangedRef = useRef(onChanged);
+  onChangedRef.current = onChanged;
+
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [saving, setSaving] = useState(false);
+  const draftSeq = useRef(0);
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const [cellEdit, setCellEdit] = useState<{ recordId: number; fieldKey: string; value: string } | null>(null);
+  const [cellPending, setCellPending] = useState<string | null>(null);
+
+  const addDraft = () => {
+    const key = ++draftSeq.current;
+    setDrafts(d => [...d, { key, values: {} }]);
+    const first = draftCols.find(c => c.fieldType !== "relation");
+    if (first) setFocusKey(`${key}:${first.fieldKey}`);
+  };
+  const setDraftValue = (key: number, fieldKey: string, v: DraftValue) =>
+    setDrafts(d => d.map(x => x.key === key ? { ...x, error: undefined, values: { ...x.values, [fieldKey]: v } } : x));
+  const removeDraft = (key: number) => setDrafts(d => d.filter(x => x.key !== key));
+
+  const saveDrafts = async () => {
+    if (!canAdd || !backField || parentRecordId == null || relatedEntityId == null) return;
+    setSaving(true);
+    let created = 0;
+    const remaining: Draft[] = [];
+    for (const d of drafts) {
+      if (draftCols.every(c => isEmpty(d.values[c.fieldKey]))) continue; // untouched rows are dropped
+      try {
+        const valuesJson: Record<string, unknown> = {};
+        const relationSelections = [{ fieldKey: backField.fieldKey, linkedRecordIds: [parentRecordId] }];
+        for (const c of draftCols) {
+          const v = d.values[c.fieldKey];
+          if (c.fieldType === "relation") { if (typeof v === "number") relationSelections.push({ fieldKey: c.fieldKey, linkedRecordIds: [v] }); continue; }
+          let stored: string | number | null;
+          try { stored = toStored(c, v ?? null); } catch {
+            throw new Error(`${ml(c.nameJson)}: ${t("cards.inlineBadNumber", "введите число")}`);
+          }
+          if (stored != null) valuesJson[c.fieldKey] = stored;
+        }
+        const missing = draftCols.filter(c => c.isRequired && isEmpty(d.values[c.fieldKey]));
+        if (missing.length) throw new Error(`${t("cards.inlineRequired", "Заполните")}: ${missing.map(c => ml(c.nameJson)).join(", ")}`);
+        // Creation and the parent link are one atomic request: no create-then-link.
+        await createRef.current({ entityId: relatedEntityId, data: { valuesJson, relationSelections } });
+        created += 1;
+      } catch (e) {
+        remaining.push({ ...d, error: errText(e) || t("records.relatedCreateFailed", "Не удалось создать запись") });
+      }
+    }
+    setDrafts(remaining);
+    setSaving(false);
+    if (created) {
+      toast({ title: `${t("cards.inlineCreated", "Добавлено строк")}: ${created}` });
+      onChangedRef.current?.();
+      void query.refetch();
+    }
+  };
+
+  const commitCell = async (rec: EntityRecord, c: Field) => {
+    if (!cellEdit || cellEdit.recordId !== rec.id || cellEdit.fieldKey !== c.fieldKey) return;
+    const prev = (rec.valuesJson as Record<string, unknown>)?.[c.fieldKey];
+    let stored: string | number | null;
+    try { stored = toStored(c, cellEdit.value); } catch {
+      toast({ variant: "destructive", title: t("cards.inlineBadNumber", "введите число") });
+      return;
+    }
+    setCellEdit(null);
+    if ((prev ?? null) === stored || (isEmpty(prev) && stored == null)) return;
+    const k = `${rec.id}:${c.fieldKey}`;
+    setCellPending(k);
+    try {
+      await updateRef.current({ id: rec.id, data: { valuesJson: { [c.fieldKey]: stored }, expectedVersion: rec.version } });
+      onChangedRef.current?.();
+    } catch (e) {
+      toast({
+        variant: "destructive",
+        title: errStatus(e) === 409
+          ? t("collaboration.conflict", "Данные изменились на сервере")
+          : t("records.updateError", "Не удалось сохранить"),
+        description: errStatus(e) === 409 ? t("cards.inlineConflictReloaded", "Строка перезагружена, повторите изменение.") : errText(e),
+      });
+    } finally {
+      setCellPending(null);
+      void query.refetch();
+    }
+  };
+
   if (relatedEntityId == null) return null;
   const loading = fieldsLoading || (ids.length > 0 && query.isLoading);
+  const projected = (rec: EntityRecord, c: Field) => query.data?.projections.get(`${rec.id}:${c.fieldKey}`);
   const cell = (rec: EntityRecord, c: Field): ReactNode => {
     if (c.fieldType === "relation" || c.fieldType === "lookup") {
-      const p = query.data?.projections.get(`${rec.id}:${c.fieldKey}`);
+      const p = projected(rec, c);
       const meta = query.data?.projectedTypes.get(c.fieldKey);
       if (!p || (p.linkedRecordId == null && !p.linkedRecordIds?.length)) return renderValue(c, null);
       if (p.linkedRecordIds && p.linkedRecordIds.length > 1) return String(p.linkedRecordIds.length);
@@ -89,47 +280,183 @@ export function CardRelatedRecordsTable({ entityId, field, relatedEntityIdHint, 
     return renderValue(c, (rec.valuesJson as Record<string, unknown> | undefined)?.[c.fieldKey]);
   };
 
+  const editableCell = (rec: EntityRecord, c: Field): ReactNode => {
+    const display = cell(rec, c);
+    if (!canUpdate || !cellEditable(c)) return display;
+    const raw = (rec.valuesJson as Record<string, unknown> | undefined)?.[c.fieldKey];
+    if (c.fieldType === "relation") {
+      const p = projected(rec, c);
+      const linked = p?.linkedRecordId ?? null;
+      if (!renderRelationRowEditor || (c.lockAfterCreate && linked != null)) return display;
+      return renderRelationRowEditor({ entityId: relatedEntityId, field: c, record: rec, currentLinkedId: linked, display,
+        onChanged: () => { onChangedRef.current?.(); void query.refetch(); } });
+    }
+    if (c.lockAfterCreate && !isEmpty(raw)) return display;
+    const k = `${rec.id}:${c.fieldKey}`;
+    if (cellPending === k) return <span className="inline-flex items-center gap-1.5 text-slate-400"><Loader2 className="h-3 w-3 animate-spin" />{display}</span>;
+    if (cellEdit?.recordId === rec.id && cellEdit.fieldKey === c.fieldKey) {
+      return (
+        <Input
+          autoFocus
+          value={cellEdit.value}
+          inputMode={NUMBER_TYPES.has(c.fieldType) ? "decimal" : undefined}
+          className={`h-8 px-2 text-sm ${NUMBER_TYPES.has(c.fieldType) ? "text-end tabular-nums" : ""}`}
+          aria-label={ml(c.nameJson)}
+          data-testid={`input-related-cell-${field.fieldKey}-${rec.id}-${c.fieldKey}`}
+          onChange={e => setCellEdit({ recordId: rec.id, fieldKey: c.fieldKey, value: e.target.value })}
+          onBlur={() => void commitCell(rec, c)}
+          onKeyDown={e => {
+            if (e.key === "Enter") { e.preventDefault(); void commitCell(rec, c); }
+            if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setCellEdit(null); }
+          }}
+        />
+      );
+    }
+    return (
+      <button
+        type="button"
+        className="-mx-1 block w-[calc(100%+0.5rem)] min-h-[1.5rem] rounded px-1 text-start hover:bg-blue-50/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
+        title={t("records.clickToEdit", "Нажмите, чтобы изменить")}
+        data-testid={`button-edit-related-cell-${field.fieldKey}-${rec.id}-${c.fieldKey}`}
+        onClick={() => setCellEdit({ recordId: rec.id, fieldKey: c.fieldKey, value: raw == null ? "" : String(raw) })}
+      >
+        {isEmpty(raw) ? <span className="text-slate-300">—</span> : display}
+      </button>
+    );
+  };
+
+  const onDraftKey = (e: KeyboardEvent<HTMLInputElement>, d: Draft) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    // Enter in the last draft row starts the next row: fast multi-line entry.
+    if (drafts[drafts.length - 1]?.key === d.key) addDraft();
+  };
+
+  const colCount = Math.max(1, cols.length) + (drafts.length ? 1 : 0);
+  const showEmpty = !loading && !query.isError && (query.data?.records.length ?? 0) === 0 && drafts.length === 0;
+
   return (
-    <div className="min-w-0 overflow-x-auto rounded-md border border-slate-200" data-testid={`table-related-${field.fieldKey}`}>
-      <table className="w-full text-sm">
-        <thead className="bg-slate-50">
-          <tr>
-            {cols.map(c => (
-              <th key={c.id} className="whitespace-nowrap px-3 py-2 text-start text-xs font-semibold text-slate-500">{ml(c.nameJson)}</th>
+    <div className="min-w-0 rounded-md border border-slate-200" data-testid={`table-related-${field.fieldKey}`}>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-slate-50">
+            <tr>
+              {cols.map(c => (
+                <th key={c.id} className={`whitespace-nowrap px-3 py-2 text-start text-xs font-semibold text-slate-500 ${NUMBER_TYPES.has(c.fieldType) ? "text-end" : ""}`}>
+                  {ml(c.nameJson)}
+                  {parentReady && c.isRequired && draftCols.includes(c) && <span className="ms-0.5 text-red-500">*</span>}
+                </th>
+              ))}
+              {drafts.length > 0 && <th className="w-8" />}
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              [0, 1].map(i => (
+                <tr key={i} className="border-t border-slate-100">
+                  {cols.map(c => <td key={c.id} className="px-3 py-2"><Skeleton className="h-4 w-full" /></td>)}
+                </tr>
+              ))
+            ) : query.isError ? (
+              <tr><td colSpan={colCount} className="px-3 py-3 text-sm text-red-600">
+                {t("cards.relatedLoadError", "Не удалось загрузить связанные записи.")}{" "}
+                {query.error instanceof Error ? <span className="text-xs text-red-500">{query.error.message} </span> : null}
+                <button type="button" className="underline" onClick={() => void query.refetch()} data-testid={`button-retry-related-${field.fieldKey}`}>
+                  {t("common.retry", "Повторить")}
+                </button>
+              </td></tr>
+            ) : showEmpty ? (
+              <tr><td colSpan={colCount} className="px-3 py-4 text-center text-xs text-slate-400">
+                {t("cards.relatedEmpty", "Связанных записей нет")}
+              </td></tr>
+            ) : (
+              (query.data?.records ?? []).map(rec => (
+                <tr key={rec.id} className="border-t border-slate-100" data-testid={`row-related-${field.fieldKey}-${rec.id}`}>
+                  {cols.map(c => (
+                    <td key={c.id} className={`max-w-[260px] px-3 py-2 align-top break-words ${NUMBER_TYPES.has(c.fieldType) ? "text-end tabular-nums" : ""}`}>
+                      {editableCell(rec, c)}
+                    </td>
+                  ))}
+                  {drafts.length > 0 && <td />}
+                </tr>
+              ))
+            )}
+            {drafts.map(d => (
+              <tr key={d.key} className="border-t border-dashed border-blue-200 bg-blue-50/40" data-testid={`row-related-draft-${field.fieldKey}-${d.key}`}>
+                {cols.map(c => {
+                  const inDraft = draftCols.includes(c);
+                  if (!inDraft) return <td key={c.id} className="px-3 py-1.5 text-xs text-slate-300">—</td>;
+                  if (c.fieldType === "relation") {
+                    const v = d.values[c.fieldKey];
+                    return (
+                      <td key={c.id} className="min-w-[180px] px-2 py-1.5 align-top" data-testid={`cell-related-draft-${field.fieldKey}-${d.key}-${c.fieldKey}`}>
+                        {renderRelationDraftInput?.({ entityId: relatedEntityId, field: c, value: typeof v === "number" ? v : null,
+                          onChange: id => setDraftValue(d.key, c.fieldKey, id) })}
+                      </td>
+                    );
+                  }
+                  const numeric = NUMBER_TYPES.has(c.fieldType);
+                  return (
+                    <td key={c.id} className="min-w-[110px] px-2 py-1.5 align-top">
+                      <Input
+                        autoFocus={focusKey === `${d.key}:${c.fieldKey}`}
+                        value={d.values[c.fieldKey] == null ? "" : String(d.values[c.fieldKey])}
+                        inputMode={numeric ? "decimal" : undefined}
+                        placeholder={ml(c.nameJson)}
+                        aria-label={ml(c.nameJson)}
+                        className={`h-8 bg-white px-2 text-sm ${numeric ? "text-end tabular-nums" : ""}`}
+                        data-testid={`input-related-draft-${field.fieldKey}-${d.key}-${c.fieldKey}`}
+                        onFocus={() => setFocusKey(null)}
+                        onChange={e => setDraftValue(d.key, c.fieldKey, e.target.value)}
+                        onKeyDown={e => onDraftKey(e, d)}
+                      />
+                    </td>
+                  );
+                })}
+                <td className="px-1 py-1.5 align-top">
+                  <button type="button" className="rounded p-1.5 text-slate-400 hover:bg-white hover:text-red-500"
+                    aria-label={t("cards.inlineRemoveRow", "Убрать строку")} data-testid={`button-remove-draft-${field.fieldKey}-${d.key}`}
+                    onClick={() => removeDraft(d.key)}>
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </td>
+              </tr>
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {loading ? (
-            [0, 1].map(i => (
-              <tr key={i} className="border-t border-slate-100">
-                {cols.map(c => <td key={c.id} className="px-3 py-2"><Skeleton className="h-4 w-full" /></td>)}
+            {drafts.filter(d => d.error).map(d => (
+              <tr key={`e${d.key}`} className="bg-red-50/60">
+                <td colSpan={colCount} className="px-3 py-1 text-xs text-red-600" role="alert" data-testid={`text-draft-error-${field.fieldKey}-${d.key}`}>{d.error}</td>
               </tr>
-            ))
-          ) : query.isError ? (
-            <tr><td colSpan={Math.max(1, cols.length)} className="px-3 py-3 text-sm text-red-600">
-              {t("cards.relatedLoadError", "Не удалось загрузить связанные записи.")}{" "}
-              {query.error instanceof Error ? <span className="text-xs text-red-500">{query.error.message} </span> : null}
-              <button type="button" className="underline" onClick={() => void query.refetch()} data-testid={`button-retry-related-${field.fieldKey}`}>
-                {t("common.retry", "Повторить")}
-              </button>
-            </td></tr>
-          ) : (query.data?.records.length ?? 0) === 0 ? (
-            <tr><td colSpan={Math.max(1, cols.length)} className="px-3 py-4 text-center text-xs text-slate-400">
-              {t("cards.relatedEmpty", "Связанных записей нет")}
-            </td></tr>
-          ) : (
-            query.data!.records.map(rec => (
-              <tr key={rec.id} className="border-t border-slate-100" data-testid={`row-related-${field.fieldKey}-${rec.id}`}>
-                {cols.map(c => <td key={c.id} className="max-w-[260px] px-3 py-2 align-top break-words">{cell(rec, c)}</td>)}
-              </tr>
-            ))
-          )}
-        </tbody>
-      </table>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {!!query.data?.denied && (
         <p className="border-t border-slate-100 px-3 py-1.5 text-xs text-slate-400" data-testid={`text-related-denied-${field.fieldKey}`}>
           {t("cards.relatedDenied", "Записей без доступа")}: {query.data.denied}
+        </p>
+      )}
+      {canAdd && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/60 px-2 py-1.5">
+          <Button type="button" variant="ghost" size="sm" className="h-7 gap-1.5 text-blue-700 hover:bg-blue-50"
+            onClick={addDraft} disabled={saving} data-testid={`button-add-related-row-${field.fieldKey}`}>
+            <Plus className="h-3.5 w-3.5" />{t("cards.inlineAddRow", "Добавить строку")}
+          </Button>
+          {drafts.length > 0 && (
+            <>
+              <span className="text-xs text-slate-400">{t("cards.inlineEnterHint", "Enter — следующая строка")}</span>
+              <Button type="button" size="sm" className="ms-auto h-7 gap-1.5 bg-blue-600 hover:bg-blue-700"
+                onClick={() => void saveDrafts()} disabled={saving} data-testid={`button-save-related-rows-${field.fieldKey}`}>
+                {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                {t("cards.inlineSaveRows", "Сохранить строки")} ({drafts.length})
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+      {canCreate && !canAdd && blockingRequired.length > 0 && (
+        <p className="flex items-center gap-1.5 border-t border-slate-100 px-3 py-1.5 text-xs text-slate-500" data-testid={`text-inline-limited-${field.fieldKey}`}>
+          <Lock className="h-3 w-3" />
+          {t("cards.inlineRequiresForm", "Быстрое добавление недоступно: обязательные поля заполняются в полной форме")}: {blockingRequired.map(f => ml(f.nameJson)).join(", ")}
         </p>
       )}
     </div>

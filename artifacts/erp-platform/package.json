@@ -16,6 +16,7 @@
     "test:relation-edit": "node --experimental-strip-types --test src/components/EntityRecords.relation-edit.test.ts",
     "test:progressive-table": "node --experimental-strip-types --test src/components/inlineCommit.test.ts src/components/EntityRecords.progressive-loading.test.ts src/lib/pageValuesHydration.test.ts src/lib/aggregateSnapshot.test.ts",
     "test:activity": "node --experimental-strip-types --test src/lib/activity.test.ts",
+    "test:related-table": "node --test src/components/CardRelatedRecordsTable.browser.test.mjs",
     "test:cards": "node --experimental-strip-types --test src/lib/cardLayout.test.ts src/lib/cardBlockStyle.test.ts",
     "test:project-documents": "node --experimental-strip-types --test src/lib/projectDocuments.test.ts",
     "test:document-policy": "node --experimental-strip-types --test src/lib/documentPolicy.test.ts",

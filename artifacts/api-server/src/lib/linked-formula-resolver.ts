@@ -11,6 +11,7 @@ import {
 } from "@workspace/db";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { idArrayAny } from "./sql-id-array";
+import { localAggregateDependencies, evaluateLocalAggregate } from "./local-formula-aggregate";
 
 export type LinkedFormulaAggregate = "sum" | "average" | "min" | "max" | "count" | "uniqueJoin";
 
@@ -391,6 +392,7 @@ export async function resolveLinkedFormulaData(
       fieldKey: entityFieldsTable.fieldKey,
       fieldType: entityFieldsTable.fieldType,
       relationConfigJson: entityFieldsTable.relationConfigJson,
+      formulaConfigJson: entityFieldsTable.formulaConfigJson,
     })
       .from(entityFieldsTable)
       .where(and(inArray(entityFieldsTable.entityId, entityIds), eq(entityFieldsTable.isActive, true))),
@@ -517,6 +519,13 @@ export async function resolveLinkedFormulaData(
   for (const entityId of intermediateEntityIds) addResource({ kind: "entity", entityId });
   for (const [pageId, entityId] of pageOwners) addResource({ kind: "page", pageId, entityId });
   for (const item of fieldOwners) addResource({ kind: "field", entityId: item.entityId, ...item.ref });
+  const computedAggregates = aggregates.filter(source => source.value?.scope === "entity" &&
+    entityFields.some(f => f.entityId === source.targetEntityId && f.fieldKey === source.value!.fieldKey && f.fieldType === "function"));
+  for (const source of computedAggregates) {
+    const fields = entityFields.filter(f => f.entityId === source.targetEntityId);
+    for (const fieldKey of localAggregateDependencies(source.value!.fieldKey, fields))
+      addResource({ kind: "field", entityId: source.targetEntityId, scope: "entity", fieldKey });
+  }
   const resourceList = [...resources.values()];
   const allowedResources = await options.permissions.authorizeResources(resourceList);
   if (!allowedResources?.has || resourceList.some((resource) => !allowedResources.has(linkedFormulaResourceKey(resource)))) {
@@ -598,6 +607,16 @@ export async function resolveLinkedFormulaData(
   const loaded = new Map<number, LoadedRecord>();
   for (const row of allRows) loaded.set(row.id, { id: row.id, entityId: row.entityId, values: row.values as Record<string, unknown>, pages: new Map() });
   for (const row of pageValueRows) loaded.get(row.recordId)?.pages.set(row.pageId, row.values as Record<string, unknown>);
+  if (computedAggregates.length) {
+    const formulaOptions = await (await import("./formula-runtime")).loadFormulaOptions();
+    for (const source of computedAggregates) {
+      const fields = entityFields.filter(f => f.entityId === source.targetEntityId);
+      for (const row of loaded.values()) {
+        if (row.entityId !== source.targetEntityId || !allowedTargetsBySource.get(source.key)?.has(row.id)) continue;
+        row.values = { ...row.values, [source.value!.fieldKey]: evaluateLocalAggregate(source.value!.fieldKey, fields, row.values, formulaOptions) };
+      }
+    }
+  }
 
   const links = relationIds.length && allRecordIds.length
     ? await db.select().from(recordLinksTable).where(and(

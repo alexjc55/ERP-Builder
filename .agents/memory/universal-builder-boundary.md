@@ -7,6 +7,12 @@ The user explicitly rejects project-specific entity settings as the primary conf
 
 The agreed modernization has three sequential stages: multiple-file fields; numbering fields plus global VAT defaults; interactive automation for partial transfers. Do not present these already agreed stages as new additional proposals or broaden the work to adjacent features.
 
+CRM changes are to be tested and refined in Replit before any external-server rollout. Maintain one cumulative, standalone SQL migration file covering the entire CRM development period, separate from optional demo data.
+
+**Why:** The user explicitly wants to transfer code later and apply all database changes together without losing individual migrations.
+
+**How to apply:** Update the cumulative migration whenever CRM schema/trigger changes are introduced; preserve ordering, repeatability and existing business data. Never deploy these changes to the external server without a new request. Keep demo data identifiable and out of the production migration.
+
 **Why:** The user explicitly said additional task proposals made it unclear what was finished and what remained. Communicate progress against these three stages.
 
 **Why:** This product is a universal ERP constructor, not a sales-specific application. One record may need multiple independently configured collections of files.

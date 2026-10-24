@@ -8,6 +8,7 @@ import {
 } from "@workspace/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { FORMULA_CONFIG_LIMITS, normalizeFormulaFieldSources } from "./formula-field-config";
+import { localAggregateDependencies } from "./local-formula-aggregate";
 
 type Base = { kind: "entity"; entityId: number } | { kind: "page"; pageId: number; entityId: number };
 type Ref = { scope: "entity"; fieldKey: string } | { scope: "page"; pageId: number; fieldKey: string };
@@ -24,9 +25,8 @@ function unsupported(field: Field | null): boolean {
 }
 
 function unsupportedStoredSource(field: Field | null): boolean {
-  // Linked aggregates and equality joins are still implemented over stored
-  // JSON values. Computed formulas are supported only by the pageLocal
-  // projection path until linked target materialization is added.
+  // Equality joins remain stored-value only. Numeric aggregate values have a
+  // separate local-formula branch which validates the complete dependency graph.
   return unsupported(field) || field?.fieldType === "function";
 }
 
@@ -160,6 +160,11 @@ export async function validateFormulaSources(base: Base, config: unknown): Promi
       const valueField = activeField(source.targetEntityId, source.value);
       if (hasEnabledGroupResult(valueField)) {
         errors.push(`Source "${source.key}" cannot project a groupResult formula; grouped formulas are not supported as projection targets`);
+      } else if (valueField?.fieldType === "function" && source.value.scope === "entity") {
+        try {
+          const fields = await db.select().from(entityFieldsTable).where(and(eq(entityFieldsTable.entityId, source.targetEntityId), eq(entityFieldsTable.isActive, true)));
+          localAggregateDependencies(source.value.fieldKey, fields);
+        } catch (error) { errors.push(error instanceof Error ? error.message : "Invalid aggregate formula"); }
       } else if (unsupportedStoredSource(valueField)) errors.push(`Source "${source.key}" value must reference an active value-backed target field`);
       else if (valueField && (source.aggregate === "sum" || source.aggregate === "average") && !NUMERIC.has(valueField.fieldType)) {
         errors.push(`Source "${source.key}" ${source.aggregate} requires a numeric target field`);

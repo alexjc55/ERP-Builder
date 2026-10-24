@@ -11583,6 +11583,17 @@ function RecordFormBody({
           columns={block.columns}
           refreshKey={relTick}
           renderValue={(f, v) => renderCellValue(f, v, t, userNames, undefined, ml)}
+          editable={mode === "edit" && !viewOnly}
+          parentRecordId={mode === "edit" ? recordId ?? null : null}
+          onChanged={() => handleRelationChanged()}
+          renderRelationDraftInput={({ entityId: childEntityId, field: rf, value, onChange }) => (
+            <RelationCreatePicker entityId={childEntityId} fieldKey={rf.fieldKey} value={value} onChange={onChange} />
+          )}
+          renderRelationRowEditor={({ entityId: childEntityId, field: rf, record: child, currentLinkedId, display, onChanged }) => (
+            <EntityRelationLinkPicker entityId={childEntityId} fieldKey={rf.fieldKey} recordId={child.id}
+              expectedVersion={child.version} currentLinkedId={currentLinkedId} display={display}
+              onChanged={() => onChanged()} onEditingChange={() => {}} />
+          )}
         />
       </div>
     );

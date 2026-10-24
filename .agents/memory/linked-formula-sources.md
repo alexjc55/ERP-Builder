@@ -9,6 +9,10 @@ Structured linked-formula source tokens are server-only capabilities. Never seri
 
 **How to apply:** Resolve common source graphs and target-row permission scopes in batches, re-apply entity/page/field/row permissions at every hop, validate structured source references on write, evaluate authorized formula chains server-side, and return only normal visible formula-field keys. SYSTEM automation/dashboard contexts must remain explicit rather than inferred.
 
+Aggregating a local computed numeric field must authorize its full numeric dependency closure, not just the visible result field. Reject cycles, grouped results and recursive external dependencies in this path.
+
+**Why:** Summing line totals is needed for CRM documents, but a visible total field must not become a route around hidden price/quantity permissions.
+
 **Client rendering invariant:** When a response contains a materialized value under a formula field's normal key, render and format that scalar directly. Never re-evaluate its expression in the browser: protected source tokens are intentionally absent and would turn a valid server result into empty.
 
 ## Qualified page references
