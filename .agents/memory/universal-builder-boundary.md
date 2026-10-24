@@ -11,6 +11,8 @@ The user explicitly rejects project-specific entity settings as the primary conf
 
 For multiple files the user wants the existing single-file settings reused per document type, including storage destination and saved filename format, with tags retained.
 
+The user confirmed this design: types select storage/naming rules, tags classify only; each field has independent configuration. Changes apply to future uploads without automatically moving or renaming existing files. External links remain links rather than silently copying their contents.
+
 **Why:** Different document types within the same field need different storage and naming rules; field-wide rules alone are insufficient.
 
 **How to apply:** Configure routing and naming by document type, not by arbitrary tag combinations. Clarify actual file conversion separately from filename formatting rather than promising conversion from a naming template.
