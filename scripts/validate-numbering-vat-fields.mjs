@@ -1,0 +1,72 @@
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+const require = createRequire(new URL("../lib/db/package.json", import.meta.url));
+const { Client, Pool } = require("pg");
+const schema = `numbering_vat_test_${randomBytes(6).toString("hex")}`;
+const client = new Client({ connectionString: process.env.DATABASE_URL });
+await client.connect();
+let workers;
+try {
+  await client.query(`CREATE SCHEMA "${schema}"; SET search_path TO "${schema}";
+    CREATE TABLE entities(id int PRIMARY KEY);
+    CREATE TABLE entity_fields(id int PRIMARY KEY, entity_id int, field_key text, field_type text,
+      is_active boolean DEFAULT true, default_value text, is_required boolean DEFAULT false, is_key boolean DEFAULT false, lock_after_create boolean DEFAULT false);
+    CREATE TABLE entity_records(id serial PRIMARY KEY, entity_id int, values_json jsonb NOT NULL DEFAULT '{}');
+    CREATE TABLE app_settings(id int PRIMARY KEY);
+    INSERT INTO entities VALUES(1);
+    INSERT INTO app_settings VALUES(1);
+    INSERT INTO entity_fields(id,entity_id,field_key,field_type) VALUES(1,1,'number','text'),(2,1,'vat','number');`);
+  await client.query(readFileSync(new URL("./migrate-document-policy.sql", import.meta.url), "utf8"));
+  await client.query("INSERT INTO document_policies(entity_id,number_field_id,vat_field_id,prefix,next_number,default_vat_rate) VALUES(1,1,2,'OLD-',31,18)");
+  const old = (await client.query("INSERT INTO entity_records(entity_id) VALUES(1) RETURNING *")).rows[0];
+  assert.deepEqual(old.values_json, { number: "OLD-31", vat: 18 });
+  const migration = readFileSync(new URL("./migrate-numbering-vat-fields.sql", import.meta.url), "utf8");
+  await client.query(migration);
+  assert.deepEqual((await client.query("SELECT values_json FROM entity_records WHERE id=$1", [old.id])).rows[0].values_json, old.values_json);
+  assert.equal((await client.query("SELECT field_type FROM entity_fields WHERE id=1")).rows[0].field_type, "auto_number");
+  await client.query("INSERT INTO entity_fields(id,entity_id,field_key,field_type,numbering_config_json) VALUES(3,1,'second','auto_number',$1)", [
+    JSON.stringify({ prefix: "B-", nextNumber: 7, minDigits: 3 }),
+  ]);
+  const first = (await client.query("INSERT INTO entity_records(entity_id,values_json) VALUES(1,$1) RETURNING *", [{ number: "forged", vat: 18 }])).rows[0];
+  assert.deepEqual(first.values_json, { number: "OLD-32", vat: 18, second: "B-007" });
+  await client.query("UPDATE app_settings SET default_vat_rate=19 WHERE id=1");
+  const next = (await client.query("INSERT INTO entity_records(entity_id) VALUES(1) RETURNING values_json")).rows[0].values_json;
+  assert.equal(next.vat, 19);
+  assert.equal((await client.query("SELECT values_json->'vat' AS vat FROM entity_records WHERE id=$1", [old.id])).rows[0].vat, 18);
+  await client.query("UPDATE entity_records SET values_json=values_json || '{\"note\":\"changed\"}' WHERE id=$1", [old.id]);
+  assert.equal((await client.query("SELECT values_json->'vat' AS vat FROM entity_records WHERE id=$1", [old.id])).rows[0].vat, 18);
+  const inherited = (await client.query("INSERT INTO entity_records(entity_id,values_json) VALUES(1,'{\"vat\":18}') RETURNING values_json")).rows[0].values_json;
+  assert.equal(inherited.vat, 18);
+  const beforeRollback = (await client.query("SELECT numbering_config_json FROM entity_fields WHERE id=1")).rows[0].numbering_config_json.nextNumber;
+  await client.query("BEGIN");
+  await client.query("INSERT INTO entity_records(entity_id) VALUES(1)");
+  await client.query("ROLLBACK");
+  assert.equal((await client.query("SELECT numbering_config_json FROM entity_fields WHERE id=1")).rows[0].numbering_config_json.nextNumber, beforeRollback);
+  workers = new Pool({ connectionString: process.env.DATABASE_URL, options: `-c search_path=${schema}`, max: 8 });
+  const concurrent = await Promise.all(Array.from({ length: 16 }, () => workers.query("INSERT INTO entity_records(entity_id) VALUES(1) RETURNING values_json")));
+  assert.equal(new Set(concurrent.map(r => r.rows[0].values_json.number)).size, 16);
+  assert.equal(new Set(concurrent.map(r => r.rows[0].values_json.second)).size, 16);
+  await assert.rejects(client.query("UPDATE entity_records SET values_json=jsonb_set(values_json,'{number}','\"changed\"') WHERE id=$1", [old.id]), /cannot be changed/);
+  await assert.rejects(client.query("UPDATE entity_records SET values_json=values_json-'vat' WHERE id=$1", [old.id]), /cannot be removed/);
+  await assert.rejects(client.query("INSERT INTO entity_records(entity_id,values_json) VALUES(1,'{\"vat\":101}')"), /VAT must be/);
+  await assert.rejects(client.query("INSERT INTO entity_records(entity_id,values_json) VALUES(1,'{\"vat\":18.123}')"), /VAT must be/);
+  await assert.rejects(client.query("UPDATE entity_fields SET numbering_config_json=jsonb_set(numbering_config_json,'{nextNumber}','1') WHERE id=1"), /cannot move backwards/);
+  await assert.rejects(client.query("UPDATE entity_fields SET field_type='text' WHERE id=1"), /cannot change/);
+  await assert.rejects(client.query("DELETE FROM entity_fields WHERE id=3"), /cannot be deleted/);
+  const settingsBefore = (await client.query("SELECT default_vat_rate FROM app_settings WHERE id=1")).rows[0].default_vat_rate;
+  const counterBefore = (await client.query("SELECT numbering_config_json FROM entity_fields WHERE id=1")).rows[0].numbering_config_json;
+  await client.query(migration);
+  assert.equal((await client.query("SELECT default_vat_rate FROM app_settings WHERE id=1")).rows[0].default_vat_rate, settingsBefore);
+  assert.deepEqual((await client.query("SELECT numbering_config_json FROM entity_fields WHERE id=1")).rows[0].numbering_config_json, counterBefore);
+  await client.query("UPDATE entity_fields SET default_value_source=NULL WHERE id=2");
+  await client.query(migration);
+  assert.equal((await client.query("SELECT default_value_source FROM entity_fields WHERE id=2")).rows[0].default_value_source, null);
+  console.log("PASS: legacy migration/idempotency, independent sequences, 16 concurrent allocations, rollback, immutable numbers, VAT snapshot/inheritance/range, config guards");
+} finally {
+  if (workers) await workers.end();
+  await client.query("ROLLBACK");
+  await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+  await client.end();
+}

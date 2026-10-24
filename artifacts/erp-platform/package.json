@@ -21,6 +21,7 @@
     "test:document-policy": "node --experimental-strip-types --test src/lib/documentPolicy.test.ts",
     "test:user-field-options": "node --experimental-strip-types --test src/lib/userFieldRoles.test.ts",
     "test:multi-files": "node --experimental-strip-types --test src/lib/multiFiles.test.ts",
+    "test:numbering-vat": "node --experimental-strip-types --test src/lib/numberingVat.test.ts && node --test src/components/NumberingVat.browser.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {

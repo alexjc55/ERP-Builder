@@ -396,6 +396,11 @@ export function validateValues(
   const cleaned: Record<string, unknown> = {};
 
   for (const field of fields) {
+    if (field.fieldType === "auto_number") {
+      if (Object.prototype.hasOwnProperty.call(prevValues, field.fieldKey))
+        cleaned[field.fieldKey] = prevValues[field.fieldKey];
+      continue;
+    }
     // Function/formula fields are computed at read time and never stored.
     // Relation fields are derived from a single linked record (the link lives in
     // record_links, assigned via the related-link endpoint) and never stored here.
@@ -414,12 +419,18 @@ export function validateValues(
     const raw = values[field.fieldKey];
 
     if (isEmpty(raw)) {
+      if (field.defaultValueSource === "erp_vat" && !Object.prototype.hasOwnProperty.call(prevValues, field.fieldKey)) continue;
       if (field.isRequired && (requiredOnlyKeys === undefined || requiredOnlyKeys.has(field.fieldKey))) {
         return { error: `Поле «${fieldRuName(field)}» обязательно для заполнения` };
       }
       continue;
     }
 
+    if (field.defaultValueSource === "erp_vat") {
+      const rate = Number(raw);
+      if (!Number.isFinite(rate) || rate < 0 || rate > 100 || Math.abs(rate * 100 - Math.round(rate * 100)) > 1e-7)
+        return { error: `Field "${field.fieldKey}": VAT must be between 0 and 100 with at most two decimals` };
+    }
     switch (field.fieldType) {
       case "text":
       case "textarea": {
@@ -5389,7 +5400,7 @@ router.post("/records/bulk-field", requireAuth, async (req, res): Promise<void> 
     field.fieldType === "function" ||
     field.fieldType === "relation" ||
     field.fieldType === "lookup" ||
-    field.fieldType === "created_at" ||
+    field.fieldType === "created_at" || field.fieldType === "auto_number" ||
     field.fieldType === "activity" ||
     field.fieldType === "file" || field.fieldType === "files"
   )) {

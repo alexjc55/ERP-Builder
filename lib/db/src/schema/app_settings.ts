@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, pgEnum, integer, text, jsonb, timestamp, check } from "drizzle-orm/pg-core";
+import { pgTable, pgEnum, integer, text, jsonb, timestamp, check, numeric } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -21,6 +21,7 @@ export const appSettingsTable = pgTable(
     // Free-text currency symbol/suffix (e.g. "₽", "$", "€", "₸") used wherever a
     // monetary value is rendered (e.g. dashboard "currency"-format widgets).
     currencySymbol: text("currency_symbol").notNull().default("₽"),
+    defaultVatRate: numeric("default_vat_rate", { precision: 5, scale: 2 }).notNull().default("18"),
     // Platform-wide default UI language (ru/en/he) used for users who have not yet
     // picked their own language; it is the fallback for the i18n active language.
     defaultLanguage: text("default_language").notNull().default("ru"),

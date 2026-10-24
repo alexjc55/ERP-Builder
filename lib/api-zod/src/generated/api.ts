@@ -1911,6 +1911,9 @@ export const RequestUploadUrlResponse = zod.object({
 /**
  * @summary Get platform branding settings (any authenticated user)
  */
+export const getSettingsResponseDefaultVatRateMin = 0;
+export const getSettingsResponseDefaultVatRateMax = 100;
+
 export const getSettingsResponseWorkingDaysItemMax = 7;
 
 export const getSettingsResponseWorkingDaysMax = 7;
@@ -1920,6 +1923,7 @@ export const getSettingsResponseFirstDayOfWeekMax = 7;
 
 
 export const GetSettingsResponse = zod.object({
+  "defaultVatRate": zod.number().min(getSettingsResponseDefaultVatRateMin).max(getSettingsResponseDefaultVatRateMax).optional(),
   "textDirection": zod.union([zod.literal('ltr'),zod.literal('rtl'),zod.literal(null)]).nullish().describe('Optional data-text direction only (not layout or status metadata). Field overrides page, then app, then UI locale. Null clears to inherit; omitted updates preserve the stored override. Page-ref aliases retain their own override.'),
   "appNameJson": zod.object({
   "ru": zod.string().optional(),
@@ -1948,6 +1952,9 @@ export const GetSettingsResponse = zod.object({
 /**
  * @summary Update platform branding settings (admin "settings" capability)
  */
+export const updateSettingsBodyDefaultVatRateMin = 0;
+export const updateSettingsBodyDefaultVatRateMax = 100;
+
 export const updateSettingsBodyCurrencySymbolMax = 8;
 
 export const updateSettingsBodyTimeZoneMax = 100;
@@ -1967,6 +1974,7 @@ export const updateSettingsBodyTableBorderColorMax = 9;
 
 
 export const UpdateSettingsBody = zod.object({
+  "defaultVatRate": zod.number().min(updateSettingsBodyDefaultVatRateMin).max(updateSettingsBodyDefaultVatRateMax).optional(),
   "textDirection": zod.union([zod.literal('ltr'),zod.literal('rtl'),zod.literal(null)]).nullish().describe('Optional data-text direction only (not layout or status metadata). Field overrides page, then app, then UI locale. Null clears to inherit; omitted updates preserve the stored override. Page-ref aliases retain their own override.'),
   "appNameJson": zod.object({
   "ru": zod.string().optional(),
@@ -1990,6 +1998,9 @@ export const UpdateSettingsBody = zod.object({
   "tableBorderColor": zod.string().max(updateSettingsBodyTableBorderColorMax).nullish()
 })
 
+export const updateSettingsResponseDefaultVatRateMin = 0;
+export const updateSettingsResponseDefaultVatRateMax = 100;
+
 export const updateSettingsResponseWorkingDaysItemMax = 7;
 
 export const updateSettingsResponseWorkingDaysMax = 7;
@@ -1999,6 +2010,7 @@ export const updateSettingsResponseFirstDayOfWeekMax = 7;
 
 
 export const UpdateSettingsResponse = zod.object({
+  "defaultVatRate": zod.number().min(updateSettingsResponseDefaultVatRateMin).max(updateSettingsResponseDefaultVatRateMax).optional(),
   "textDirection": zod.union([zod.literal('ltr'),zod.literal('rtl'),zod.literal(null)]).nullish().describe('Optional data-text direction only (not layout or status metadata). Field overrides page, then app, then UI locale. Null clears to inherit; omitted updates preserve the stored override. Page-ref aliases retain their own override.'),
   "appNameJson": zod.object({
   "ru": zod.string().optional(),
@@ -4967,6 +4979,13 @@ export const ListEntityFieldsParams = zod.object({
   "entityId": zod.coerce.number()
 })
 
+export const listEntityFieldsResponseNumberingConfigJsonPrefixMax = 80;
+
+export const listEntityFieldsResponseNumberingConfigJsonNextNumberMax = 2147483646;
+
+export const listEntityFieldsResponseNumberingConfigJsonMinDigitsMin = 0;
+export const listEntityFieldsResponseNumberingConfigJsonMinDigitsMax = 12;
+
 
 export const listEntityFieldsResponseFileConfigJsonDocumentTypesItemIdMax = 80;
 
@@ -5004,6 +5023,12 @@ export const listEntityFieldsResponsePercentConfigJsonDecimalsMax = 10;
 
 
 export const ListEntityFieldsResponseItem = zod.object({
+  "numberingConfigJson": zod.object({
+  "prefix": zod.string().max(listEntityFieldsResponseNumberingConfigJsonPrefixMax),
+  "nextNumber": zod.number().min(1).max(listEntityFieldsResponseNumberingConfigJsonNextNumberMax),
+  "minDigits": zod.number().min(listEntityFieldsResponseNumberingConfigJsonMinDigitsMin).max(listEntityFieldsResponseNumberingConfigJsonMinDigitsMax)
+}).optional(),
+  "defaultValueSource": zod.union([zod.literal('erp_vat'),zod.literal(null)]).nullish(),
   "textDirection": zod.union([zod.literal('ltr'),zod.literal('rtl'),zod.literal(null)]).nullish().describe('Optional data-text direction only (not layout or status metadata). Field overrides page, then app, then UI locale. Null clears to inherit; omitted updates preserve the stored override. Page-ref aliases retain their own override.'),
   "id": zod.number(),
   "entityId": zod.number(),
@@ -5018,7 +5043,7 @@ export const ListEntityFieldsResponseItem = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional(),
-  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
+  "fieldType": zod.enum(['text', 'auto_number', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
   "isRequired": zod.boolean(),
   "defaultValue": zod.string().nullish(),
   "defaultToToday": zod.boolean().optional(),
@@ -5210,6 +5235,13 @@ export const CreateEntityFieldParams = zod.object({
   "entityId": zod.coerce.number()
 })
 
+export const createEntityFieldBodyNumberingConfigJsonPrefixMax = 80;
+
+export const createEntityFieldBodyNumberingConfigJsonNextNumberMax = 2147483646;
+
+export const createEntityFieldBodyNumberingConfigJsonMinDigitsMin = 0;
+export const createEntityFieldBodyNumberingConfigJsonMinDigitsMax = 12;
+
 export const createEntityFieldBodyIsRequiredDefault = false;
 export const createEntityFieldBodyDefaultToTodayDefault = false;
 export const createEntityFieldBodyFileConfigJsonDocumentTypesItemIdMax = 80;
@@ -5256,6 +5288,12 @@ export const createEntityFieldBodyWrapTextDefault = false;
 export const createEntityFieldBodyIsActiveDefault = true;
 
 export const CreateEntityFieldBody = zod.object({
+  "numberingConfigJson": zod.object({
+  "prefix": zod.string().max(createEntityFieldBodyNumberingConfigJsonPrefixMax),
+  "nextNumber": zod.number().min(1).max(createEntityFieldBodyNumberingConfigJsonNextNumberMax),
+  "minDigits": zod.number().min(createEntityFieldBodyNumberingConfigJsonMinDigitsMin).max(createEntityFieldBodyNumberingConfigJsonMinDigitsMax)
+}).optional(),
+  "defaultValueSource": zod.union([zod.literal('erp_vat'),zod.literal(null)]).nullish(),
   "textDirection": zod.union([zod.literal('ltr'),zod.literal('rtl'),zod.literal(null)]).nullish().describe('Optional data-text direction only (not layout or status metadata). Field overrides page, then app, then UI locale. Null clears to inherit; omitted updates preserve the stored override. Page-ref aliases retain their own override.'),
   "fieldKey": zod.string(),
   "nameJson": zod.object({
@@ -5268,7 +5306,7 @@ export const CreateEntityFieldBody = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional(),
-  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
+  "fieldType": zod.enum(['text', 'auto_number', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
   "isRequired": zod.boolean().default(createEntityFieldBodyIsRequiredDefault),
   "defaultValue": zod.string().nullish(),
   "defaultToToday": zod.boolean().default(createEntityFieldBodyDefaultToTodayDefault),
@@ -5449,6 +5487,13 @@ export const GetFieldParams = zod.object({
   "id": zod.coerce.number()
 })
 
+export const getFieldResponseNumberingConfigJsonPrefixMax = 80;
+
+export const getFieldResponseNumberingConfigJsonNextNumberMax = 2147483646;
+
+export const getFieldResponseNumberingConfigJsonMinDigitsMin = 0;
+export const getFieldResponseNumberingConfigJsonMinDigitsMax = 12;
+
 
 export const getFieldResponseFileConfigJsonDocumentTypesItemIdMax = 80;
 
@@ -5486,6 +5531,12 @@ export const getFieldResponsePercentConfigJsonDecimalsMax = 10;
 
 
 export const GetFieldResponse = zod.object({
+  "numberingConfigJson": zod.object({
+  "prefix": zod.string().max(getFieldResponseNumberingConfigJsonPrefixMax),
+  "nextNumber": zod.number().min(1).max(getFieldResponseNumberingConfigJsonNextNumberMax),
+  "minDigits": zod.number().min(getFieldResponseNumberingConfigJsonMinDigitsMin).max(getFieldResponseNumberingConfigJsonMinDigitsMax)
+}).optional(),
+  "defaultValueSource": zod.union([zod.literal('erp_vat'),zod.literal(null)]).nullish(),
   "textDirection": zod.union([zod.literal('ltr'),zod.literal('rtl'),zod.literal(null)]).nullish().describe('Optional data-text direction only (not layout or status metadata). Field overrides page, then app, then UI locale. Null clears to inherit; omitted updates preserve the stored override. Page-ref aliases retain their own override.'),
   "id": zod.number(),
   "entityId": zod.number(),
@@ -5500,7 +5551,7 @@ export const GetFieldResponse = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional(),
-  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
+  "fieldType": zod.enum(['text', 'auto_number', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
   "isRequired": zod.boolean(),
   "defaultValue": zod.string().nullish(),
   "defaultToToday": zod.boolean().optional(),
@@ -5691,6 +5742,13 @@ export const UpdateFieldParams = zod.object({
   "id": zod.coerce.number()
 })
 
+export const updateFieldBodyNumberingConfigJsonPrefixMax = 80;
+
+export const updateFieldBodyNumberingConfigJsonNextNumberMax = 2147483646;
+
+export const updateFieldBodyNumberingConfigJsonMinDigitsMin = 0;
+export const updateFieldBodyNumberingConfigJsonMinDigitsMax = 12;
+
 
 export const updateFieldBodyFileConfigJsonDocumentTypesItemIdMax = 80;
 
@@ -5728,6 +5786,12 @@ export const updateFieldBodyPercentConfigJsonDecimalsMax = 10;
 
 
 export const UpdateFieldBody = zod.object({
+  "numberingConfigJson": zod.object({
+  "prefix": zod.string().max(updateFieldBodyNumberingConfigJsonPrefixMax),
+  "nextNumber": zod.number().min(1).max(updateFieldBodyNumberingConfigJsonNextNumberMax),
+  "minDigits": zod.number().min(updateFieldBodyNumberingConfigJsonMinDigitsMin).max(updateFieldBodyNumberingConfigJsonMinDigitsMax)
+}).optional(),
+  "defaultValueSource": zod.union([zod.literal('erp_vat'),zod.literal(null)]).nullish(),
   "textDirection": zod.union([zod.literal('ltr'),zod.literal('rtl'),zod.literal(null)]).nullish().describe('Optional data-text direction only (not layout or status metadata). Field overrides page, then app, then UI locale. Null clears to inherit; omitted updates preserve the stored override. Page-ref aliases retain their own override.'),
   "fieldKey": zod.string().optional(),
   "nameJson": zod.object({
@@ -5740,7 +5804,7 @@ export const UpdateFieldBody = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional(),
-  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']).optional(),
+  "fieldType": zod.enum(['text', 'auto_number', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']).optional(),
   "isRequired": zod.boolean().optional(),
   "defaultValue": zod.string().nullish(),
   "defaultToToday": zod.boolean().optional(),
@@ -5913,6 +5977,13 @@ export const UpdateFieldBody = zod.object({
   "isActive": zod.boolean().optional()
 })
 
+export const updateFieldResponseNumberingConfigJsonPrefixMax = 80;
+
+export const updateFieldResponseNumberingConfigJsonNextNumberMax = 2147483646;
+
+export const updateFieldResponseNumberingConfigJsonMinDigitsMin = 0;
+export const updateFieldResponseNumberingConfigJsonMinDigitsMax = 12;
+
 
 export const updateFieldResponseFileConfigJsonDocumentTypesItemIdMax = 80;
 
@@ -5950,6 +6021,12 @@ export const updateFieldResponsePercentConfigJsonDecimalsMax = 10;
 
 
 export const UpdateFieldResponse = zod.object({
+  "numberingConfigJson": zod.object({
+  "prefix": zod.string().max(updateFieldResponseNumberingConfigJsonPrefixMax),
+  "nextNumber": zod.number().min(1).max(updateFieldResponseNumberingConfigJsonNextNumberMax),
+  "minDigits": zod.number().min(updateFieldResponseNumberingConfigJsonMinDigitsMin).max(updateFieldResponseNumberingConfigJsonMinDigitsMax)
+}).optional(),
+  "defaultValueSource": zod.union([zod.literal('erp_vat'),zod.literal(null)]).nullish(),
   "textDirection": zod.union([zod.literal('ltr'),zod.literal('rtl'),zod.literal(null)]).nullish().describe('Optional data-text direction only (not layout or status metadata). Field overrides page, then app, then UI locale. Null clears to inherit; omitted updates preserve the stored override. Page-ref aliases retain their own override.'),
   "id": zod.number(),
   "entityId": zod.number(),
@@ -5964,7 +6041,7 @@ export const UpdateFieldResponse = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional(),
-  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
+  "fieldType": zod.enum(['text', 'auto_number', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
   "isRequired": zod.boolean(),
   "defaultValue": zod.string().nullish(),
   "defaultToToday": zod.boolean().optional(),
@@ -6239,7 +6316,7 @@ export const ListPageFieldsResponseItem = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional(),
-  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
+  "fieldType": zod.enum(['text', 'auto_number', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
   "isRequired": zod.boolean(),
   "isFilterable": zod.boolean().optional(),
   "pivotEnabled": zod.boolean().optional(),
@@ -6483,7 +6560,7 @@ export const CreatePageFieldBody = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional(),
-  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
+  "fieldType": zod.enum(['text', 'auto_number', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
   "isRequired": zod.boolean().default(createPageFieldBodyIsRequiredDefault),
   "isFilterable": zod.boolean().default(createPageFieldBodyIsFilterableDefault),
   "pivotEnabled": zod.boolean().default(createPageFieldBodyPivotEnabledDefault),
@@ -6710,7 +6787,7 @@ export const UpdatePageFieldBody = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional(),
-  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']).optional(),
+  "fieldType": zod.enum(['text', 'auto_number', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']).optional(),
   "isRequired": zod.boolean().optional(),
   "isFilterable": zod.boolean().optional(),
   "pivotEnabled": zod.boolean().optional(),
@@ -6931,7 +7008,7 @@ export const UpdatePageFieldResponse = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional(),
-  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
+  "fieldType": zod.enum(['text', 'auto_number', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
   "isRequired": zod.boolean(),
   "isFilterable": zod.boolean().optional(),
   "pivotEnabled": zod.boolean().optional(),

@@ -271,6 +271,12 @@ router.post("/entities/:entityId/fields", requireAuth, requireAdmin("entities"),
   const key = parsed.data.fieldKey.trim();
   const filesError = multipleFilesConfigError(parsed.data.fieldType, parsed.data.fileConfigJson);
   if (filesError) { res.status(400).json({ error: filesError }); return; }
+  if (parsed.data.defaultValueSource && !["number", "percent"].includes(parsed.data.fieldType)) {
+    res.status(400).json({ error: "ERP VAT default requires a numeric field" }); return;
+  }
+  if (parsed.data.defaultValueSource === "erp_vat" && parsed.data.fieldType === "percent" && parsed.data.percentConfigJson?.mode === "list") {
+    res.status(400).json({ error: "Для НДС из настроек ERP выберите ввод процента числом, а не фиксированный список" }); return;
+  }
   if (!FIELD_KEY_RE.test(key)) {
     res.status(400).json({
       error: "Field key must be lowercase and contain only letters, digits and underscores, starting with a letter",
@@ -542,6 +548,15 @@ router.put("/fields/:id", requireAuth, requireAdmin("entities"), async (req, res
   const filesError = multipleFilesConfigError(body.fieldType ?? current.fieldType, body.fileConfigJson ?? current.fileConfigJson);
   if (filesError) { res.status(400).json({ error: filesError }); return; }
   const updateData: Record<string, unknown> = {};
+  if (body.numberingConfigJson !== undefined) updateData.numberingConfigJson = body.numberingConfigJson;
+  if (body.defaultValueSource !== undefined) updateData.defaultValueSource = body.defaultValueSource;
+  const nextDefaultSource = body.defaultValueSource === undefined ? current.defaultValueSource : body.defaultValueSource;
+  if (nextDefaultSource && !["number", "percent"].includes(body.fieldType ?? current.fieldType)) {
+    res.status(400).json({ error: "ERP VAT default requires a numeric field" }); return;
+  }
+  if (nextDefaultSource === "erp_vat" && (body.fieldType ?? current.fieldType) === "percent" && (body.percentConfigJson ?? current.percentConfigJson)?.mode === "list") {
+    res.status(400).json({ error: "Для НДС из настроек ERP выберите ввод процента числом, а не фиксированный список" }); return;
+  }
 
   if (body.fieldKey != null) {
     const key = body.fieldKey.trim();
@@ -837,5 +852,16 @@ router.delete("/fields/:id", requireAuth, requireAdmin("entities"), async (req, 
 
   res.json({ success: true, message: "Field deleted" });
 });
+
+router.use(((err, _req, res, next) => {
+  let cause: any = err;
+  for (let i = 0; cause && i < 8; i++, cause = cause.cause) {
+    if (cause.code === "23514") {
+      res.status(409).json({ error: cause.message || "Field configuration conflicts with stored values" });
+      return;
+    }
+  }
+  next(err);
+}) as import("express").ErrorRequestHandler);
 
 export default router;

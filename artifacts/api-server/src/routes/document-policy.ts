@@ -6,6 +6,10 @@ import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/permissions";
 
 const router = Router();
+// Superseded by field configuration and the global ERP VAT default.
+router.put("/entities/:entityId/document-policy", requireAuth, requireAdmin("entities"), (_req, res) => {
+  res.status(410).json({ error: "Configure numbering on the field and VAT in ERP settings" });
+});
 const empty = (entityId: number) => ({
   entityId, revision: 0, numberFieldId: null, vatFieldId: null,
   prefix: "", nextNumber: 1, defaultVatRate: 18,

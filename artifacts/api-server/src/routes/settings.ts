@@ -53,6 +53,7 @@ router.get("/settings", async (_req, res): Promise<void> => {
     subtitleJson: row.subtitleJson ?? {},
     logoObjectPath: row.logoObjectPath ?? null,
     currencySymbol: row.currencySymbol ?? "₽",
+    defaultVatRate: Number(row.defaultVatRate),
     defaultLanguage: row.defaultLanguage ?? "ru",
     timeZone: row.timeZone ?? DEFAULT_FORMULA_TIME_ZONE,
     ...calendarSettings,
@@ -122,6 +123,13 @@ router.put(
     }
 
     const updates: Record<string, unknown> = {};
+    if (parsed.data.defaultVatRate !== undefined) {
+      const rate = parsed.data.defaultVatRate;
+      if (!Number.isFinite(rate) || rate < 0 || rate > 100 || Math.abs(rate * 100 - Math.round(rate * 100)) > 1e-7) {
+        res.status(400).json({ error: "VAT must be between 0 and 100 with at most two decimals" }); return;
+      }
+      updates.defaultVatRate = rate.toFixed(2);
+    }
     if (parsed.data.appNameJson !== undefined) updates.appNameJson = parsed.data.appNameJson;
     if (parsed.data.subtitleJson !== undefined) updates.subtitleJson = parsed.data.subtitleJson;
     if (parsed.data.logoObjectPath !== undefined) updates.logoObjectPath = parsed.data.logoObjectPath;
@@ -179,6 +187,7 @@ router.put(
       subtitleJson: row.subtitleJson ?? {},
       logoObjectPath: row.logoObjectPath ?? null,
       currencySymbol: row.currencySymbol ?? "₽",
+      defaultVatRate: Number(row.defaultVatRate),
       defaultLanguage: row.defaultLanguage ?? "ru",
       timeZone: row.timeZone ?? DEFAULT_FORMULA_TIME_ZONE,
       ...calendarSettings,

@@ -62,7 +62,8 @@ export async function transferDefinition(entityId: number, config: TransferConfi
     for (const [toKey, fromKey] of Object.entries(mapping)) {
       const from = fromFields.find(f => f.fieldKey === fromKey);
       const to = toFields.find(f => f.fieldKey === toKey);
-      if (!from || !to || from.fieldType !== to.fieldType ||
+      if (to?.fieldType === "auto_number") continue;
+      if (!from || !to || (from.fieldType !== to.fieldType && !(from.fieldType === "auto_number" && ["text", "textarea"].includes(to.fieldType))) ||
           ["formula", "function", "lookup", "created_at", "latest_activity"].includes(from.fieldType)) {
         fail(422, `Incompatible mapping: ${fromKey} → ${toKey}`);
       }
@@ -248,7 +249,8 @@ export async function performTransfer(req: Request, recordId: number, body: {
         }
       }
     }
-    const orderInput = await mappedInput(tx, req, record, definition.sourceFields, config.headerMappings);
+    const orderInput = await mappedInput(tx, req, record, definition.sourceFields,
+      Object.fromEntries(Object.entries(config.headerMappings).filter(([key]) => definition.headerFields.find(f => f.fieldKey === key)?.fieldType !== "auto_number")));
     const selectedFiles = await selectedProjectFiles(req, record.id, body.documentSelections, tx);
     for (const [key, file] of Object.entries(selectedFiles)) {
       if (!definition.headerFields.some(f => f.fieldKey === key && f.fieldType === "file"))
@@ -262,7 +264,8 @@ export async function performTransfer(req: Request, recordId: number, body: {
     const created = [order];
     for (const line of allocation!.rows) {
       const sourceLine = context.records.find(r => r.id === line.id)!;
-      const input = await mappedInput(tx, req, sourceLine, definition.lineFields, config.lineMappings);
+      const input = await mappedInput(tx, req, sourceLine, definition.lineFields,
+        Object.fromEntries(Object.entries(config.lineMappings).filter(([key]) => definition.itemFields.find(f => f.fieldKey === key)?.fieldType !== "auto_number")));
       input.values[config.targetQuantityFieldKey] = Number(line.quantity);
       input.selections.push({ fieldKey: config.targetParentFieldKey, linkedRecordIds: [order.id] });
       const item = await createTarget(tx, req, config.targetLineEntityId, definition.itemFields, input, access.perms, drive);

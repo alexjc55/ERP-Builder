@@ -5,6 +5,10 @@ description: User requires reusable field types and automation configuration ins
 
 The user explicitly rejects project-specific entity settings as the primary configuration surface for files, numbering, VAT, and partial transfers.
 
+The agreed modernization has three sequential stages: multiple-file fields; numbering fields plus global VAT defaults; interactive automation for partial transfers. Do not present these already agreed stages as new additional proposals or broaden the work to adjacent features.
+
+**Why:** The user explicitly said additional task proposals made it unclear what was finished and what remained. Communicate progress against these three stages.
+
 **Why:** This product is a universal ERP constructor, not a sales-specific application. One record may need multiple independently configured collections of files.
 
 **How to apply:** Prefer a multiple-files field with field-level configuration; a number-generator field with field-level settings; a global ERP VAT default copied into stored record values; and configurable interactive automation steps for selecting related positions/quantities before transfer. Preserve existing transactional allocation, permission, idempotency, numbering and historical VAT safeguards underneath those generic surfaces. This clarification does not itself authorize a destructive migration or immediate refactor: discuss the design first and preserve existing data if implementation is approved.

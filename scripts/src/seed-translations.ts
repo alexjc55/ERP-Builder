@@ -3,6 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { db, pool, translationsTable } from "@workspace/db";
 import { MULTI_FILES_TRANSLATIONS } from "../../artifacts/erp-platform/src/lib/multiFilesTranslations";
+import { numberingTranslationSeed } from "../../artifacts/erp-platform/src/lib/numberingVat";
 
 type Entry = { key: string; ru: string; en: string; he: string };
 
@@ -51,6 +52,7 @@ async function main() {
   const curatedMap = new Map<string, Entry>();
   for (const e of curated) curatedMap.set(e.key, e);
   for (const e of MULTI_FILES_TRANSLATIONS) curatedMap.set(e.key, e);
+  for (const e of numberingTranslationSeed()) curatedMap.set(e.key, e);
   const securityTranslations = JSON.parse(
     readFileSync(join(__dirname, "data", "security-audit-translations.json"), "utf8"),
   ) as Entry[];

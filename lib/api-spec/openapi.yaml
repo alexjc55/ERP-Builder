@@ -6507,6 +6507,10 @@ components:
       type: object
       required: [appNameJson, subtitleJson, logoObjectPath, currencySymbol, defaultLanguage, timeZone, workingDays, firstDayOfWeek, tableStyle, tableStripeColor, tableHeaderColor, tableBorderColor, updatedAt]
       properties:
+        defaultVatRate:
+          type: number
+          minimum: 0
+          maximum: 100
         textDirection:
           $ref: "#/components/schemas/TextDirection"
         appNameJson:
@@ -6560,6 +6564,10 @@ components:
     AppSettingsUpdate:
       type: object
       properties:
+        defaultVatRate:
+          type: number
+          minimum: 0
+          maximum: 100
         textDirection:
           $ref: "#/components/schemas/TextDirection"
         appNameJson:
@@ -8783,6 +8791,7 @@ components:
       type: string
       enum:
         - text
+        - auto_number
         - textarea
         - number
         - boolean
@@ -9185,6 +9194,26 @@ components:
           items:
             $ref: "#/components/schemas/DriveNameSection"
 
+    NumberingConfig:
+      type: object
+      required: [prefix, nextNumber, minDigits]
+      properties:
+        prefix:
+          type: string
+          maxLength: 80
+        nextNumber:
+          type: integer
+          minimum: 1
+          maximum: 2147483646
+        minDigits:
+          type: integer
+          minimum: 0
+          maximum: 12
+
+    FieldDefaultSource:
+      type: [string, "null"]
+      enum: [erp_vat, null]
+
     UserFieldConfig:
       type: object
       description: >-
@@ -9205,6 +9234,10 @@ components:
       type: object
       required: [id, entityId, fieldKey, nameJson, fieldType, isRequired, optionsJson, sortOrder, isActive, createdAt, updatedAt]
       properties:
+        numberingConfigJson:
+          $ref: "#/components/schemas/NumberingConfig"
+        defaultValueSource:
+          $ref: "#/components/schemas/FieldDefaultSource"
         textDirection:
           $ref: "#/components/schemas/TextDirection"
         id:
@@ -9298,6 +9331,10 @@ components:
       type: object
       required: [fieldKey, nameJson, fieldType]
       properties:
+        numberingConfigJson:
+          $ref: "#/components/schemas/NumberingConfig"
+        defaultValueSource:
+          $ref: "#/components/schemas/FieldDefaultSource"
         textDirection:
           $ref: "#/components/schemas/TextDirection"
         fieldKey:
@@ -9405,6 +9442,10 @@ components:
     FieldUpdate:
       type: object
       properties:
+        numberingConfigJson:
+          $ref: "#/components/schemas/NumberingConfig"
+        defaultValueSource:
+          $ref: "#/components/schemas/FieldDefaultSource"
         textDirection:
           $ref: "#/components/schemas/TextDirection"
         fieldKey:

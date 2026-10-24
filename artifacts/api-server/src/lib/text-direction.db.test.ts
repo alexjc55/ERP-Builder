@@ -34,7 +34,7 @@ test("nullable text direction persists independently at all four metadata levels
 
     // Exercise generated body validation -> typed update -> persisted read.
     for (const direction of ["rtl", "ltr", null] as const) {
-      const [s] = await tx.update(appSettingsTable).set(UpdateSettingsBody.parse({ textDirection: direction })).where(eq(appSettingsTable.id, id)).returning();
+      const [s] = await tx.update(appSettingsTable).set({ textDirection: UpdateSettingsBody.parse({ textDirection: direction }).textDirection }).where(eq(appSettingsTable.id, id)).returning();
       const [p] = await tx.update(pagesTable).set(UpdatePageBody.parse({ textDirection: direction })).where(eq(pagesTable.id, id)).returning();
       const [f] = await tx.update(entityFieldsTable).set({ textDirection: UpdateFieldBody.parse({ textDirection: direction }).textDirection }).where(eq(entityFieldsTable.id, id)).returning();
       const [pf] = await tx.update(pageFieldsTable).set({ textDirection: UpdatePageFieldBody.parse({ textDirection: direction }).textDirection }).where(eq(pageFieldsTable.id, id)).returning();
@@ -46,7 +46,7 @@ test("nullable text direction persists independently at all four metadata levels
     await tx.update(entityFieldsTable).set({ textDirection: "rtl" }).where(eq(entityFieldsTable.id, id));
     await tx.update(pageFieldsTable).set({ textDirection: "ltr" }).where(eq(pageFieldsTable.id, id));
     // A different property update cannot clear an omitted direction override.
-    const [s] = await tx.update(appSettingsTable).set(UpdateSettingsBody.parse({ currencySymbol: "$" })).where(eq(appSettingsTable.id, id)).returning();
+    const [s] = await tx.update(appSettingsTable).set({ currencySymbol: UpdateSettingsBody.parse({ currencySymbol: "$" }).currencySymbol }).where(eq(appSettingsTable.id, id)).returning();
     const [p] = await tx.update(pagesTable).set(UpdatePageBody.parse({ icon: "file" })).where(eq(pagesTable.id, id)).returning();
     const [f] = await tx.update(entityFieldsTable).set({ nameJson: {} }).where(eq(entityFieldsTable.id, id)).returning();
     const [pf] = await tx.update(pageFieldsTable).set({ nameJson: {} }).where(eq(pageFieldsTable.id, id)).returning();

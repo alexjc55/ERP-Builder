@@ -76,6 +76,16 @@ import { useLang, useML, useT } from "@/lib/i18n";
 import { FIELD_KEY_RE, slugifyKey, uniqueKey } from "@/lib/keys";
 import { Loader2, Trash2 } from "lucide-react";
 import { usePagePathLabel } from "@/lib/pagePath";
+import {
+  AUTO_NUMBER_TYPE,
+  ERP_VAT_SOURCE,
+  supportsVatSource,
+  readNumberingConfig,
+  formatAutoNumber,
+  validateNumberingDraft,
+  draftToNumberingConfig,
+  numberingStrings,
+} from "@/lib/numberingVat";
 
 type MLValue = { ru?: string; en?: string; he?: string };
 
@@ -84,6 +94,7 @@ const FIELD_TYPES: { value: FieldType; label: string }[] = [
   { value: "textarea", label: "Многострочный текст" },
   { value: "number", label: "Число" },
   { value: "percent", label: "Проценты" },
+  { value: AUTO_NUMBER_TYPE as FieldType, label: "Генератор номера" },
   { value: "boolean", label: "Да / Нет" },
   { value: "date", label: "Дата" },
   { value: "datetime", label: "Дата и время" },
@@ -224,6 +235,12 @@ export function FieldConfigDialog({
   const [isKey, setIsKey] = useState(false);
   const [lockAfterCreate, setLockAfterCreate] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Universal numbering (auto_number) + ERP VAT default source.
+  const [numPrefix, setNumPrefix] = useState("");
+  const [numNext, setNumNext] = useState("1");
+  const [numDigits, setNumDigits] = useState("0");
+  const [defaultSource, setDefaultSource] = useState<"none" | typeof ERP_VAT_SOURCE>("none");
+  const numText = numberingStrings(lang);
 
   const relationFieldOptions = relationOptions;
   const canUseRelation = relationFieldOptions.length > 0;
@@ -312,6 +329,16 @@ export function FieldConfigDialog({
       setRelatedFieldKey(field.relationConfigJson?.relatedFieldKey ?? "");
       setWriteThrough(field.relationConfigJson?.writeThrough ?? false);
       setRelatedPageId(field.relationConfigJson?.relatedPageId ?? null);
+      {
+        // nextNumber in metadata is the actual DB counter.
+        const cfg = readNumberingConfig(field);
+        setNumPrefix(cfg.prefix);
+        setNumNext(String(cfg.nextNumber));
+        setNumDigits(String(cfg.minDigits));
+        setDefaultSource(
+          field.defaultValueSource === ERP_VAT_SOURCE ? ERP_VAT_SOURCE : "none",
+        );
+      }
     } else {
       setFieldKey("");
       setNameJson({});
@@ -364,6 +391,10 @@ export function FieldConfigDialog({
       setRelatedFieldKey("");
       setWriteThrough(false);
       setRelatedPageId(null);
+      setNumPrefix("");
+      setNumNext("1");
+      setNumDigits("0");
+      setDefaultSource("none");
     }
   }, [open, field, nextSortOrder]);
 
@@ -514,6 +545,13 @@ export function FieldConfigDialog({
       options: Array.isArray(f.optionsJson) ? f.optionsJson : [],
     }));
 
+  const isAutoNumber = fieldType === (AUTO_NUMBER_TYPE as FieldType);
+  const vatSourceActive = supportsVatSource(fieldType) && defaultSource === ERP_VAT_SOURCE;
+  const numberingDraft = { prefix: numPrefix, nextNumber: numNext, minDigits: numDigits };
+  const numberingErrors = isAutoNumber ? validateNumberingDraft(numberingDraft, numText) : {};
+  const numberingValid = Object.keys(numberingErrors).length === 0;
+  const numberingPreview = isAutoNumber && numberingValid ? formatAutoNumber(draftToNumberingConfig(numberingDraft)) : null;
+
   const handleSubmit = () => {
     // Drop degenerate template sections (empty text / no field picked).
     const cleanedNameTemplate = nameTemplate.filter((s) =>
@@ -524,8 +562,11 @@ export function FieldConfigDialog({
       nameJson: nameJson as MultilingualText,
       descriptionJson: descJson as MultilingualText,
       fieldType,
-      isRequired: fieldType === "activity" ? false : isRequired,
-      defaultValue: defaultValue.trim() ? defaultValue.trim() : null,
+      isRequired: fieldType === "activity" || isAutoNumber ? false : isRequired,
+      // VAT source: never store a static default; the DB copies the ERP rate at INSERT.
+      defaultValue: !isAutoNumber && !vatSourceActive && defaultValue.trim() ? defaultValue.trim() : null,
+      defaultValueSource: vatSourceActive ? ERP_VAT_SOURCE : null,
+      ...(isAutoNumber ? { numberingConfigJson: draftToNumberingConfig(numberingDraft) } : {}),
       defaultToToday: fieldType === "date" || fieldType === "datetime" ? defaultToToday : false,
       optionsJson: options,
       permissionsJson: permissions,
@@ -626,7 +667,7 @@ export function FieldConfigDialog({
               : { relationId, relatedFieldKey: relatedFieldKey || null, selectionMode, showStatus: showRelationStatus, allowCreate: allowRelationCreate, countSuffixJson }
             : {},
       isKey:
-        fieldType !== "file" && !isFilesField({ fieldType }) && fieldType !== "function" && fieldType !== "relation" && fieldType !== "lookup" && fieldType !== "created_at" && fieldType !== "activity"
+        fieldType !== "file" && !isFilesField({ fieldType }) && fieldType !== "function" && fieldType !== "relation" && fieldType !== "lookup" && fieldType !== "created_at" && fieldType !== "activity" && !isAutoNumber
           ? isKey
           : false,
       lockAfterCreate:
@@ -634,7 +675,7 @@ export function FieldConfigDialog({
         !isFilesField({ fieldType }) &&
         fieldType !== "function" &&
         fieldType !== "lookup" &&
-        fieldType !== "created_at" && fieldType !== "activity"
+        fieldType !== "created_at" && fieldType !== "activity" && !isAutoNumber
           ? lockAfterCreate
           : false,
     };
@@ -650,7 +691,7 @@ export function FieldConfigDialog({
     !isFilesField({ fieldType }) || (documentTypes.length > 0 && documentTypes.every((d) => d.name.trim() !== ""));
   const hasName = Object.values(nameJson).some((v) => typeof v === "string" && v.trim() !== "");
   const canSubmit =
-    !isPending && hasName && FIELD_KEY_RE.test(effectiveKey) && !manualKeyTaken && !keyFormatInvalid && !relationIncomplete && groupResultValid && documentTypesValid;
+    !isPending && hasName && FIELD_KEY_RE.test(effectiveKey) && !manualKeyTaken && !keyFormatInvalid && !relationIncomplete && groupResultValid && documentTypesValid && numberingValid;
 
   return (
     <>
@@ -1079,7 +1120,48 @@ export function FieldConfigDialog({
                 </p>
               </div>
             )}
-            {fieldType !== "function" && fieldType !== "relation" && fieldType !== "lookup" && (
+            {isAutoNumber && (
+              <div className="rounded-md border border-slate-200 bg-slate-50/60 p-3 space-y-3" data-testid="section-numbering">
+                <p className="text-sm font-medium text-slate-700">{t("numbering.sectionTitle", numText.sectionTitle)}</p>
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="fcd-num-prefix" className="text-xs">{t("numbering.prefix", numText.prefix)}</Label>
+                    <Input id="fcd-num-prefix" data-testid="input-numbering-prefix" value={numPrefix} maxLength={24} onChange={(e) => setNumPrefix(e.target.value)} className="font-mono" />
+                    {numberingErrors.prefix && <p className="text-xs text-red-500">{t("numbering.errPrefix", numberingErrors.prefix)}</p>}
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="fcd-num-next" className="text-xs">{t("numbering.nextNumber", numText.nextNumber)}</Label>
+                    <Input id="fcd-num-next" data-testid="input-numbering-next" inputMode="numeric" value={numNext} onChange={(e) => setNumNext(e.target.value)} className="font-mono" />
+                    {numberingErrors.nextNumber && <p className="text-xs text-red-500">{t("numbering.errNext", numberingErrors.nextNumber)}</p>}
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="fcd-num-digits" className="text-xs">{t("numbering.minDigits", numText.minDigits)}</Label>
+                    <Input id="fcd-num-digits" data-testid="input-numbering-digits" inputMode="numeric" value={numDigits} onChange={(e) => setNumDigits(e.target.value)} className="font-mono" />
+                    {numberingErrors.minDigits && <p className="text-xs text-red-500">{t("numbering.errDigits", numberingErrors.minDigits)}</p>}
+                  </div>
+                </div>
+                {numberingPreview && (
+                  <p className="text-xs text-slate-600" data-testid="text-numbering-preview">
+                    {t("numbering.preview", numText.preview)}: <span className="font-mono">{numberingPreview}</span>
+                  </p>
+                )}
+                <p className="text-xs text-slate-400">{t("numbering.previewHint", numText.previewHint)}</p>
+              </div>
+            )}
+            {supportsVatSource(fieldType) && (
+              <div className="space-y-1.5">
+                <Label>{t("numbering.defaultSource", numText.defaultSource)}</Label>
+                <Select value={defaultSource} onValueChange={(v) => setDefaultSource(v as "none" | typeof ERP_VAT_SOURCE)}>
+                  <SelectTrigger data-testid="select-default-source"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">{t("numbering.defaultSourceNone", numText.defaultSourceNone)}</SelectItem>
+                    <SelectItem value={ERP_VAT_SOURCE}>{t("numbering.defaultSourceVat", numText.defaultSourceVat)}</SelectItem>
+                  </SelectContent>
+                </Select>
+                {vatSourceActive && <p className="text-xs text-slate-400">{t("numbering.defaultSourceHint", numText.defaultSourceHint)}</p>}
+              </div>
+            )}
+            {fieldType !== "function" && fieldType !== "relation" && fieldType !== "lookup" && !isAutoNumber && !vatSourceActive && (
               <div className="space-y-1.5">
                 <Label>{t("fields.defaultValue", "Значение по умолчанию")}</Label>
                 <Input
@@ -1100,7 +1182,7 @@ export function FieldConfigDialog({
             )}
             <div className="grid grid-cols-2 gap-x-4 gap-y-3">
               <div className="flex items-center gap-2">
-                <Switch checked={fieldType === "activity" ? false : isRequired} disabled={fieldType === "activity"} onCheckedChange={setIsRequired} id="fcd-required" />
+                <Switch checked={fieldType === "activity" || isAutoNumber ? false : isRequired} disabled={fieldType === "activity" || isAutoNumber} onCheckedChange={setIsRequired} id="fcd-required" />
                 <Label htmlFor="fcd-required">{t("fields.required", "Обязательное")}</Label>
               </div>
               <div className="flex items-center gap-2">
@@ -1125,7 +1207,7 @@ export function FieldConfigDialog({
               </div>
               {fieldType !== "file" && fieldType !== "function" && fieldType !== "relation" && fieldType !== "lookup" && fieldType !== "created_at" && fieldType !== "activity" && (
                 <div className="flex items-center gap-2">
-                  <Switch checked={isKey} onCheckedChange={setIsKey} id="fcd-is-key" />
+                  <Switch checked={isAutoNumber ? false : isKey} disabled={isAutoNumber} onCheckedChange={setIsKey} id="fcd-is-key" data-testid="switch-is-key" />
                   <Label htmlFor="fcd-is-key">{t("fields.isKey", "Ключевое поле (уникальное)")}</Label>
                 </div>
               )}

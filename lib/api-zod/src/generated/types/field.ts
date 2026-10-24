@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { DependencyFieldConfig } from './dependencyFieldConfig';
+import type { FieldDefaultSource } from './fieldDefaultSource';
 import type { FieldFormatRule } from './fieldFormatRule';
 import type { FieldPermissions } from './fieldPermissions';
 import type { FieldType } from './fieldType';
@@ -14,6 +15,7 @@ import type { FileFieldConfig } from './fileFieldConfig';
 import type { FormatInheritSource } from './formatInheritSource';
 import type { FormulaFieldConfig } from './formulaFieldConfig';
 import type { MultilingualText } from './multilingualText';
+import type { NumberingConfig } from './numberingConfig';
 import type { PercentFieldConfig } from './percentFieldConfig';
 import type { RelationFieldConfig } from './relationFieldConfig';
 import type { SelectOption } from './selectOption';
@@ -21,6 +23,8 @@ import type { TextDirection } from './textDirection';
 import type { UserFieldConfig } from './userFieldConfig';
 
 export interface Field {
+  numberingConfigJson?: NumberingConfig;
+  defaultValueSource?: FieldDefaultSource | null;
   textDirection?: TextDirection | null;
   id: number;
   entityId: number;

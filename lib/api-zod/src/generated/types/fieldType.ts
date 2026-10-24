@@ -11,6 +11,7 @@ export type FieldType = typeof FieldType[keyof typeof FieldType];
 
 export const FieldType = {
   text: 'text',
+  auto_number: 'auto_number',
   textarea: 'textarea',
   number: 'number',
   boolean: 'boolean',

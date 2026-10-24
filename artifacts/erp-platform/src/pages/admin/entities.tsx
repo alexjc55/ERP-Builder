@@ -1,11 +1,9 @@
 import { Fragment, useEffect, useState } from "react";
 import { EntityFolderActions } from "@/components/EntityFolderActions";
-import { DocumentPolicyDialog } from "@/components/DocumentPolicyDialog";
 import { ProjectDocumentsPolicyDialog } from "@/components/ProjectDocumentsPolicyDialog";
 import { projectDocStrings } from "@/lib/projectDocuments";
 import { TransferPolicyDialog } from "@/components/TransferPolicyDialog";
 import { transferStrings } from "@/lib/recordTransfer";
-import { policyStrings } from "@/lib/documentPolicy";
 import {
   useListEntities,
   useListEntityFolders,
@@ -59,7 +57,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { MultilingualInput } from "@/components/MultilingualInput";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus, Pencil, Trash2, Database, Loader2, Columns3, CircleDot, Share2, LayoutList, Workflow, Settings2, ChevronDown, Zap, Filter, Hash, FolderOpen } from "lucide-react";
+import { Plus, Pencil, Trash2, Database, Loader2, Columns3, CircleDot, Share2, LayoutList, Workflow, Settings2, ChevronDown, Zap, Filter, FolderOpen } from "lucide-react";
 import { useLocation, useSearch } from "wouter";
 import { useML, useT, useLang } from "@/lib/i18n";
 import { slugifyKey, uniqueKey } from "@/lib/keys";
@@ -75,7 +73,6 @@ export default function EntitiesPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingEntity, setEditingEntity] = useState<Entity | null>(null);
   const [deleteEntity, setDeleteEntity] = useState<Entity | null>(null);
-  const [policyEntity, setPolicyEntity] = useState<Entity | null>(null);
   const [projectDocsEntity, setProjectDocsEntity] = useState<Entity | null>(null);
   const [transferEntity, setTransferEntity] = useState<Entity | null>(null);
   const { lang } = useLang();
@@ -317,10 +314,6 @@ export default function EntitiesPage() {
                               <FolderOpen className="w-3.5 h-3.5 mr-2" />
                               {projectDocStrings(lang).policyMenu}
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setPolicyEntity(entity)} data-testid={`menu-document-policy-${entity.id}`}>
-                              <Hash className="w-3.5 h-3.5 mr-2" />
-                              {t("documentPolicy.menu", policyStrings(lang).menu)}
-                            </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => navigate(`/admin/entities/${entity.id}/records`)}>
                               <Database className="w-3.5 h-3.5 mr-2" />
                               {t("entities.records", "Данные")}
@@ -411,7 +404,6 @@ export default function EntitiesPage() {
         </DialogContent>
       </Dialog>
 
-      <DocumentPolicyDialog entity={policyEntity} onClose={() => setPolicyEntity(null)} />
       <ProjectDocumentsPolicyDialog entity={projectDocsEntity} onClose={() => setProjectDocsEntity(null)} />
       <TransferPolicyDialog entity={transferEntity} onClose={() => setTransferEntity(null)} />
 

@@ -16,7 +16,8 @@ import {
 } from "@workspace/api-client-react";
 import { useAuth } from "@/lib/auth";
 import { SessionSecurity } from "@/components/SessionSecurity";
-import { useT, LANGS, type Lang } from "@/lib/i18n";
+import { useT, useLang, LANGS, type Lang } from "@/lib/i18n";
+import { numberingStrings, parseVatRate } from "@/lib/numberingVat";
 import { uploadBrandingLogo } from "@/lib/storage";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -133,6 +134,10 @@ export default function SettingsPage() {
   const [subtitleJson, setSubtitleJson] = useState<MLValue>({});
   const [logoObjectPath, setLogoObjectPath] = useState<string | null>(null);
   const [currencySymbol, setCurrencySymbol] = useState<string>("₽");
+  const [defaultVatRate, setDefaultVatRate] = useState<string>("");
+  const { lang: uiLang } = useLang();
+  const vatText = numberingStrings(uiLang);
+  const vatRateParsed = parseVatRate(defaultVatRate);
   const [defaultLanguage, setDefaultLanguage] = useState<Lang>("ru");
   const [textDirection, setTextDirection] = useState<TextDirectionOverride>(null);
   const [timeZone, setTimeZone] = useState(DEFAULT_FORMULA_TIME_ZONE);
@@ -155,6 +160,10 @@ export default function SettingsPage() {
     setSubtitleJson(s ? { ru: s.ru, en: s.en, he: s.he } : {});
     setLogoObjectPath(settings.logoObjectPath ?? null);
     setCurrencySymbol(settings.currencySymbol ?? "₽");
+    {
+      const v = settings.defaultVatRate;
+      setDefaultVatRate(v == null ? "" : String(v));
+    }
     setDefaultLanguage((settings.defaultLanguage as Lang) ?? "ru");
     setTextDirection(settings.textDirection ?? null);
     setTimeZone(settings.timeZone ?? DEFAULT_FORMULA_TIME_ZONE);
@@ -198,6 +207,10 @@ export default function SettingsPage() {
   };
 
   const saveBranding = async () => {
+    if (vatRateParsed == null) {
+      toast({ title: t("numbering.errVat", vatText.errVat), variant: "destructive" });
+      return;
+    }
     if (workingDays.length === 0) {
       toast({
         title: t("settings.workingDaysRequired", "Выберите хотя бы один рабочий день"),
@@ -221,6 +234,7 @@ export default function SettingsPage() {
           tableStripeColor: tableStripeColor || null,
           tableHeaderColor: tableHeaderColor || null,
           tableBorderColor: tableBorderColor || null,
+          defaultVatRate: vatRateParsed,
         },
       });
       await queryClient.invalidateQueries({ queryKey: getGetSettingsQueryKey() });
@@ -381,6 +395,23 @@ export default function SettingsPage() {
               <p className="text-xs text-slate-400">{t("settings.currencyHint", "Используется везде, где отображается денежная сумма (например, виджеты дашборда). Например: ₽, $, €, ₸.")}</p>
             </div>
             <div className="space-y-1.5">
+              <Label htmlFor="settings-default-vat" className="text-sm font-medium text-slate-700">{t("numbering.settingsVatTitle", vatText.settingsVatTitle)}</Label>
+              <Input
+                id="settings-default-vat"
+                data-testid="input-default-vat-rate"
+                inputMode="decimal"
+                value={defaultVatRate}
+                onChange={(e) => setDefaultVatRate(e.target.value)}
+                placeholder="18"
+                className="max-w-[140px] font-mono"
+                aria-invalid={vatRateParsed == null}
+              />
+              {vatRateParsed == null && defaultVatRate !== "" && (
+                <p className="text-xs text-red-500" data-testid="error-default-vat-rate">{t("numbering.errVat", vatText.errVat)}</p>
+              )}
+              <p className="text-xs text-slate-400">{t("numbering.settingsVatHint", vatText.settingsVatHint)}</p>
+            </div>
+            <div className="space-y-1.5">
               <Label className="text-sm font-medium text-slate-700">{t("settings.defaultLanguage", "Язык по умолчанию")}</Label>
               <Select value={defaultLanguage} onValueChange={(v) => setDefaultLanguage(v as Lang)}>
                 <SelectTrigger className="max-w-[220px]">
@@ -518,7 +549,7 @@ export default function SettingsPage() {
               />
             </div>
             <div className="flex justify-end">
-              <Button onClick={saveBranding} disabled={updateSettings.isPending}>
+              <Button onClick={saveBranding} disabled={updateSettings.isPending} data-testid="button-save-branding">
                 {updateSettings.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                 {t("settings.save", "Сохранить")}
               </Button>

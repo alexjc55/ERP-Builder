@@ -1478,6 +1478,11 @@ export const AppSettingsTableStyle = {
 } as const;
 
 export interface AppSettings {
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  defaultVatRate?: number;
   textDirection?: TextDirection | null;
   appNameJson: MultilingualText;
   subtitleJson: MultilingualText;
@@ -1540,6 +1545,11 @@ export const AppSettingsUpdateTableStyle = {
 } as const;
 
 export interface AppSettingsUpdate {
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  defaultVatRate?: number;
   textDirection?: TextDirection | null;
   appNameJson?: MultilingualText;
   subtitleJson?: MultilingualText;
@@ -3935,6 +3945,7 @@ export type FieldType = typeof FieldType[keyof typeof FieldType];
 
 export const FieldType = {
   text: 'text',
+  auto_number: 'auto_number',
   textarea: 'textarea',
   number: 'number',
   boolean: 'boolean',
@@ -4226,6 +4237,31 @@ export interface FileFieldConfig {
   nameTemplateJson?: DriveNameSection[] | null;
 }
 
+export interface NumberingConfig {
+  /** @maxLength 80 */
+  prefix: string;
+  /**
+     * @minimum 1
+     * @maximum 2147483646
+     */
+  nextNumber: number;
+  /**
+     * @minimum 0
+     * @maximum 12
+     */
+  minDigits: number;
+}
+
+/**
+ * @nullable
+ */
+export type FieldDefaultSource = typeof FieldDefaultSource[keyof typeof FieldDefaultSource] | null;
+
+
+export const FieldDefaultSource = {
+  erp_vat: 'erp_vat',
+} as const;
+
 /**
  * Per-field configuration for a `user`-type field. `allowedRoleIds` restricts selectable users to those roles. Empty or unset means any user may be selected. `allowCreate` lets a user be created inline from the value picker, with the new account's role limited to `allowedRoleIds`.
  */
@@ -4270,6 +4306,8 @@ export interface RelationFieldConfig {
 }
 
 export interface Field {
+  numberingConfigJson?: NumberingConfig;
+  defaultValueSource?: FieldDefaultSource | null;
   textDirection?: TextDirection | null;
   id: number;
   entityId: number;
@@ -4315,6 +4353,8 @@ export interface Field {
 }
 
 export interface FieldInput {
+  numberingConfigJson?: NumberingConfig;
+  defaultValueSource?: FieldDefaultSource | null;
   textDirection?: TextDirection | null;
   fieldKey: string;
   nameJson: MultilingualText;
@@ -4364,6 +4404,8 @@ export interface FieldsReorderInput {
 }
 
 export interface FieldUpdate {
+  numberingConfigJson?: NumberingConfig;
+  defaultValueSource?: FieldDefaultSource | null;
   textDirection?: TextDirection | null;
   fieldKey?: string;
   nameJson?: MultilingualText;

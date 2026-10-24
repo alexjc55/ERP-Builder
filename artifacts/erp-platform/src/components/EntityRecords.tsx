@@ -110,8 +110,6 @@ import {
   type FieldAccess,
   type MultilingualText,
   useGetGoogleDriveNameTemplate,
-  useGetDocumentPolicy,
-  getGetDocumentPolicyQueryKey,
   getGetGoogleDriveNameTemplateQueryKey,
 } from "@workspace/api-client-react";
 import { PivotView } from "./PivotView";
@@ -201,7 +199,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
 import { useML, useT, useLang } from "@/lib/i18n";
 import { normalizeSelectOptions, getOptionLabel } from "@/lib/selectOptions";
-import { policyStrings } from "@/lib/documentPolicy";
+import { isAutoNumberField, usesErpVat, readNumberingConfig, formatAutoNumber, numberingStrings, stripAutoNumberValues } from "@/lib/numberingVat";
 import { useGoogleDriveReady } from "@/lib/googleDrive";
 import { composeDriveFileNameDetailed, type DriveNameSection } from "@/lib/driveNaming";
 import { maybeRenameDriveFiles } from "@/lib/driveRename";
@@ -999,6 +997,7 @@ function supportsBulkFieldValue(field: Field): boolean {
     field.fieldType !== "activity" &&
     field.fieldType !== "file" &&
     field.fieldType !== "files" &&
+    !isAutoNumberField(field) &&
     !field.lockAfterCreate &&
     !field.dependencyConfigJson?.dependsOnFieldKey
   );
@@ -1099,7 +1098,9 @@ function formToValues(fields: Field[], form: FormState, clearEmpty = false): Rec
       field.fieldType === "relation" ||
       field.fieldType === "lookup" ||
       field.fieldType === "activity" ||
-      field.fieldType === "created_at"
+      field.fieldType === "created_at" ||
+      // DB-allocated, immutable counter: never send (not even a stale value).
+      field.fieldType === "auto_number"
     ) {
       continue;
     }
@@ -2401,7 +2402,6 @@ export function EntityRecords({
   const ml = useML();
   const t = useT();
   const { lang } = useLang();
-  const { data: mainDocPolicy } = useGetDocumentPolicy(entityId, { query: { queryKey: getGetDocumentPolicyQueryKey(entityId), staleTime: 30000 } });
   // Hebrew renders the whole table right-to-left, which flips the geometry of
   // column resizing: the handle's logical "end" edge is on the LEFT, and a
   // rightward pointer move must SHRINK (not grow) the column.
@@ -5735,7 +5735,7 @@ export function EntityRecords({
 
   const createMutation = useCreateEntityRecord({
     mutation: {
-      onSuccess: (created) => { const assigned = mainDocPolicy?.numberFieldId != null ? autoNumberValue(created, allFields, mainDocPolicy.numberFieldId) : null; toast({ title: t("records.created", "Запись создана"), description: assigned ? `${t("documentPolicy.assigned", policyStrings(lang).assigned)}: ${assigned}` : undefined }); closeRecordDialog(); setAddingRow(false); setNewRowProjectedValues(new Map()); invalidate(); },
+      onSuccess: (created) => { const assigned = assignedAutoNumbers(created, allFields); toast({ title: t("records.created", "Запись создана"), description: assigned ? `${t("numbering.assigned", numberingStrings(lang).assigned)}: ${assigned}` : undefined }); closeRecordDialog(); setAddingRow(false); setNewRowProjectedValues(new Map()); invalidate(); },
       onError: (err) => toast({ title: t("records.createError", "Ошибка создания записи"), description: extractError(err), variant: "destructive" }),
     },
   });
@@ -6223,6 +6223,7 @@ export function EntityRecords({
   };
 
   const commitCell = (record: EntityRecord, field: Field, raw: CellValue): boolean => {
+    if (isAutoNumberField(field)) { setEditingCell(null); return true; }
     const stored = (record.valuesJson ?? {})[field.fieldKey];
     const next = cellValueForPayload(field, raw);
     const normalizedStored =
@@ -6230,9 +6231,9 @@ export function EntityRecords({
     if (next === normalizedStored) { setEditingCell(null); return true; }
     const current = (record.valuesJson ?? {}) as Record<string, unknown>;
     const cleared = clearDependentDescendants({ ...current, [field.fieldKey]: next }, field.fieldKey, fields);
-    const payload: Record<string, unknown> = { [field.fieldKey]: next };
+    const payload: Record<string, unknown> = stripAutoNumberValues({ [field.fieldKey]: next }, fields);
     for (const f of fields) {
-      if (isDependentField(f) && current[f.fieldKey] !== cleared[f.fieldKey]) payload[f.fieldKey] = "";
+      if (isDependentField(f) && !isAutoNumberField(f) && current[f.fieldKey] !== cleared[f.fieldKey]) payload[f.fieldKey] = "";
     }
     const pending = beginInlineWrite(`entity:${record.id}:${field.fieldKey}`, record.id);
     if (!pending) return false;
@@ -9358,7 +9359,8 @@ export function EntityRecords({
                           effFieldAccess(f) === "edit" &&
                           f.fieldType !== "function" &&
                           f.fieldType !== "lookup" &&
-                          f.fieldType !== "created_at" && f.fieldType !== "activity";
+                          f.fieldType !== "created_at" && f.fieldType !== "activity" &&
+                          !isAutoNumberField(f);
                         const addRowRelInfo = relCreateDepInfo(f, newRow);
                         return (
                           <td key={col.pinKey} className="px-2 py-1.5 align-top max-w-[260px]" style={{ ...pinStyle(col.pinKey, "#eff6ff"), ...colWidthStyle(col.pinKey) }}>
@@ -10959,15 +10961,21 @@ function RelationCreatePicker({
 // Single source of truth for field immutability, shared by the inline grid AND
 // the shared record-form body so a lockAfterCreate field can never be editable in
 // one surface but locked in another (mirrors the hard server boundary).
-function autoNumberValue(record: EntityRecord | undefined, fields: Field[], numberFieldId: number): string | null {
-  const key = fields.find(f => f.id === numberFieldId)?.fieldKey;
-  const v = key ? (record?.valuesJson as Record<string, unknown> | undefined)?.[key] : undefined;
-  return v == null || v === "" ? null : String(v);
+function assignedAutoNumbers(record: EntityRecord | undefined, fields: Field[]): string | null {
+  const vals = (record?.valuesJson ?? {}) as Record<string, unknown>;
+  const out = fields
+    .filter(f => isAutoNumberField(f))
+    .map(f => vals[f.fieldKey])
+    .filter(v => v != null && v !== "")
+    .map(String);
+  return out.length ? out.join(", ") : null;
 }
 function valueIsBlankForPolicy(v: unknown): boolean {
   return v === undefined || v === null || v === "";
 }
 function scalarFieldLocked(field: Field, value: unknown): boolean {
+  // auto_number is always read-only everywhere (inline, bulk, kanban, cards, forms).
+  if (isAutoNumberField(field)) return true;
   return !!(field.lockAfterCreate && valueIsSet(value));
 }
 function relationFieldLocked(field: Field, linkedRecordId: number | null | undefined): boolean {
@@ -11298,18 +11306,20 @@ function RecordFormBody({
   };
 
   const fieldByKey = new Map(formFields.map((f: Field) => [f.fieldKey, f]));
-  // Document policy: the auto-number field is always server-assigned (read-only in
-  // create and edit); a blank VAT value on create receives the server default.
-  const { data: docPolicy } = useGetDocumentPolicy(entityId, { query: { queryKey: getGetDocumentPolicyQueryKey(entityId), staleTime: 30000 } });
+  // Universal numbering: auto_number fields are DB-assigned (read-only in create
+  // and edit). ERP VAT source: a blank value on create is omitted so the DB copies
+  // the current global rate at INSERT; the client never snapshots it.
+  const { data: appSettingsForVat } = useGetSettings();
+  const erpVatRate = appSettingsForVat?.defaultVatRate;
   const { lang: policyLang } = useLang();
-  const policyText = policyStrings(policyLang);
+  const policyText = numberingStrings(policyLang);
   const renderField = (field: Field, opts: { label?: string; suppressQuickCreate?: boolean; pickerTrigger?: React.ReactNode } = {}) => {
     const rawAccess = fieldAccess(field, entityId, pageId);
     const access = rawAccess === "edit" && (viewOnly || roleDisplayView(field)) ? "view" : rawAccess;
     const relVal = relByField.get(field.fieldKey);
     const callerLocked = lockedFieldKeys?.has(field.fieldKey) === true;
-    const isAutoNumber = docPolicy?.numberFieldId != null && docPolicy.numberFieldId === field.id;
-    const isVatDefault = mode === "create" && docPolicy?.vatFieldId != null && docPolicy.vatFieldId === field.id;
+    const isAutoNumber = isAutoNumberField(field);
+    const isVatDefault = mode === "create" && usesErpVat(field);
     const relLocked =
       (mode === "edit" && relationFieldLocked(field, relVal?.linkedRecordId ?? relVal?.linkedRecordIds?.[0])) ||
       (callerLocked && field.fieldType === "relation");
@@ -11491,14 +11501,19 @@ function RecordFormBody({
             pageId={pageId}
           />
         )}
+        {isAutoNumber && mode !== "create" && (
+          <div className="rounded border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-sm text-slate-700" data-testid={`value-auto-number-${field.fieldKey}`}>
+            {valueIsSet(form[field.fieldKey]) ? String(form[field.fieldKey]) : "—"}
+          </div>
+        )}
         {isAutoNumber && mode === "create" && (
           <p className="text-xs text-slate-500" data-testid={`text-auto-number-${field.fieldKey}`}>
-            {t("documentPolicy.autoPlaceholder", policyText.autoPlaceholder)}: <span className="font-mono">{docPolicy?.prefix}{docPolicy?.nextNumber}</span>. {t("documentPolicy.autoHint", policyText.autoHint)}
+            {t("numbering.assignedOnSave", policyText.assignedOnSave)} <span className="font-mono">({formatAutoNumber(readNumberingConfig(field))})</span>. {t("numbering.readOnlyHint", policyText.readOnlyHint)}
           </p>
         )}
         {isVatDefault && valueIsBlankForPolicy(form[field.fieldKey]) && (
           <p className="text-xs text-slate-500" data-testid={`text-vat-default-${field.fieldKey}`}>
-            {t("documentPolicy.vatBlankHint", policyText.vatBlankHint)}: {docPolicy?.defaultVatRate}%
+            {t("numbering.vatHint", policyText.vatHint)}{erpVatRate != null ? `: ${erpVatRate}%` : ""}
           </p>
         )}
         {ml(field.descriptionJson) && (

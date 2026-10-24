@@ -11,6 +11,11 @@ import type { MultilingualText } from './multilingualText';
 import type { TextDirection } from './textDirection';
 
 export interface AppSettings {
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  defaultVatRate?: number;
   textDirection?: TextDirection | null;
   appNameJson: MultilingualText;
   subtitleJson: MultilingualText;
