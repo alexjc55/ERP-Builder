@@ -74,7 +74,7 @@ isValidation = true
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "env NODE_ENV=development REPLIT_ENVIRONMENT=development KANBAN_E2E_DEV_FINGERPRINT=10ad6a486b8f3634ad2efbc261f4f95d bash scripts/validate-kanban-collaboration-e2e.sh"
+args = "env NODE_ENV=development REPLIT_ENVIRONMENT=development KANBAN_E2E_DEV_FINGERPRINT=33be9add679b4328d6fb23be17050aa1 bash scripts/validate-kanban-collaboration-e2e.sh"
 
 [agent]
 stack = "PNPM_WORKSPACE"

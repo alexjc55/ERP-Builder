@@ -1,3 +1,5 @@
+- [Universal builder architecture](universal-builder-boundary.md) — файлы и номера настраиваются как поля; НДС — сохраняемый default; интерактивная передача — через автоматизации.
+- [Project documents](project-documents.md) — общие файлы принадлежат проекту; индивидуальные требуют доступа к владельцу; шаблоны пользователь настроит позднее.
 - [Record transfer boundaries](record-transfer-boundaries.md) — распределение количества атомарно; исходное КП сохраняется, документы после коммита, НДС фиксируется в записи.
 - [Sales offer requirements](sales-offer-requirements.md) — обсуждение КП: контакты клиента, быстрый ввод строк каталога в карточке и существующая генерация документов.
 - [Safe development copy](development-production-copy.md) — production dumps in Replit retain business data but must not reactivate real integrations, credentials, or automations.

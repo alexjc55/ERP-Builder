@@ -5,9 +5,12 @@
  * Production ERP Builder API
  * OpenAPI spec version: 0.1.0
  */
+import type { RecordTransferInputDocumentSelections } from './recordTransferInputDocumentSelections';
 import type { RecordTransferInputLinesItem } from './recordTransferInputLinesItem';
 
 export interface RecordTransferInput {
+  /** Target file field key to explicitly selected current document REVISION id. Stale revisions are rejected. */
+  documentSelections?: RecordTransferInputDocumentSelections;
   /**
      * @minLength 16
      * @maxLength 100

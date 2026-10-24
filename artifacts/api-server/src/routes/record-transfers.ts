@@ -5,7 +5,7 @@ import { CreateRecordTransferBody, UpdateTransferPolicyBody } from "@workspace/a
 import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/permissions";
 import { transferContext, transferDefinition, performTransfer, TransferError } from "../lib/record-transfers";
-import { activityAccess } from "../lib/activity-access";
+import { activityAccess, ActivityError } from "../lib/activity-access";
 import { emitEvent, EVENT_RECORD_CREATED, EVENT_RECORD_UPDATED, EVENT_STATUS_CHANGED } from "../lib/events";
 import { invalidateEntityTables } from "../lib/collaboration";
 import { applyPageFieldDefaults } from "../lib/page-field-defaults";
@@ -88,7 +88,7 @@ router.post("/records/:id/transfers", requireAuth, async (req, res) => {
   res.json({ transferId: result.transferId, targetRecordId: result.targetRecordId, targetEntityId: result.targetEntityId, partial: result.partial });
 });
 router.use((error: unknown, _req: any, res: any, next: any) => {
-  if (error instanceof TransferError || error instanceof MappedStatusTransitionError || error instanceof RelationSelectionError) {
+  if (error instanceof TransferError || error instanceof MappedStatusTransitionError || error instanceof RelationSelectionError || error instanceof ActivityError) {
     res.status(error.status).json({ error: error.message }); return;
   }
   next(error);

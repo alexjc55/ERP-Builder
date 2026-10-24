@@ -38,6 +38,80 @@ tags:
     description: Entity-bound DOCX document templates and generation
 
 paths:
+  /entities/{entityId}/project-documents-policy:
+    parameters:
+      - {name: entityId, in: path, required: true, schema: {type: integer}}
+    get:
+      operationId: getProjectDocumentsPolicy
+      responses:
+        "200":
+          description: Policy or null
+          content: {application/json: {schema: {$ref: "#/components/schemas/ProjectDocumentsPolicy"}}}
+    put:
+      operationId: saveProjectDocumentsPolicy
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/ProjectDocumentsPolicy"}}}
+      responses:
+        "200":
+          description: Saved
+          content: {application/json: {schema: {$ref: "#/components/schemas/ProjectDocumentsPolicy"}}}
+  /records/{id}/project-documents:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    get:
+      operationId: getProjectDocuments
+      responses:
+        "200":
+          description: Permission-filtered documents and revisions
+          content: {application/json: {schema: {$ref: "#/components/schemas/ProjectDocumentsResult"}}}
+    post:
+      operationId: createProjectDocument
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/ProjectDocumentInput"}}}
+      responses:
+        "201":
+          description: Created
+          content: {application/json: {schema: {$ref: "#/components/schemas/ProjectDocument"}}}
+  /project-documents/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    put:
+      operationId: updateProjectDocument
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/ProjectDocumentUpdate"}}}
+      responses:
+        "200":
+          description: Updated
+          content: {application/json: {schema: {$ref: "#/components/schemas/ProjectDocument"}}}
+  /project-documents/{id}/revisions:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    post:
+      operationId: addProjectDocumentLink
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/ProjectDocumentLinkInput"}}}
+      responses:
+        "200":
+          description: Revision created
+          content: {application/json: {schema: {$ref: "#/components/schemas/ProjectDocument"}}}
+  /project-documents/{id}/upload:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+      - {name: expectedVersion, in: query, required: true, schema: {type: integer}}
+      - {name: X-File-Name, in: header, required: true, schema: {type: string}}
+    post:
+      operationId: uploadProjectDocument
+      requestBody:
+        required: true
+        content: {application/octet-stream: {schema: {type: string, format: binary}}}
+      responses:
+        "200":
+          description: File saved as current revision
+          content: {application/json: {schema: {$ref: "#/components/schemas/ProjectDocument"}}}
   /entities/{entityId}/transfer-policy:
     get:
       operationId: getTransferPolicy
@@ -5189,6 +5263,67 @@ components:
       scheme: bearer
       description: Opaque one-time-disclosed inbound integration secret
   schemas:
+    ProjectDocumentsPolicy:
+      type: object
+      required: [projectEntityId, projectRelationFieldKey]
+      properties:
+        projectEntityId: {type: [integer, "null"]}
+        projectRelationFieldKey: {type: [string, "null"]}
+    ProjectDocumentInput:
+      type: object
+      required: [title, type, tags, shared]
+      properties:
+        title: {type: string, maxLength: 200}
+        type: {type: string, maxLength: 80}
+        tags: {type: array, maxItems: 20, items: {type: string, maxLength: 60}}
+        shared: {type: boolean}
+    ProjectDocumentUpdate:
+      type: object
+      required: [expectedVersion]
+      properties:
+        expectedVersion: {type: integer}
+        title: {type: string}
+        type: {type: string}
+        tags: {type: array, items: {type: string}}
+        currentRevisionId: {type: integer}
+        archived: {type: boolean}
+    ProjectDocumentLinkInput:
+      type: object
+      required: [expectedVersion, url]
+      properties:
+        expectedVersion: {type: integer}
+        url: {type: string}
+    ProjectDocumentRevision:
+      type: object
+      required: [id, file, createdAt]
+      properties:
+        id: {type: integer}
+        file: {type: object, additionalProperties: true}
+        createdAt: {type: string}
+    ProjectDocument:
+      type: object
+      required: [id, projectId, ownerId, title, type, tags, version, currentRevisionId, archived, canWrite, revisions]
+      properties:
+        id: {type: integer}
+        projectId: {type: integer}
+        ownerId: {type: [integer, "null"]}
+        title: {type: string}
+        type: {type: string}
+        tags: {type: array, items: {type: string}}
+        version: {type: integer}
+        currentRevisionId: {type: [integer, "null"]}
+        archived: {type: boolean}
+        canWrite: {type: boolean}
+        revisions: {type: array, items: {$ref: "#/components/schemas/ProjectDocumentRevision"}}
+    ProjectDocumentsResult:
+      type: object
+      required: [enabled, projectId, canWrite, canShare, documents]
+      properties:
+        enabled: {type: boolean}
+        projectId: {type: [integer, "null"]}
+        canWrite: {type: boolean}
+        canShare: {type: boolean}
+        documents: {type: array, items: {$ref: "#/components/schemas/ProjectDocument"}}
     TransferConfig:
       type: object
       required: [enabled, lineRelationFieldKey, labelFieldKey, quantityFieldKey, targetEntityId, targetLineEntityId, targetQuantityFieldKey, targetParentFieldKey, transferStatusId, partialStatusId, headerMappings, lineMappings]
@@ -5245,6 +5380,10 @@ components:
       type: object
       required: [requestKey, expectedVersion, policyRevision, lines]
       properties:
+        documentSelections:
+          type: object
+          description: Target file field key to explicitly selected current document REVISION id. Stale revisions are rejected.
+          additionalProperties: {type: integer, minimum: 1}
         requestKey: { type: string, minLength: 16, maxLength: 100 }
         expectedVersion: { type: integer }
         policyRevision: { type: integer }

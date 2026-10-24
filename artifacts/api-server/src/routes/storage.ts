@@ -1,3 +1,4 @@
+import { canReadProjectDocumentFile } from "../lib/project-documents";
 import { Router, type IRouter, type Request, type Response } from "express";
 import express from "express";
 import { Readable } from "stream";
@@ -59,6 +60,7 @@ function fileValueRefersTo(value: unknown, objectPath: string): boolean {
  */
 async function canReadObjectPath(req: Request, objectPath: string): Promise<boolean> {
   if (!req.user) return false;
+  if (await canReadProjectDocumentFile(req, objectPath)) return true;
   const candidates = await db
     .select({
       id: entityRecordsTable.id,

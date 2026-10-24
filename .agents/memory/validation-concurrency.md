@@ -5,6 +5,12 @@ description: Why destructive install, collaboration E2E, and PostgreSQL fixture 
 
 The dependency-install validation, collaboration/relation E2E, and PostgreSQL fixture release gates must share a repository-specific execution lock.
 
+After importing a different development database, independently verify its metadata fingerprint through the development database callback before updating the Kanban gate's opt-in value. Identity probes must sign with the selected existing user's actual session version, not the default for a newly created fixture.
+
+**Why:** Imported databases change the approved fingerprint and retain revoked session generations. Otherwise the safety probe rejects the test environment before any feature test runs.
+
+**How to apply:** Keep both guards; never auto-compute an approving fingerprint inside the test itself. Run long suites through background/validation runners rather than a foreground shell timeout that can interrupt fixture cleanup.
+
 Fixture automations must either be awaited to completion or omitted from tests that do not exercise them.
 
 **Why:** A successful record-write response does not guarantee that background automation effects have finished; their events can arrive after fixture deletion and fail cleanup.

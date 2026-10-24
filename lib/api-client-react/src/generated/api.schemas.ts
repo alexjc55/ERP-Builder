@@ -5,6 +5,70 @@
  * Production ERP Builder API
  * OpenAPI spec version: 0.1.0
  */
+export interface ProjectDocumentsPolicy {
+  /** @nullable */
+  projectEntityId: number | null;
+  /** @nullable */
+  projectRelationFieldKey: string | null;
+}
+
+export interface ProjectDocumentInput {
+  /** @maxLength 200 */
+  title: string;
+  /** @maxLength 80 */
+  type: string;
+  /** @maxItems 20 */
+  tags: string[];
+  shared: boolean;
+}
+
+export interface ProjectDocumentUpdate {
+  expectedVersion: number;
+  title?: string;
+  type?: string;
+  tags?: string[];
+  currentRevisionId?: number;
+  archived?: boolean;
+}
+
+export interface ProjectDocumentLinkInput {
+  expectedVersion: number;
+  url: string;
+}
+
+export type ProjectDocumentRevisionFile = { [key: string]: unknown };
+
+export interface ProjectDocumentRevision {
+  id: number;
+  file: ProjectDocumentRevisionFile;
+  createdAt: string;
+}
+
+export interface ProjectDocument {
+  id: number;
+  projectId: number;
+  /** @nullable */
+  ownerId: number | null;
+  title: string;
+  type: string;
+  tags: string[];
+  version: number;
+  /** @nullable */
+  currentRevisionId: number | null;
+  archived: boolean;
+  canWrite: boolean;
+  revisions: ProjectDocumentRevision[];
+}
+
+export interface ProjectDocumentsResult {
+  enabled: boolean;
+  /** @nullable */
+  projectId: number | null;
+  canWrite: boolean;
+  canShare: boolean;
+  documents: ProjectDocument[];
+}
+
 export type TransferConfigHeaderMappings = {[key: string]: string};
 
 export type TransferConfigLineMappings = {[key: string]: string};
@@ -53,6 +117,11 @@ export interface TransferPreview {
   transfers: TransferPreviewTransfersItem[];
 }
 
+/**
+ * Target file field key to explicitly selected current document REVISION id. Stale revisions are rejected.
+ */
+export type RecordTransferInputDocumentSelections = {[key: string]: number};
+
 export type RecordTransferInputLinesItem = {
   id: number;
   /** @exclusiveMinimum 0 */
@@ -60,6 +129,8 @@ export type RecordTransferInputLinesItem = {
 };
 
 export interface RecordTransferInput {
+  /** Target file field key to explicitly selected current document REVISION id. Stale revisions are rejected. */
+  documentSelections?: RecordTransferInputDocumentSelections;
   /**
      * @minLength 16
      * @maxLength 100
@@ -6221,6 +6292,10 @@ export interface DashboardStats {
   totalPages: number;
   recentLogins?: number;
 }
+
+export type UploadProjectDocumentParams = {
+expectedVersion: number;
+};
 
 export type GetTransferPreviewParams = {
 pageId?: number;

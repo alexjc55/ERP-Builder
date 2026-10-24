@@ -191,6 +191,12 @@ import type {
   PageUpdate,
   PivotQuery,
   PivotResult,
+  ProjectDocument,
+  ProjectDocumentInput,
+  ProjectDocumentLinkInput,
+  ProjectDocumentUpdate,
+  ProjectDocumentsPolicy,
+  ProjectDocumentsResult,
   RecordArchive,
   RecordDelete,
   RecordInput,
@@ -244,6 +250,7 @@ import type {
   UpdateDriveFolderBody,
   UpdateInboundDeliveryAttentionBody,
   UpdateMeInput,
+  UploadProjectDocumentParams,
   UploadUrlRequest,
   UploadUrlResponse,
   User,
@@ -272,6 +279,474 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+
+export const getGetProjectDocumentsPolicyUrl = (entityId: number,) => {
+
+
+
+
+  return `/api/entities/${entityId}/project-documents-policy`
+}
+
+export const getProjectDocumentsPolicy = async (entityId: number, options?: RequestInit): Promise<ProjectDocumentsPolicy> => {
+
+  return customFetch<ProjectDocumentsPolicy>(getGetProjectDocumentsPolicyUrl(entityId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProjectDocumentsPolicyQueryKey = (entityId: number,) => {
+    return [
+    `/api/entities/${entityId}/project-documents-policy`
+    ] as const;
+    }
+
+
+export const getGetProjectDocumentsPolicyQueryOptions = <TData = Awaited<ReturnType<typeof getProjectDocumentsPolicy>>, TError = ErrorType<unknown>>(entityId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProjectDocumentsPolicy>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProjectDocumentsPolicyQueryKey(entityId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProjectDocumentsPolicy>>> = ({ signal }) => getProjectDocumentsPolicy(entityId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(entityId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProjectDocumentsPolicy>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetProjectDocumentsPolicyQueryResult = NonNullable<Awaited<ReturnType<typeof getProjectDocumentsPolicy>>>
+export type GetProjectDocumentsPolicyQueryError = ErrorType<unknown>
+
+
+
+export function useGetProjectDocumentsPolicy<TData = Awaited<ReturnType<typeof getProjectDocumentsPolicy>>, TError = ErrorType<unknown>>(
+ entityId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProjectDocumentsPolicy>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetProjectDocumentsPolicyQueryOptions(entityId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSaveProjectDocumentsPolicyUrl = (entityId: number,) => {
+
+
+
+
+  return `/api/entities/${entityId}/project-documents-policy`
+}
+
+export const saveProjectDocumentsPolicy = async (entityId: number,
+    projectDocumentsPolicy: ProjectDocumentsPolicy, options?: RequestInit): Promise<ProjectDocumentsPolicy> => {
+
+  return customFetch<ProjectDocumentsPolicy>(getSaveProjectDocumentsPolicyUrl(entityId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      projectDocumentsPolicy,)
+  }
+);}
+
+
+
+
+export const getSaveProjectDocumentsPolicyMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveProjectDocumentsPolicy>>, TError,{entityId: number;data: BodyType<ProjectDocumentsPolicy>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveProjectDocumentsPolicy>>, TError,{entityId: number;data: BodyType<ProjectDocumentsPolicy>}, TContext> => {
+
+const mutationKey = ['saveProjectDocumentsPolicy'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveProjectDocumentsPolicy>>, {entityId: number;data: BodyType<ProjectDocumentsPolicy>}> = (props) => {
+          const {entityId,data} = props ?? {};
+
+          return  saveProjectDocumentsPolicy(entityId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveProjectDocumentsPolicyMutationResult = NonNullable<Awaited<ReturnType<typeof saveProjectDocumentsPolicy>>>
+    export type SaveProjectDocumentsPolicyMutationBody = BodyType<ProjectDocumentsPolicy>
+    export type SaveProjectDocumentsPolicyMutationError = ErrorType<unknown>
+
+    export const useSaveProjectDocumentsPolicy = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveProjectDocumentsPolicy>>, TError,{entityId: number;data: BodyType<ProjectDocumentsPolicy>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof saveProjectDocumentsPolicy>>,
+        TError,
+        {entityId: number;data: BodyType<ProjectDocumentsPolicy>},
+        TContext
+      > => {
+      return useMutation(getSaveProjectDocumentsPolicyMutationOptions(options));
+    }
+
+export const getGetProjectDocumentsUrl = (id: number,) => {
+
+
+
+
+  return `/api/records/${id}/project-documents`
+}
+
+export const getProjectDocuments = async (id: number, options?: RequestInit): Promise<ProjectDocumentsResult> => {
+
+  return customFetch<ProjectDocumentsResult>(getGetProjectDocumentsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProjectDocumentsQueryKey = (id: number,) => {
+    return [
+    `/api/records/${id}/project-documents`
+    ] as const;
+    }
+
+
+export const getGetProjectDocumentsQueryOptions = <TData = Awaited<ReturnType<typeof getProjectDocuments>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProjectDocuments>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProjectDocumentsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProjectDocuments>>> = ({ signal }) => getProjectDocuments(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProjectDocuments>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetProjectDocumentsQueryResult = NonNullable<Awaited<ReturnType<typeof getProjectDocuments>>>
+export type GetProjectDocumentsQueryError = ErrorType<unknown>
+
+
+
+export function useGetProjectDocuments<TData = Awaited<ReturnType<typeof getProjectDocuments>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProjectDocuments>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetProjectDocumentsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateProjectDocumentUrl = (id: number,) => {
+
+
+
+
+  return `/api/records/${id}/project-documents`
+}
+
+export const createProjectDocument = async (id: number,
+    projectDocumentInput: ProjectDocumentInput, options?: RequestInit): Promise<ProjectDocument> => {
+
+  return customFetch<ProjectDocument>(getCreateProjectDocumentUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      projectDocumentInput,)
+  }
+);}
+
+
+
+
+export const getCreateProjectDocumentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProjectDocument>>, TError,{id: number;data: BodyType<ProjectDocumentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createProjectDocument>>, TError,{id: number;data: BodyType<ProjectDocumentInput>}, TContext> => {
+
+const mutationKey = ['createProjectDocument'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createProjectDocument>>, {id: number;data: BodyType<ProjectDocumentInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createProjectDocument(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateProjectDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof createProjectDocument>>>
+    export type CreateProjectDocumentMutationBody = BodyType<ProjectDocumentInput>
+    export type CreateProjectDocumentMutationError = ErrorType<unknown>
+
+    export const useCreateProjectDocument = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProjectDocument>>, TError,{id: number;data: BodyType<ProjectDocumentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createProjectDocument>>,
+        TError,
+        {id: number;data: BodyType<ProjectDocumentInput>},
+        TContext
+      > => {
+      return useMutation(getCreateProjectDocumentMutationOptions(options));
+    }
+
+export const getUpdateProjectDocumentUrl = (id: number,) => {
+
+
+
+
+  return `/api/project-documents/${id}`
+}
+
+export const updateProjectDocument = async (id: number,
+    projectDocumentUpdate: ProjectDocumentUpdate, options?: RequestInit): Promise<ProjectDocument> => {
+
+  return customFetch<ProjectDocument>(getUpdateProjectDocumentUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      projectDocumentUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateProjectDocumentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProjectDocument>>, TError,{id: number;data: BodyType<ProjectDocumentUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateProjectDocument>>, TError,{id: number;data: BodyType<ProjectDocumentUpdate>}, TContext> => {
+
+const mutationKey = ['updateProjectDocument'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateProjectDocument>>, {id: number;data: BodyType<ProjectDocumentUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateProjectDocument(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateProjectDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof updateProjectDocument>>>
+    export type UpdateProjectDocumentMutationBody = BodyType<ProjectDocumentUpdate>
+    export type UpdateProjectDocumentMutationError = ErrorType<unknown>
+
+    export const useUpdateProjectDocument = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProjectDocument>>, TError,{id: number;data: BodyType<ProjectDocumentUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateProjectDocument>>,
+        TError,
+        {id: number;data: BodyType<ProjectDocumentUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateProjectDocumentMutationOptions(options));
+    }
+
+export const getAddProjectDocumentLinkUrl = (id: number,) => {
+
+
+
+
+  return `/api/project-documents/${id}/revisions`
+}
+
+export const addProjectDocumentLink = async (id: number,
+    projectDocumentLinkInput: ProjectDocumentLinkInput, options?: RequestInit): Promise<ProjectDocument> => {
+
+  return customFetch<ProjectDocument>(getAddProjectDocumentLinkUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      projectDocumentLinkInput,)
+  }
+);}
+
+
+
+
+export const getAddProjectDocumentLinkMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addProjectDocumentLink>>, TError,{id: number;data: BodyType<ProjectDocumentLinkInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addProjectDocumentLink>>, TError,{id: number;data: BodyType<ProjectDocumentLinkInput>}, TContext> => {
+
+const mutationKey = ['addProjectDocumentLink'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addProjectDocumentLink>>, {id: number;data: BodyType<ProjectDocumentLinkInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  addProjectDocumentLink(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddProjectDocumentLinkMutationResult = NonNullable<Awaited<ReturnType<typeof addProjectDocumentLink>>>
+    export type AddProjectDocumentLinkMutationBody = BodyType<ProjectDocumentLinkInput>
+    export type AddProjectDocumentLinkMutationError = ErrorType<unknown>
+
+    export const useAddProjectDocumentLink = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addProjectDocumentLink>>, TError,{id: number;data: BodyType<ProjectDocumentLinkInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addProjectDocumentLink>>,
+        TError,
+        {id: number;data: BodyType<ProjectDocumentLinkInput>},
+        TContext
+      > => {
+      return useMutation(getAddProjectDocumentLinkMutationOptions(options));
+    }
+
+
+export const getUploadProjectDocumentUrl = (id: number, params: UploadProjectDocumentParams) => {
+  if (!Number.isSafeInteger(params.expectedVersion) || params.expectedVersion <= 0)
+    throw new Error("expectedVersion must be a positive integer");
+  return `/api/project-documents/${id}/upload?expectedVersion=${encodeURIComponent(params.expectedVersion)}`;
+};
+export const uploadProjectDocument = async (
+  id: number, data: Blob, params: UploadProjectDocumentParams, options?: RequestInit
+): Promise<ProjectDocument> => {
+  const headers = new Headers(options?.headers);
+  headers.set("Content-Type", "application/octet-stream");
+  if (!headers.has("X-File-Name")) {
+    if (!("name" in data) || typeof data.name !== "string")
+      throw new Error("X-File-Name is required for a Blob without a filename");
+    headers.set("X-File-Name", encodeURIComponent(data.name));
+  }
+  return customFetch<ProjectDocument>(getUploadProjectDocumentUrl(id, params),
+    { ...options, method: "POST", headers, body: data });
+};
+
+export const getUploadProjectDocumentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadProjectDocument>>, TError,{id: number;data: BodyType<Blob>;params: UploadProjectDocumentParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadProjectDocument>>, TError,{id: number;data: BodyType<Blob>;params: UploadProjectDocumentParams}, TContext> => {
+
+const mutationKey = ['uploadProjectDocument'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadProjectDocument>>, {id: number;data: BodyType<Blob>;params: UploadProjectDocumentParams}> = (props) => {
+          const {id,data,params} = props ?? {};
+
+          return  uploadProjectDocument(id,data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadProjectDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof uploadProjectDocument>>>
+    export type UploadProjectDocumentMutationBody = BodyType<Blob>
+    export type UploadProjectDocumentMutationError = ErrorType<unknown>
+
+    export const useUploadProjectDocument = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadProjectDocument>>, TError,{id: number;data: BodyType<Blob>;params: UploadProjectDocumentParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof uploadProjectDocument>>,
+        TError,
+        {id: number;data: BodyType<Blob>;params: UploadProjectDocumentParams},
+        TContext
+      > => {
+      return useMutation(getUploadProjectDocumentMutationOptions(options));
+    }
 
 export const getGetTransferPolicyUrl = (entityId: number,) => {
 

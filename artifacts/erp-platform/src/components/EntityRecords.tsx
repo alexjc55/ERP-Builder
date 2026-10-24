@@ -13,6 +13,7 @@ import { DialogStateBoundary, type DialogStateHandle } from "./DialogStateBounda
 import { CardDialogShell } from "./CardDialogShell";
 import { layoutHasActivity, layoutIsWide, layoutPresentation, type CardBlock, type CardLayout } from "@/lib/cardLayout";
 import { ActivityPanel } from "@/components/activity/ActivityPanel";
+import { ProjectDocumentsPanel } from "@/components/ProjectDocumentsPanel";
 import { columnGroupBodyStyle, resolveColumnGroupCellStyle } from "@/lib/columnGroupStyles";
 import { InlineListPicker } from "@/components/InlineListPicker";
 import { InlineStatusPicker } from "@/components/InlineStatusPicker";
@@ -11576,6 +11577,12 @@ function RecordFormBody({
       {mode === "edit" && recordId != null && !layoutHasActivity(cardLayout) && (
         <div className="pt-2" data-testid="card-activity-standard">
           <ActivityPanel entityId={entityId} recordId={recordId} pageId={pageId ?? null} />
+        </div>
+      )}
+      {/* Project document hub: saved records only; renders nothing when disabled. */}
+      {mode === "edit" && recordId != null && (
+        <div className="pt-2" data-testid="card-project-documents">
+          <ProjectDocumentsPanel recordId={recordId} />
         </div>
       )}
       {writeThroughEdit && (

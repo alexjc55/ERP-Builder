@@ -8,6 +8,173 @@
 import * as zod from 'zod';
 
 
+export const GetProjectDocumentsPolicyParams = zod.object({
+  "entityId": zod.coerce.number()
+})
+
+export const GetProjectDocumentsPolicyResponse = zod.object({
+  "projectEntityId": zod.number().nullable(),
+  "projectRelationFieldKey": zod.string().nullable()
+})
+
+
+export const SaveProjectDocumentsPolicyParams = zod.object({
+  "entityId": zod.coerce.number()
+})
+
+export const SaveProjectDocumentsPolicyBody = zod.object({
+  "projectEntityId": zod.number().nullable(),
+  "projectRelationFieldKey": zod.string().nullable()
+})
+
+export const SaveProjectDocumentsPolicyResponse = zod.object({
+  "projectEntityId": zod.number().nullable(),
+  "projectRelationFieldKey": zod.string().nullable()
+})
+
+
+export const GetProjectDocumentsParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetProjectDocumentsResponse = zod.object({
+  "enabled": zod.boolean(),
+  "projectId": zod.number().nullable(),
+  "canWrite": zod.boolean(),
+  "canShare": zod.boolean(),
+  "documents": zod.array(zod.object({
+  "id": zod.number(),
+  "projectId": zod.number(),
+  "ownerId": zod.number().nullable(),
+  "title": zod.string(),
+  "type": zod.string(),
+  "tags": zod.array(zod.string()),
+  "version": zod.number(),
+  "currentRevisionId": zod.number().nullable(),
+  "archived": zod.boolean(),
+  "canWrite": zod.boolean(),
+  "revisions": zod.array(zod.object({
+  "id": zod.number(),
+  "file": zod.record(zod.string(), zod.unknown()),
+  "createdAt": zod.string()
+}))
+}))
+})
+
+
+export const CreateProjectDocumentParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const createProjectDocumentBodyTitleMax = 200;
+
+export const createProjectDocumentBodyTypeMax = 80;
+
+export const createProjectDocumentBodyTagsItemMax = 60;
+
+export const createProjectDocumentBodyTagsMax = 20;
+
+
+
+export const CreateProjectDocumentBody = zod.object({
+  "title": zod.string().max(createProjectDocumentBodyTitleMax),
+  "type": zod.string().max(createProjectDocumentBodyTypeMax),
+  "tags": zod.array(zod.string().max(createProjectDocumentBodyTagsItemMax)).max(createProjectDocumentBodyTagsMax),
+  "shared": zod.boolean()
+})
+
+
+export const UpdateProjectDocumentParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const UpdateProjectDocumentBody = zod.object({
+  "expectedVersion": zod.number(),
+  "title": zod.string().optional(),
+  "type": zod.string().optional(),
+  "tags": zod.array(zod.string()).optional(),
+  "currentRevisionId": zod.number().optional(),
+  "archived": zod.boolean().optional()
+})
+
+export const UpdateProjectDocumentResponse = zod.object({
+  "id": zod.number(),
+  "projectId": zod.number(),
+  "ownerId": zod.number().nullable(),
+  "title": zod.string(),
+  "type": zod.string(),
+  "tags": zod.array(zod.string()),
+  "version": zod.number(),
+  "currentRevisionId": zod.number().nullable(),
+  "archived": zod.boolean(),
+  "canWrite": zod.boolean(),
+  "revisions": zod.array(zod.object({
+  "id": zod.number(),
+  "file": zod.record(zod.string(), zod.unknown()),
+  "createdAt": zod.string()
+}))
+})
+
+
+export const AddProjectDocumentLinkParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const AddProjectDocumentLinkBody = zod.object({
+  "expectedVersion": zod.number(),
+  "url": zod.string()
+})
+
+export const AddProjectDocumentLinkResponse = zod.object({
+  "id": zod.number(),
+  "projectId": zod.number(),
+  "ownerId": zod.number().nullable(),
+  "title": zod.string(),
+  "type": zod.string(),
+  "tags": zod.array(zod.string()),
+  "version": zod.number(),
+  "currentRevisionId": zod.number().nullable(),
+  "archived": zod.boolean(),
+  "canWrite": zod.boolean(),
+  "revisions": zod.array(zod.object({
+  "id": zod.number(),
+  "file": zod.record(zod.string(), zod.unknown()),
+  "createdAt": zod.string()
+}))
+})
+
+
+export const UploadProjectDocumentParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const UploadProjectDocumentQueryParams = zod.object({
+  "expectedVersion": zod.coerce.number()
+})
+
+export const UploadProjectDocumentHeader = zod.object({
+  "X-File-Name": zod.string()
+})
+
+export const UploadProjectDocumentResponse = zod.object({
+  "id": zod.number(),
+  "projectId": zod.number(),
+  "ownerId": zod.number().nullable(),
+  "title": zod.string(),
+  "type": zod.string(),
+  "tags": zod.array(zod.string()),
+  "version": zod.number(),
+  "currentRevisionId": zod.number().nullable(),
+  "archived": zod.boolean(),
+  "canWrite": zod.boolean(),
+  "revisions": zod.array(zod.object({
+  "id": zod.number(),
+  "file": zod.record(zod.string(), zod.unknown()),
+  "createdAt": zod.string()
+}))
+})
+
+
 export const GetTransferPolicyParams = zod.object({
   "entityId": zod.coerce.number()
 })
@@ -116,6 +283,7 @@ export const CreateRecordTransferParams = zod.object({
   "id": zod.coerce.number()
 })
 
+
 export const createRecordTransferBodyRequestKeyMin = 16;
 export const createRecordTransferBodyRequestKeyMax = 100;
 
@@ -126,6 +294,7 @@ export const createRecordTransferBodyLinesMax = 200;
 
 
 export const CreateRecordTransferBody = zod.object({
+  "documentSelections": zod.record(zod.string(), zod.number().min(1)).optional().describe('Target file field key to explicitly selected current document REVISION id. Stale revisions are rejected.'),
   "requestKey": zod.string().min(createRecordTransferBodyRequestKeyMin).max(createRecordTransferBodyRequestKeyMax),
   "expectedVersion": zod.number(),
   "policyRevision": zod.number(),

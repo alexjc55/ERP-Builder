@@ -5,6 +5,10 @@ import {
   useCreateRecordTransfer,
   useGetTransferPolicy,
   getGetTransferPolicyQueryKey,
+  useGetProjectDocuments,
+  getGetProjectDocumentsQueryKey,
+  useListEntityFields,
+  getListEntityFieldsQueryKey,
   type RecordTransferResult,
   type TransferLine,
 } from "@workspace/api-client-react";
@@ -14,9 +18,11 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { AlertTriangle, ArrowRightLeft, History, Loader2, PackageCheck, RefreshCw, WifiOff } from "lucide-react";
+import { AlertTriangle, ArrowRightLeft, FileText, History, Loader2, PackageCheck, RefreshCw, WifiOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { useLang } from "@/lib/i18n";
+import { useLang, useML } from "@/lib/i18n";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { projectDocStrings, currentRevision, revisionName } from "@/lib/projectDocuments";
 import { invalidateEntityActivity } from "@/lib/activityQueries";
 import {
   transferStrings, isTransferStatus, newRequestKey, errorStatus, errorMessage,
@@ -51,12 +57,28 @@ export function RecordTransferDialog({
   const create = useCreateRecordTransfer();
   const [draft, setDraft] = useState<Draft>({});
   const [banner, setBanner] = useState<Banner>(null);
+  const ml = useML();
+  const ds = projectDocStrings(lang);
+  const policyQ = useGetTransferPolicy(entityId, {
+    query: { enabled: open && !!entityId, queryKey: getGetTransferPolicyQueryKey(entityId), staleTime: 30_000, retry: false },
+  });
+  const targetEntityId = policyQ.data?.config?.targetEntityId ?? 0;
+  const targetFieldsQ = useListEntityFields(targetEntityId, {
+    query: { enabled: open && !!targetEntityId, queryKey: getListEntityFieldsQueryKey(targetEntityId), retry: false },
+  });
+  const docsQ = useGetProjectDocuments(id, {
+    query: { enabled: open && !!recordId, queryKey: getGetProjectDocumentsQueryKey(id), refetchInterval: 30_000, retry: false },
+  });
+  const [docSel, setDocSel] = useState<Record<string, number>>({});
+  const targetFileFields = (targetFieldsQ.data ?? []).filter(f => f.fieldType === "file");
+  const selectableDocs = (docsQ.data?.documents ?? []).filter(d => !d.archived && d.currentRevisionId != null);
+  const docsEnabled = !!docsQ.data?.enabled;
   const keyRef = useRef<{ sig: string; key: string } | null>(null);
   const initTag = useRef<string | null>(null);
 
   const data = preview.data;
   useEffect(() => {
-    if (!open) { initTag.current = null; keyRef.current = null; setBanner(null); setDraft({}); return; }
+    if (!open) { initTag.current = null; keyRef.current = null; setBanner(null); setDraft({}); setDocSel({}); return; }
     if (!data) return;
     const tag = `${data.recordId}:${data.version}:${data.policyRevision}`;
     if (initTag.current === tag) return;
@@ -100,6 +122,7 @@ export function RecordTransferDialog({
       policyRevision: data.policyRevision,
       ...(pageId != null ? { pageId } : {}),
       lines: payloadLines,
+      ...(Object.keys(docSel).length > 0 ? { documentSelections: docSel } : {}),
     };
     // Same payload -> reuse key (safe network retry). Changed payload -> fresh key.
     const sig = JSON.stringify([recordId, body]);
@@ -250,6 +273,39 @@ export function RecordTransferDialog({
             </div>
           )}
         </div>
+
+        {open && docsEnabled && (
+          <div className="px-6 pb-4 -mt-2" data-testid="transfer-document-selections">
+            <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-slate-500"><FileText className="h-3.5 w-3.5" />{ds.transferDocs}</div>
+              <p className="text-xs text-slate-400">{ds.transferDocsHint}</p>
+              {targetFieldsQ.isLoading || docsQ.isLoading ? <Skeleton className="h-8 w-full" />
+                : targetFieldsQ.isError || docsQ.isError ? (
+                  <div role="alert" className="flex items-center justify-between gap-2 text-xs text-red-600">
+                    <span>{errorMessage(targetFieldsQ.error ?? docsQ.error) ?? ds.loadError}</span>
+                    <Button size="sm" variant="outline" onClick={() => { void targetFieldsQ.refetch(); void docsQ.refetch(); }} data-testid="button-transfer-docs-retry">{ds.retry}</Button>
+                  </div>
+                ) : targetFileFields.length === 0 ? <p className="text-xs text-slate-500">{ds.noFileFields}</p>
+                : selectableDocs.length === 0 ? <p className="text-xs text-slate-500">{ds.noDocs}</p>
+                : targetFileFields.map(f => (
+                  <div key={f.id} className="grid grid-cols-1 sm:grid-cols-[1fr_2fr] items-center gap-2">
+                    <span className="text-sm text-slate-700 truncate">{ml(f.nameJson)} <span className="font-mono text-xs text-slate-400">({f.fieldKey})</span></span>
+                    <Select value={docSel[f.fieldKey] != null ? String(docSel[f.fieldKey]) : "none"} disabled={busy}
+                      onValueChange={v => setDocSel(prev => { const n = { ...prev }; if (v === "none") delete n[f.fieldKey]; else n[f.fieldKey] = Number(v); return n; })}>
+                      <SelectTrigger className="h-8" data-testid={`select-transfer-doc-${f.fieldKey}`}><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">{ds.notSelected}</SelectItem>
+                        {selectableDocs.map(d => {
+                          const cur = currentRevision(d);
+                          return <SelectItem key={d.id} value={String(d.currentRevisionId)}>{d.title}{d.type ? ` · ${d.type}` : ""}{cur ? ` — ${revisionName(cur)}` : ""}</SelectItem>;
+                        })}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ))}
+            </div>
+          </div>
+        )}
 
         <DialogFooter className="px-6 py-4 border-t border-slate-100 bg-slate-50/60">
           <Button variant="outline" onClick={onClose} disabled={busy} data-testid="button-transfer-cancel">{s.cancel}</Button>

@@ -37,12 +37,12 @@ async function guard(page: Page) {
   expect(result.rows[0].database).toBe("heliumdb");
   expect(result.rows[0].fingerprint).toBe(process.env.KANBAN_E2E_DEV_FINGERPRINT);
   expect(test.info().project.use.baseURL).toBe("http://localhost:80");
-  const [admin] = await db.select({ id: usersTable.id, roleId: usersTable.roleId }).from(usersTable)
+  const [admin] = await db.select({ id: usersTable.id, roleId: usersTable.roleId, sessionVersion: usersTable.sessionVersion }).from(usersTable)
     .innerJoin(rolesTable, eq(usersTable.roleId, rolesTable.id))
     .where(and(eq(usersTable.isActive, true), sql`${rolesTable.permissionsJson}->>'superAdmin' = 'true'`)).limit(1);
   expect(admin, "Local administrator needed for read-only running API identity check").toBeTruthy();
   const probe = await page.request.get("/api/entities", {
-    headers: { Authorization: `Bearer ${signToken({ userId: admin.id, roleId: admin.roleId })}` },
+    headers: { Authorization: `Bearer ${signToken({ userId: admin.id, roleId: admin.roleId, sessionVersion: admin.sessionVersion })}` },
   });
   expect(probe.ok()).toBe(true);
   const identity = (entity: { id: number; entityKey: string }) => `${entity.id}:${entity.entityKey}`;

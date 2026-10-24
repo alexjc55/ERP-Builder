@@ -1,3 +1,4 @@
+import { selectedProjectFiles } from "./project-documents";
 import type { Request } from "express";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
@@ -198,6 +199,7 @@ async function createTarget(tx: Tx, req: Request, entityId: number, fields: Enti
 
 export async function performTransfer(req: Request, recordId: number, body: {
   requestKey: string; expectedVersion: number; policyRevision: number; pageId?: number;
+  documentSelections?: Record<string, number>;
   lines: { id: number; quantity: number }[];
 }) {
   const drive = await isGoogleDriveModuleEnabled();
@@ -205,6 +207,8 @@ export async function performTransfer(req: Request, recordId: number, body: {
     // Retries with the same key are serialized before looking up the receipt.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${body.requestKey}, 0))`);
     const [prior] = await tx.select().from(recordTransfersTable).where(eq(recordTransfersTable.requestKey, body.requestKey));
+    if (prior && JSON.stringify(Object.entries(prior.documentSelections).sort()) !== JSON.stringify(Object.entries(body.documentSelections ?? {}).sort()))
+      fail(409, "Request key was already used with different document selections");
     const context = await transferContext(req, recordId, body.pageId, tx);
     const { record, policy, config, definition, access } = context;
     if (prior) {
@@ -245,9 +249,15 @@ export async function performTransfer(req: Request, recordId: number, body: {
       }
     }
     const orderInput = await mappedInput(tx, req, record, definition.sourceFields, config.headerMappings);
+    const selectedFiles = await selectedProjectFiles(req, record.id, body.documentSelections, tx);
+    for (const [key, file] of Object.entries(selectedFiles)) {
+      if (!definition.headerFields.some(f => f.fieldKey === key && f.fieldType === "file"))
+        fail(422, "Document destination must be an active file field");
+      orderInput.values[key] = file;
+    }
     const order = await createTarget(tx, req, config.targetEntityId, definition.headerFields, orderInput, access.perms, drive);
     const [receipt] = await tx.insert(recordTransfersTable).values({
-      requestKey: body.requestKey, sourceRecordId: recordId, targetRecordId: order.id, actorId: req.user!.userId,
+      requestKey: body.requestKey, documentSelections: body.documentSelections ?? {}, sourceRecordId: recordId, targetRecordId: order.id, actorId: req.user!.userId,
     }).returning();
     const created = [order];
     for (const line of allocation!.rows) {

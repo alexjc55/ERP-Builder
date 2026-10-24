@@ -1,3 +1,4 @@
+import projectDocumentsRouter from "./project-documents";
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
 import securityRouter from "./security";
@@ -83,4 +84,5 @@ router.use(inboundIntegrationsRouter);
 router.use(documentGenerationRouter);
 router.use(tagsRouter);
 
+router.use(projectDocumentsRouter);
 export default router;
