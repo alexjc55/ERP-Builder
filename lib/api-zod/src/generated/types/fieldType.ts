@@ -22,6 +22,7 @@ export const FieldType = {
   phone: 'phone',
   user: 'user',
   file: 'file',
+  files: 'files',
   function: 'function',
   relation: 'relation',
   lookup: 'lookup',

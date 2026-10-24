@@ -6,12 +6,15 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { DriveNameSection } from './driveNameSection';
+import type { FileDocumentType } from './fileDocumentType';
 import type { FileSource } from './fileSource';
 
 /**
  * Per-field configuration for a `file`-type field. `allowedSources` lists which fill-time sources are offered/accepted. Empty or unset means the legacy default (server upload only).
  */
 export interface FileFieldConfig {
+  /** @maxItems 100 */
+  documentTypes?: FileDocumentType[];
   allowedSources?: FileSource[];
   /** Google Drive folder id this field's uploads land in (one of the admin-managed folders). Unset means the default upload folder. */
   driveFolderId?: string;

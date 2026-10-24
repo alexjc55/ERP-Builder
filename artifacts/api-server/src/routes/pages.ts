@@ -119,7 +119,7 @@ async function validateGroupByField(mirrorEntityId: number, fieldKey: string): P
     .where(and(eq(entityFieldsTable.entityId, mirrorEntityId), eq(entityFieldsTable.isActive, true)));
   const f = fields.find((x) => x.fieldKey === fieldKey);
   if (!f) return "Group field not found on the mirrored entity";
-  if (f.fieldType === "function" || f.fieldType === "file") {
+  if (f.fieldType === "function" || f.fieldType === "file" || f.fieldType === "files") {
     return "This field type cannot be used for grouping";
   }
   if (f.fieldType === "relation" || f.fieldType === "lookup") {

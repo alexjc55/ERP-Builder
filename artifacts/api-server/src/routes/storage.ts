@@ -1,4 +1,5 @@
 import { canReadProjectDocumentFile } from "../lib/project-documents";
+import { multipleFileReferences } from "../lib/multiple-files";
 import { Router, type IRouter, type Request, type Response } from "express";
 import express from "express";
 import { Readable } from "stream";
@@ -43,6 +44,7 @@ const objectStorageService = new ObjectStorageService();
 
 /** True if a stored field value is a file object pointing at `objectPath`. */
 function fileValueRefersTo(value: unknown, objectPath: string): boolean {
+  if (Array.isArray(value)) return multipleFileReferences(value).some(v => fileValueRefersTo(v, objectPath));
   return (
     !!value &&
     typeof value === "object" &&
@@ -58,7 +60,7 @@ function fileValueRefersTo(value: unknown, objectPath: string): boolean {
  * the records endpoints enforce, so object serving never leaks bytes a user could
  * not have seen via the record itself. Returns false when no such record exists.
  */
-async function canReadObjectPath(req: Request, objectPath: string): Promise<boolean> {
+export async function canReadObjectPath(req: Request, objectPath: string): Promise<boolean> {
   if (!req.user) return false;
   if (await canReadProjectDocumentFile(req, objectPath)) return true;
   const candidates = await db
@@ -88,7 +90,7 @@ async function canReadObjectPath(req: Request, objectPath: string): Promise<bool
     }
     const values = (rec.valuesJson as Record<string, unknown>) ?? {};
     const holder = fields.find(
-      (f) => f.fieldType === "file" && fileValueRefersTo(values[f.fieldKey], objectPath),
+      (f) => (f.fieldType === "file" || f.fieldType === "files") && fileValueRefersTo(values[f.fieldKey], objectPath),
     );
     if (!holder) continue;
     if (resolveFieldAccess(holder, perms, roleIds, rec.entityId) === "hidden") continue;
@@ -148,7 +150,7 @@ export async function canReadFileViaPageValues(
         .where(and(eq(pageFieldsTable.pageId, cand.pageId), eq(pageFieldsTable.isActive, true)));
       pageFieldsByPage.set(cand.pageId, pfs);
     }
-    const holder = pfs.find((f) => f.fieldType === "file" && matches(values[f.fieldKey]));
+    const holder = pfs.find((f) => (f.fieldType === "file" || f.fieldType === "files") && matches(values[f.fieldKey]));
     if (!holder) continue;
     // Record view permission on the effective entity, honoring a mirror-page
     // override for the page that owns the value.

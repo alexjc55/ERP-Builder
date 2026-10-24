@@ -1,3 +1,4 @@
+import { multipleFileReferences } from "../lib/multiple-files";
 import { Router, type IRouter, type Request, type Response } from "express";
 import express from "express";
 import { Readable } from "stream";
@@ -646,6 +647,7 @@ router.post(
 
 /** True if a stored field value is a gdrive file object pointing at `fileId`. */
 function gdriveValueRefersTo(value: unknown, fileId: string): boolean {
+  if (Array.isArray(value)) return multipleFileReferences(value).some(v => gdriveValueRefersTo(v, fileId));
   return (
     !!value &&
     typeof value === "object" &&
@@ -660,7 +662,7 @@ function gdriveValueRefersTo(value: unknown, fileId: string): boolean {
  * referenced by a record they may view through a non-hidden file field. Never
  * trust the fileId in the URL alone.
  */
-async function canReadDriveFile(req: Request, fileId: string): Promise<boolean> {
+export async function canReadDriveFile(req: Request, fileId: string): Promise<boolean> {
   if (!req.user) return false;
   const candidates = await db
     .select({ id: entityRecordsTable.id, entityId: entityRecordsTable.entityId, valuesJson: entityRecordsTable.valuesJson })
@@ -685,7 +687,7 @@ async function canReadDriveFile(req: Request, fileId: string): Promise<boolean> 
     }
     const values = (rec.valuesJson as Record<string, unknown>) ?? {};
     const holder = fields.find(
-      (f) => f.fieldType === "file" && gdriveValueRefersTo(values[f.fieldKey], fileId),
+      (f) => (f.fieldType === "file" || f.fieldType === "files") && gdriveValueRefersTo(values[f.fieldKey], fileId),
     );
     if (!holder) continue;
     if (resolveFieldAccess(holder, perms, roleIds, rec.entityId) === "hidden") continue;

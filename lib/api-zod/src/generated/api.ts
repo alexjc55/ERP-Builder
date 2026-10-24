@@ -4968,6 +4968,12 @@ export const ListEntityFieldsParams = zod.object({
 })
 
 
+export const listEntityFieldsResponseFileConfigJsonDocumentTypesItemIdMax = 80;
+
+export const listEntityFieldsResponseFileConfigJsonDocumentTypesItemNameMax = 200;
+
+export const listEntityFieldsResponseFileConfigJsonDocumentTypesMax = 100;
+
 
 
 
@@ -5012,7 +5018,7 @@ export const ListEntityFieldsResponseItem = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional(),
-  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
+  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
   "isRequired": zod.boolean(),
   "defaultValue": zod.string().nullish(),
   "defaultToToday": zod.boolean().optional(),
@@ -5027,6 +5033,23 @@ export const ListEntityFieldsResponseItem = zod.object({
 })),
   "permissionsJson": zod.record(zod.string(), zod.enum(['hidden', 'view', 'edit'])).optional(),
   "fileConfigJson": zod.object({
+  "documentTypes": zod.array(zod.object({
+  "id": zod.string().min(1).max(listEntityFieldsResponseFileConfigJsonDocumentTypesItemIdMax),
+  "name": zod.string().min(1).max(listEntityFieldsResponseFileConfigJsonDocumentTypesItemNameMax),
+  "allowedSources": zod.array(zod.enum(['server', 'gdrive', 'link']).describe('A source a file-type field value may come from.')).optional(),
+  "driveFolderId": zod.string().optional(),
+  "localFolderId": zod.number().optional(),
+  "nameTemplateJson": zod.array(zod.object({
+  "kind": zod.enum(['text', 'field', 'hash', 'date', 'user']),
+  "text": zod.string().optional().describe('Literal text (kind=text).'),
+  "fieldKey": zod.string().optional().describe('Primary record field key whose value is substituted (kind=field).'),
+  "label": zod.string().optional().describe('Display-only snapshot of the field label for the admin UI (kind=field).'),
+  "alts": zod.array(zod.object({
+  "fieldKey": zod.string(),
+  "label": zod.string().optional()
+})).optional().describe('Fallback field keys (fields of other entities\/pages feeding the same folder); the first candidate with a non-empty value wins.')
+})).optional()
+})).max(listEntityFieldsResponseFileConfigJsonDocumentTypesMax).optional(),
   "allowedSources": zod.array(zod.enum(['server', 'gdrive', 'link']).describe('A source a file-type field value may come from.')).optional(),
   "driveFolderId": zod.string().optional().describe('Google Drive folder id this field\'s uploads land in (one of the admin-managed folders). Unset means the default upload folder.'),
   "localFolderId": zod.number().optional().describe('Managed LOCAL folder id (local_folders.id) this field\'s `server` uploads land in. Unset means the default local folder.'),
@@ -5189,6 +5212,12 @@ export const CreateEntityFieldParams = zod.object({
 
 export const createEntityFieldBodyIsRequiredDefault = false;
 export const createEntityFieldBodyDefaultToTodayDefault = false;
+export const createEntityFieldBodyFileConfigJsonDocumentTypesItemIdMax = 80;
+
+export const createEntityFieldBodyFileConfigJsonDocumentTypesItemNameMax = 200;
+
+export const createEntityFieldBodyFileConfigJsonDocumentTypesMax = 100;
+
 
 
 
@@ -5239,7 +5268,7 @@ export const CreateEntityFieldBody = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional(),
-  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
+  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
   "isRequired": zod.boolean().default(createEntityFieldBodyIsRequiredDefault),
   "defaultValue": zod.string().nullish(),
   "defaultToToday": zod.boolean().default(createEntityFieldBodyDefaultToTodayDefault),
@@ -5254,6 +5283,23 @@ export const CreateEntityFieldBody = zod.object({
 })).optional(),
   "permissionsJson": zod.record(zod.string(), zod.enum(['hidden', 'view', 'edit'])).optional(),
   "fileConfigJson": zod.object({
+  "documentTypes": zod.array(zod.object({
+  "id": zod.string().min(1).max(createEntityFieldBodyFileConfigJsonDocumentTypesItemIdMax),
+  "name": zod.string().min(1).max(createEntityFieldBodyFileConfigJsonDocumentTypesItemNameMax),
+  "allowedSources": zod.array(zod.enum(['server', 'gdrive', 'link']).describe('A source a file-type field value may come from.')).optional(),
+  "driveFolderId": zod.string().optional(),
+  "localFolderId": zod.number().optional(),
+  "nameTemplateJson": zod.array(zod.object({
+  "kind": zod.enum(['text', 'field', 'hash', 'date', 'user']),
+  "text": zod.string().optional().describe('Literal text (kind=text).'),
+  "fieldKey": zod.string().optional().describe('Primary record field key whose value is substituted (kind=field).'),
+  "label": zod.string().optional().describe('Display-only snapshot of the field label for the admin UI (kind=field).'),
+  "alts": zod.array(zod.object({
+  "fieldKey": zod.string(),
+  "label": zod.string().optional()
+})).optional().describe('Fallback field keys (fields of other entities\/pages feeding the same folder); the first candidate with a non-empty value wins.')
+})).optional()
+})).max(createEntityFieldBodyFileConfigJsonDocumentTypesMax).optional(),
   "allowedSources": zod.array(zod.enum(['server', 'gdrive', 'link']).describe('A source a file-type field value may come from.')).optional(),
   "driveFolderId": zod.string().optional().describe('Google Drive folder id this field\'s uploads land in (one of the admin-managed folders). Unset means the default upload folder.'),
   "localFolderId": zod.number().optional().describe('Managed LOCAL folder id (local_folders.id) this field\'s `server` uploads land in. Unset means the default local folder.'),
@@ -5404,6 +5450,12 @@ export const GetFieldParams = zod.object({
 })
 
 
+export const getFieldResponseFileConfigJsonDocumentTypesItemIdMax = 80;
+
+export const getFieldResponseFileConfigJsonDocumentTypesItemNameMax = 200;
+
+export const getFieldResponseFileConfigJsonDocumentTypesMax = 100;
+
 
 
 
@@ -5448,7 +5500,7 @@ export const GetFieldResponse = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional(),
-  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
+  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
   "isRequired": zod.boolean(),
   "defaultValue": zod.string().nullish(),
   "defaultToToday": zod.boolean().optional(),
@@ -5463,6 +5515,23 @@ export const GetFieldResponse = zod.object({
 })),
   "permissionsJson": zod.record(zod.string(), zod.enum(['hidden', 'view', 'edit'])).optional(),
   "fileConfigJson": zod.object({
+  "documentTypes": zod.array(zod.object({
+  "id": zod.string().min(1).max(getFieldResponseFileConfigJsonDocumentTypesItemIdMax),
+  "name": zod.string().min(1).max(getFieldResponseFileConfigJsonDocumentTypesItemNameMax),
+  "allowedSources": zod.array(zod.enum(['server', 'gdrive', 'link']).describe('A source a file-type field value may come from.')).optional(),
+  "driveFolderId": zod.string().optional(),
+  "localFolderId": zod.number().optional(),
+  "nameTemplateJson": zod.array(zod.object({
+  "kind": zod.enum(['text', 'field', 'hash', 'date', 'user']),
+  "text": zod.string().optional().describe('Literal text (kind=text).'),
+  "fieldKey": zod.string().optional().describe('Primary record field key whose value is substituted (kind=field).'),
+  "label": zod.string().optional().describe('Display-only snapshot of the field label for the admin UI (kind=field).'),
+  "alts": zod.array(zod.object({
+  "fieldKey": zod.string(),
+  "label": zod.string().optional()
+})).optional().describe('Fallback field keys (fields of other entities\/pages feeding the same folder); the first candidate with a non-empty value wins.')
+})).optional()
+})).max(getFieldResponseFileConfigJsonDocumentTypesMax).optional(),
   "allowedSources": zod.array(zod.enum(['server', 'gdrive', 'link']).describe('A source a file-type field value may come from.')).optional(),
   "driveFolderId": zod.string().optional().describe('Google Drive folder id this field\'s uploads land in (one of the admin-managed folders). Unset means the default upload folder.'),
   "localFolderId": zod.number().optional().describe('Managed LOCAL folder id (local_folders.id) this field\'s `server` uploads land in. Unset means the default local folder.'),
@@ -5623,6 +5692,12 @@ export const UpdateFieldParams = zod.object({
 })
 
 
+export const updateFieldBodyFileConfigJsonDocumentTypesItemIdMax = 80;
+
+export const updateFieldBodyFileConfigJsonDocumentTypesItemNameMax = 200;
+
+export const updateFieldBodyFileConfigJsonDocumentTypesMax = 100;
+
 
 
 
@@ -5665,7 +5740,7 @@ export const UpdateFieldBody = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional(),
-  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']).optional(),
+  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']).optional(),
   "isRequired": zod.boolean().optional(),
   "defaultValue": zod.string().nullish(),
   "defaultToToday": zod.boolean().optional(),
@@ -5680,6 +5755,23 @@ export const UpdateFieldBody = zod.object({
 })).optional(),
   "permissionsJson": zod.record(zod.string(), zod.enum(['hidden', 'view', 'edit'])).optional(),
   "fileConfigJson": zod.object({
+  "documentTypes": zod.array(zod.object({
+  "id": zod.string().min(1).max(updateFieldBodyFileConfigJsonDocumentTypesItemIdMax),
+  "name": zod.string().min(1).max(updateFieldBodyFileConfigJsonDocumentTypesItemNameMax),
+  "allowedSources": zod.array(zod.enum(['server', 'gdrive', 'link']).describe('A source a file-type field value may come from.')).optional(),
+  "driveFolderId": zod.string().optional(),
+  "localFolderId": zod.number().optional(),
+  "nameTemplateJson": zod.array(zod.object({
+  "kind": zod.enum(['text', 'field', 'hash', 'date', 'user']),
+  "text": zod.string().optional().describe('Literal text (kind=text).'),
+  "fieldKey": zod.string().optional().describe('Primary record field key whose value is substituted (kind=field).'),
+  "label": zod.string().optional().describe('Display-only snapshot of the field label for the admin UI (kind=field).'),
+  "alts": zod.array(zod.object({
+  "fieldKey": zod.string(),
+  "label": zod.string().optional()
+})).optional().describe('Fallback field keys (fields of other entities\/pages feeding the same folder); the first candidate with a non-empty value wins.')
+})).optional()
+})).max(updateFieldBodyFileConfigJsonDocumentTypesMax).optional(),
   "allowedSources": zod.array(zod.enum(['server', 'gdrive', 'link']).describe('A source a file-type field value may come from.')).optional(),
   "driveFolderId": zod.string().optional().describe('Google Drive folder id this field\'s uploads land in (one of the admin-managed folders). Unset means the default upload folder.'),
   "localFolderId": zod.number().optional().describe('Managed LOCAL folder id (local_folders.id) this field\'s `server` uploads land in. Unset means the default local folder.'),
@@ -5822,6 +5914,12 @@ export const UpdateFieldBody = zod.object({
 })
 
 
+export const updateFieldResponseFileConfigJsonDocumentTypesItemIdMax = 80;
+
+export const updateFieldResponseFileConfigJsonDocumentTypesItemNameMax = 200;
+
+export const updateFieldResponseFileConfigJsonDocumentTypesMax = 100;
+
 
 
 
@@ -5866,7 +5964,7 @@ export const UpdateFieldResponse = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional(),
-  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
+  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
   "isRequired": zod.boolean(),
   "defaultValue": zod.string().nullish(),
   "defaultToToday": zod.boolean().optional(),
@@ -5881,6 +5979,23 @@ export const UpdateFieldResponse = zod.object({
 })),
   "permissionsJson": zod.record(zod.string(), zod.enum(['hidden', 'view', 'edit'])).optional(),
   "fileConfigJson": zod.object({
+  "documentTypes": zod.array(zod.object({
+  "id": zod.string().min(1).max(updateFieldResponseFileConfigJsonDocumentTypesItemIdMax),
+  "name": zod.string().min(1).max(updateFieldResponseFileConfigJsonDocumentTypesItemNameMax),
+  "allowedSources": zod.array(zod.enum(['server', 'gdrive', 'link']).describe('A source a file-type field value may come from.')).optional(),
+  "driveFolderId": zod.string().optional(),
+  "localFolderId": zod.number().optional(),
+  "nameTemplateJson": zod.array(zod.object({
+  "kind": zod.enum(['text', 'field', 'hash', 'date', 'user']),
+  "text": zod.string().optional().describe('Literal text (kind=text).'),
+  "fieldKey": zod.string().optional().describe('Primary record field key whose value is substituted (kind=field).'),
+  "label": zod.string().optional().describe('Display-only snapshot of the field label for the admin UI (kind=field).'),
+  "alts": zod.array(zod.object({
+  "fieldKey": zod.string(),
+  "label": zod.string().optional()
+})).optional().describe('Fallback field keys (fields of other entities\/pages feeding the same folder); the first candidate with a non-empty value wins.')
+})).optional()
+})).max(updateFieldResponseFileConfigJsonDocumentTypesMax).optional(),
   "allowedSources": zod.array(zod.enum(['server', 'gdrive', 'link']).describe('A source a file-type field value may come from.')).optional(),
   "driveFolderId": zod.string().optional().describe('Google Drive folder id this field\'s uploads land in (one of the admin-managed folders). Unset means the default upload folder.'),
   "localFolderId": zod.number().optional().describe('Managed LOCAL folder id (local_folders.id) this field\'s `server` uploads land in. Unset means the default local folder.'),
@@ -6098,6 +6213,12 @@ export const listPageFieldsResponseFormulaConfigJsonDisplayAffixMax = 100;
 export const listPageFieldsResponsePercentConfigJsonDecimalsMin = 0;
 export const listPageFieldsResponsePercentConfigJsonDecimalsMax = 10;
 
+export const listPageFieldsResponseFileConfigJsonDocumentTypesItemIdMax = 80;
+
+export const listPageFieldsResponseFileConfigJsonDocumentTypesItemNameMax = 200;
+
+export const listPageFieldsResponseFileConfigJsonDocumentTypesMax = 100;
+
 export const listPageFieldsResponsePageRefConfigJsonResolvedPercentConfigJsonDecimalsMin = 0;
 export const listPageFieldsResponsePageRefConfigJsonResolvedPercentConfigJsonDecimalsMax = 10;
 
@@ -6118,7 +6239,7 @@ export const ListPageFieldsResponseItem = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional(),
-  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
+  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
   "isRequired": zod.boolean(),
   "isFilterable": zod.boolean().optional(),
   "pivotEnabled": zod.boolean().optional(),
@@ -6238,6 +6359,23 @@ export const ListPageFieldsResponseItem = zod.object({
   "writeThrough": zod.boolean().optional().describe('Lookup-only. When true, a lookup field becomes an editable gateway: clicking the cell opens the LINKED record\'s full editor in the related entity (subject to that entity\'s own permissions). The projected value itself stays read-only; ignored for relation fields and for page-source lookups (when relatedPageId is set).')
 }).optional().describe('Config for a relation-type page field (surfaces one field of a linked related record).'),
   "fileConfigJson": zod.object({
+  "documentTypes": zod.array(zod.object({
+  "id": zod.string().min(1).max(listPageFieldsResponseFileConfigJsonDocumentTypesItemIdMax),
+  "name": zod.string().min(1).max(listPageFieldsResponseFileConfigJsonDocumentTypesItemNameMax),
+  "allowedSources": zod.array(zod.enum(['server', 'gdrive', 'link']).describe('A source a file-type field value may come from.')).optional(),
+  "driveFolderId": zod.string().optional(),
+  "localFolderId": zod.number().optional(),
+  "nameTemplateJson": zod.array(zod.object({
+  "kind": zod.enum(['text', 'field', 'hash', 'date', 'user']),
+  "text": zod.string().optional().describe('Literal text (kind=text).'),
+  "fieldKey": zod.string().optional().describe('Primary record field key whose value is substituted (kind=field).'),
+  "label": zod.string().optional().describe('Display-only snapshot of the field label for the admin UI (kind=field).'),
+  "alts": zod.array(zod.object({
+  "fieldKey": zod.string(),
+  "label": zod.string().optional()
+})).optional().describe('Fallback field keys (fields of other entities\/pages feeding the same folder); the first candidate with a non-empty value wins.')
+})).optional()
+})).max(listPageFieldsResponseFileConfigJsonDocumentTypesMax).optional(),
   "allowedSources": zod.array(zod.enum(['server', 'gdrive', 'link']).describe('A source a file-type field value may come from.')).optional(),
   "driveFolderId": zod.string().optional().describe('Google Drive folder id this field\'s uploads land in (one of the admin-managed folders). Unset means the default upload folder.'),
   "localFolderId": zod.number().optional().describe('Managed LOCAL folder id (local_folders.id) this field\'s `server` uploads land in. Unset means the default local folder.'),
@@ -6317,6 +6455,12 @@ export const createPageFieldBodyFormulaConfigJsonDisplayAffixMax = 100;
 export const createPageFieldBodyPercentConfigJsonDecimalsMin = 0;
 export const createPageFieldBodyPercentConfigJsonDecimalsMax = 10;
 
+export const createPageFieldBodyFileConfigJsonDocumentTypesItemIdMax = 80;
+
+export const createPageFieldBodyFileConfigJsonDocumentTypesItemNameMax = 200;
+
+export const createPageFieldBodyFileConfigJsonDocumentTypesMax = 100;
+
 export const createPageFieldBodyPageRefConfigJsonResolvedPercentConfigJsonDecimalsMin = 0;
 export const createPageFieldBodyPageRefConfigJsonResolvedPercentConfigJsonDecimalsMax = 10;
 
@@ -6339,7 +6483,7 @@ export const CreatePageFieldBody = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional(),
-  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
+  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
   "isRequired": zod.boolean().default(createPageFieldBodyIsRequiredDefault),
   "isFilterable": zod.boolean().default(createPageFieldBodyIsFilterableDefault),
   "pivotEnabled": zod.boolean().default(createPageFieldBodyPivotEnabledDefault),
@@ -6451,6 +6595,23 @@ export const CreatePageFieldBody = zod.object({
   "writeThrough": zod.boolean().optional().describe('Lookup-only. When true, a lookup field becomes an editable gateway: clicking the cell opens the LINKED record\'s full editor in the related entity (subject to that entity\'s own permissions). The projected value itself stays read-only; ignored for relation fields and for page-source lookups (when relatedPageId is set).')
 }).optional().describe('Config for a relation-type page field (surfaces one field of a linked related record).'),
   "fileConfigJson": zod.object({
+  "documentTypes": zod.array(zod.object({
+  "id": zod.string().min(1).max(createPageFieldBodyFileConfigJsonDocumentTypesItemIdMax),
+  "name": zod.string().min(1).max(createPageFieldBodyFileConfigJsonDocumentTypesItemNameMax),
+  "allowedSources": zod.array(zod.enum(['server', 'gdrive', 'link']).describe('A source a file-type field value may come from.')).optional(),
+  "driveFolderId": zod.string().optional(),
+  "localFolderId": zod.number().optional(),
+  "nameTemplateJson": zod.array(zod.object({
+  "kind": zod.enum(['text', 'field', 'hash', 'date', 'user']),
+  "text": zod.string().optional().describe('Literal text (kind=text).'),
+  "fieldKey": zod.string().optional().describe('Primary record field key whose value is substituted (kind=field).'),
+  "label": zod.string().optional().describe('Display-only snapshot of the field label for the admin UI (kind=field).'),
+  "alts": zod.array(zod.object({
+  "fieldKey": zod.string(),
+  "label": zod.string().optional()
+})).optional().describe('Fallback field keys (fields of other entities\/pages feeding the same folder); the first candidate with a non-empty value wins.')
+})).optional()
+})).max(createPageFieldBodyFileConfigJsonDocumentTypesMax).optional(),
   "allowedSources": zod.array(zod.enum(['server', 'gdrive', 'link']).describe('A source a file-type field value may come from.')).optional(),
   "driveFolderId": zod.string().optional().describe('Google Drive folder id this field\'s uploads land in (one of the admin-managed folders). Unset means the default upload folder.'),
   "localFolderId": zod.number().optional().describe('Managed LOCAL folder id (local_folders.id) this field\'s `server` uploads land in. Unset means the default local folder.'),
@@ -6525,6 +6686,12 @@ export const updatePageFieldBodyFormulaConfigJsonDisplayAffixMax = 100;
 export const updatePageFieldBodyPercentConfigJsonDecimalsMin = 0;
 export const updatePageFieldBodyPercentConfigJsonDecimalsMax = 10;
 
+export const updatePageFieldBodyFileConfigJsonDocumentTypesItemIdMax = 80;
+
+export const updatePageFieldBodyFileConfigJsonDocumentTypesItemNameMax = 200;
+
+export const updatePageFieldBodyFileConfigJsonDocumentTypesMax = 100;
+
 export const updatePageFieldBodyPageRefConfigJsonResolvedPercentConfigJsonDecimalsMin = 0;
 export const updatePageFieldBodyPageRefConfigJsonResolvedPercentConfigJsonDecimalsMax = 10;
 
@@ -6543,7 +6710,7 @@ export const UpdatePageFieldBody = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional(),
-  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']).optional(),
+  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']).optional(),
   "isRequired": zod.boolean().optional(),
   "isFilterable": zod.boolean().optional(),
   "pivotEnabled": zod.boolean().optional(),
@@ -6655,6 +6822,23 @@ export const UpdatePageFieldBody = zod.object({
   "writeThrough": zod.boolean().optional().describe('Lookup-only. When true, a lookup field becomes an editable gateway: clicking the cell opens the LINKED record\'s full editor in the related entity (subject to that entity\'s own permissions). The projected value itself stays read-only; ignored for relation fields and for page-source lookups (when relatedPageId is set).')
 }).optional().describe('Config for a relation-type page field (surfaces one field of a linked related record).'),
   "fileConfigJson": zod.object({
+  "documentTypes": zod.array(zod.object({
+  "id": zod.string().min(1).max(updatePageFieldBodyFileConfigJsonDocumentTypesItemIdMax),
+  "name": zod.string().min(1).max(updatePageFieldBodyFileConfigJsonDocumentTypesItemNameMax),
+  "allowedSources": zod.array(zod.enum(['server', 'gdrive', 'link']).describe('A source a file-type field value may come from.')).optional(),
+  "driveFolderId": zod.string().optional(),
+  "localFolderId": zod.number().optional(),
+  "nameTemplateJson": zod.array(zod.object({
+  "kind": zod.enum(['text', 'field', 'hash', 'date', 'user']),
+  "text": zod.string().optional().describe('Literal text (kind=text).'),
+  "fieldKey": zod.string().optional().describe('Primary record field key whose value is substituted (kind=field).'),
+  "label": zod.string().optional().describe('Display-only snapshot of the field label for the admin UI (kind=field).'),
+  "alts": zod.array(zod.object({
+  "fieldKey": zod.string(),
+  "label": zod.string().optional()
+})).optional().describe('Fallback field keys (fields of other entities\/pages feeding the same folder); the first candidate with a non-empty value wins.')
+})).optional()
+})).max(updatePageFieldBodyFileConfigJsonDocumentTypesMax).optional(),
   "allowedSources": zod.array(zod.enum(['server', 'gdrive', 'link']).describe('A source a file-type field value may come from.')).optional(),
   "driveFolderId": zod.string().optional().describe('Google Drive folder id this field\'s uploads land in (one of the admin-managed folders). Unset means the default upload folder.'),
   "localFolderId": zod.number().optional().describe('Managed LOCAL folder id (local_folders.id) this field\'s `server` uploads land in. Unset means the default local folder.'),
@@ -6721,6 +6905,12 @@ export const updatePageFieldResponseFormulaConfigJsonDisplayAffixMax = 100;
 export const updatePageFieldResponsePercentConfigJsonDecimalsMin = 0;
 export const updatePageFieldResponsePercentConfigJsonDecimalsMax = 10;
 
+export const updatePageFieldResponseFileConfigJsonDocumentTypesItemIdMax = 80;
+
+export const updatePageFieldResponseFileConfigJsonDocumentTypesItemNameMax = 200;
+
+export const updatePageFieldResponseFileConfigJsonDocumentTypesMax = 100;
+
 export const updatePageFieldResponsePageRefConfigJsonResolvedPercentConfigJsonDecimalsMin = 0;
 export const updatePageFieldResponsePageRefConfigJsonResolvedPercentConfigJsonDecimalsMax = 10;
 
@@ -6741,7 +6931,7 @@ export const UpdatePageFieldResponse = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional(),
-  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
+  "fieldType": zod.enum(['text', 'textarea', 'number', 'boolean', 'date', 'datetime', 'select', 'email', 'url', 'phone', 'user', 'file', 'files', 'function', 'relation', 'lookup', 'percent', 'created_at', 'activity', 'page_ref']),
   "isRequired": zod.boolean(),
   "isFilterable": zod.boolean().optional(),
   "pivotEnabled": zod.boolean().optional(),
@@ -6861,6 +7051,23 @@ export const UpdatePageFieldResponse = zod.object({
   "writeThrough": zod.boolean().optional().describe('Lookup-only. When true, a lookup field becomes an editable gateway: clicking the cell opens the LINKED record\'s full editor in the related entity (subject to that entity\'s own permissions). The projected value itself stays read-only; ignored for relation fields and for page-source lookups (when relatedPageId is set).')
 }).optional().describe('Config for a relation-type page field (surfaces one field of a linked related record).'),
   "fileConfigJson": zod.object({
+  "documentTypes": zod.array(zod.object({
+  "id": zod.string().min(1).max(updatePageFieldResponseFileConfigJsonDocumentTypesItemIdMax),
+  "name": zod.string().min(1).max(updatePageFieldResponseFileConfigJsonDocumentTypesItemNameMax),
+  "allowedSources": zod.array(zod.enum(['server', 'gdrive', 'link']).describe('A source a file-type field value may come from.')).optional(),
+  "driveFolderId": zod.string().optional(),
+  "localFolderId": zod.number().optional(),
+  "nameTemplateJson": zod.array(zod.object({
+  "kind": zod.enum(['text', 'field', 'hash', 'date', 'user']),
+  "text": zod.string().optional().describe('Literal text (kind=text).'),
+  "fieldKey": zod.string().optional().describe('Primary record field key whose value is substituted (kind=field).'),
+  "label": zod.string().optional().describe('Display-only snapshot of the field label for the admin UI (kind=field).'),
+  "alts": zod.array(zod.object({
+  "fieldKey": zod.string(),
+  "label": zod.string().optional()
+})).optional().describe('Fallback field keys (fields of other entities\/pages feeding the same folder); the first candidate with a non-empty value wins.')
+})).optional()
+})).max(updatePageFieldResponseFileConfigJsonDocumentTypesMax).optional(),
   "allowedSources": zod.array(zod.enum(['server', 'gdrive', 'link']).describe('A source a file-type field value may come from.')).optional(),
   "driveFolderId": zod.string().optional().describe('Google Drive folder id this field\'s uploads land in (one of the admin-managed folders). Unset means the default upload folder.'),
   "localFolderId": zod.number().optional().describe('Managed LOCAL folder id (local_folders.id) this field\'s `server` uploads land in. Unset means the default local folder.'),

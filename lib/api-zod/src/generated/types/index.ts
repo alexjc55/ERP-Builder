@@ -251,6 +251,7 @@ export * from './fieldUserInput';
 export * from './fieldUserInputDirection';
 export * from './fieldUserInputLanguage';
 export * from './fieldValidationRule';
+export * from './fileDocumentType';
 export * from './fileFieldConfig';
 export * from './fileSource';
 export * from './filterCondition';

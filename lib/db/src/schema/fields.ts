@@ -23,6 +23,7 @@ export type FileSource = "server" | "gdrive" | "link";
  * the default local folder.
  */
 export type FileFieldConfig = {
+  documentTypes?: (Omit<FileFieldConfig, "documentTypes"> & { id: string; name: string })[];
   allowedSources?: FileSource[];
   driveFolderId?: string;
   localFolderId?: number;

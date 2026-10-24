@@ -7,8 +7,6 @@ import {
   useListRoles,
   useListEntityFields,
   useListEntityStatuses,
-  useListGoogleDriveFolders,
-  useListLocalFolders,
   useListUserOptions,
   useGetEntityRelationOptions,
   getGetEntityRelationOptionsQueryKey,
@@ -25,33 +23,15 @@ import {
   type FormulaFieldConfig,
 } from "@workspace/api-client-react";
 
-/** Flatten managed Drive folders into a depth-ordered list for indented display. */
-function flattenDriveFolders<T extends { id: number; parentId?: number | null }>(
-  folders: T[],
-): { folder: T; depth: number }[] {
-  const byParent = new Map<number | null, T[]>();
-  for (const f of folders) {
-    const key = f.parentId ?? null;
-    if (!byParent.has(key)) byParent.set(key, []);
-    byParent.get(key)!.push(f);
-  }
-  const out: { folder: T; depth: number }[] = [];
-  const walk = (parent: number | null, depth: number) => {
-    for (const f of byParent.get(parent) ?? []) {
-      out.push({ folder: f, depth });
-      walk(f.id, depth + 1);
-    }
-  };
-  walk(null, 0);
-  return out;
-}
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { NumericDisplayFormatControls } from "@/components/NumericDisplayFormatControls";
-import { FileSourcesConfig } from "@/components/FileSourcesConfig";
-import { DriveNameTemplateEditor } from "@/components/DriveNameTemplateEditor";
+import { FileDestinationSettings } from "@/components/FileDestinationSettings";
+import { DocumentTypesEditor, documentTypesToDrafts, draftsToDocumentTypes, type DocumentTypeDraft } from "@/components/DocumentTypesEditor";
+import { isFilesField } from "@/lib/multiFiles";
+import { MULTI_FILES_TYPE_LABEL } from "@/lib/multiFilesTranslations";
 import { type DriveNameSection } from "@/lib/driveNaming";
 import {
   Dialog,
@@ -92,7 +72,7 @@ import { FormulaEditor, type FormulaFieldRef } from "@/components/FormulaEditor"
 import { FormulaSourceBuilder, type FormulaSource, useFormulaSourceRefs } from "@/components/FormulaSourceBuilder";
 import { FormulaGroupResultEditor, type GroupResultConfig } from "@/components/FormulaGroupResultEditor";
 import { normalizeDecimals } from "@workspace/formula";
-import { useML, useT } from "@/lib/i18n";
+import { useLang, useML, useT } from "@/lib/i18n";
 import { FIELD_KEY_RE, slugifyKey, uniqueKey } from "@/lib/keys";
 import { Loader2, Trash2 } from "lucide-react";
 import { usePagePathLabel } from "@/lib/pagePath";
@@ -113,6 +93,7 @@ const FIELD_TYPES: { value: FieldType; label: string }[] = [
   { value: "phone", label: "Телефон" },
   { value: "user", label: "Пользователь" },
   { value: "file", label: "Файл" },
+  { value: "files", label: "Множественные файлы" },
   { value: "created_at", label: "Системная дата (создание записи)" },
   { value: "activity", label: "Последняя активность" },
   { value: "function", label: "Формула (вычисляемое)" },
@@ -160,12 +141,11 @@ export function FieldConfigDialog({
   const ml = useML();
   const pageLabel = usePagePathLabel();
   const t = useT();
+  const { lang } = useLang();
   const { toast } = useToast();
   const { data: roles = [] } = useListRoles();
   const { data: existingFields = [] } = useListEntityFields(entityId);
   const { data: statuses = [] } = useListEntityStatuses(entityId);
-  const { data: driveFolders = [] } = useListGoogleDriveFolders();
-  const { data: localFolders = [] } = useListLocalFolders();
   const { data: userOptions = [] } = useListUserOptions();
   const [relationId, setRelationId] = useState<number | null>(null);
   const [selectionMode, setSelectionMode] = useState<"single" | "multiple">("single");
@@ -211,6 +191,7 @@ export function FieldConfigDialog({
   // Per-field Drive file-name template; non-empty overrides the folder's template.
   const [nameTemplate, setNameTemplate] = useState<DriveNameSection[]>([]);
   const [nameTemplateEnabled, setNameTemplateEnabled] = useState(false);
+  const [documentTypes, setDocumentTypes] = useState<DocumentTypeDraft[]>([]);
   const [allowedRoleIds, setAllowedRoleIds] = useState<number[]>([]);
   const [allowCreateUser, setAllowCreateUser] = useState(false);
   const [formatRules, setFormatRules] = useState<FieldFormatRule[]>([]);
@@ -288,6 +269,7 @@ export function FieldConfigDialog({
         const tpl = (field.fileConfigJson?.nameTemplateJson ?? []) as DriveNameSection[];
         setNameTemplate(tpl);
         setNameTemplateEnabled(tpl.length > 0);
+        setDocumentTypes(documentTypesToDrafts(field.fileConfigJson));
       }
       setAllowedRoleIds(
         Array.isArray(field.userConfigJson?.allowedRoleIds) ? field.userConfigJson!.allowedRoleIds : [],
@@ -355,6 +337,7 @@ export function FieldConfigDialog({
       setLocalFolderId(null);
       setNameTemplate([]);
       setNameTemplateEnabled(false);
+      setDocumentTypes([]);
       setAllowedRoleIds([]);
       setAllowCreateUser(false);
       setFormatRules([]);
@@ -548,7 +531,7 @@ export function FieldConfigDialog({
       permissionsJson: permissions,
       sortOrder,
       isActive,
-      isFilterable: fieldType === "activity" ? false : isFilterable,
+      isFilterable: fieldType === "activity" || fieldType === "files" ? false : isFilterable,
       showInTable,
       isPinned,
       showColumnTotal:
@@ -573,7 +556,9 @@ export function FieldConfigDialog({
                 ? { nameTemplateJson: cleanedNameTemplate }
                 : {}),
             }
-          : {},
+          : isFilesField({ fieldType })
+            ? ({ documentTypes: draftsToDocumentTypes(documentTypes) } as NonNullable<Field["fileConfigJson"]>)
+            : {},
       userConfigJson: fieldType === "user" ? { allowedRoleIds, allowCreate: allowCreateUser } : {},
       formatRulesJson: formatRules,
       // Only fully-specified sources are saved (entity picked; field sources
@@ -641,11 +626,12 @@ export function FieldConfigDialog({
               : { relationId, relatedFieldKey: relatedFieldKey || null, selectionMode, showStatus: showRelationStatus, allowCreate: allowRelationCreate, countSuffixJson }
             : {},
       isKey:
-        fieldType !== "file" && fieldType !== "function" && fieldType !== "relation" && fieldType !== "lookup" && fieldType !== "created_at" && fieldType !== "activity"
+        fieldType !== "file" && !isFilesField({ fieldType }) && fieldType !== "function" && fieldType !== "relation" && fieldType !== "lookup" && fieldType !== "created_at" && fieldType !== "activity"
           ? isKey
           : false,
       lockAfterCreate:
         fieldType !== "file" &&
+        !isFilesField({ fieldType }) &&
         fieldType !== "function" &&
         fieldType !== "lookup" &&
         fieldType !== "created_at" && fieldType !== "activity"
@@ -660,9 +646,11 @@ export function FieldConfigDialog({
   const groupResultValid = fieldType !== "function" || !groupResult.enabled || groupResult.fields.length > 0;
   const relationIncomplete =
     (fieldType === "relation" || fieldType === "lookup") && (relationId == null || !relatedFieldKey);
+  const documentTypesValid =
+    !isFilesField({ fieldType }) || (documentTypes.length > 0 && documentTypes.every((d) => d.name.trim() !== ""));
   const hasName = Object.values(nameJson).some((v) => typeof v === "string" && v.trim() !== "");
   const canSubmit =
-    !isPending && hasName && FIELD_KEY_RE.test(effectiveKey) && !manualKeyTaken && !keyFormatInvalid && !relationIncomplete && groupResultValid;
+    !isPending && hasName && FIELD_KEY_RE.test(effectiveKey) && !manualKeyTaken && !keyFormatInvalid && !relationIncomplete && groupResultValid && documentTypesValid;
 
   return (
     <>
@@ -709,7 +697,7 @@ export function FieldConfigDialog({
                         canUseRelation ||
                         fieldType === ft.value,
                     ).map((ft) => (
-                      <SelectItem key={ft.value} value={ft.value}>{t(`fields.type.${ft.value}`, ft.label)}</SelectItem>
+                      <SelectItem key={ft.value} value={ft.value}>{t(`fields.type.${ft.value}`, ft.value === "files" ? (MULTI_FILES_TYPE_LABEL as Record<string, string>)[lang] ?? ft.label : ft.label)}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -951,108 +939,25 @@ export function FieldConfigDialog({
             )}
             {fieldType === "file" && (
               <div className="space-y-2">
-                <Label>{t("fields.fileSources", "Разрешённые источники файлов")}</Label>
-                <p className="text-xs text-slate-400">
-                  {t("fields.fileSourcesHint", "Выберите, как пользователи смогут прикреплять файлы. Должен быть выбран хотя бы один источник.")}
-                </p>
-                <FileSourcesConfig
-                  value={allowedSources}
-                  onChange={setAllowedSources}
+                <FileDestinationSettings
                   t={t}
+                  entityId={entityId}
                   idPrefix="fcd-src"
+                  allowedSources={allowedSources}
+                  setAllowedSources={setAllowedSources}
+                  localFolderId={localFolderId}
+                  setLocalFolderId={setLocalFolderId}
+                  driveFolderId={driveFolderId}
+                  setDriveFolderId={setDriveFolderId}
+                  nameTemplate={nameTemplate}
+                  setNameTemplate={setNameTemplate}
+                  nameTemplateEnabled={nameTemplateEnabled}
+                  setNameTemplateEnabled={setNameTemplateEnabled}
                 />
-                {allowedSources.includes("server") && (
-                  <div className="space-y-1.5 pt-2">
-                    <Label>{t("fields.localFolder", "Папка на сервере")}</Label>
-                    <p className="text-xs text-slate-400">
-                      {t(
-                        "fields.localFolderHint",
-                        "Куда сохранять загруженные файлы этого поля. По умолчанию — папка «Общая».",
-                      )}
-                    </p>
-                    <Select
-                      value={localFolderId != null ? String(localFolderId) : "__default__"}
-                      onValueChange={(v) => setLocalFolderId(v === "__default__" ? null : Number(v))}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__default__">
-                          {t("fields.localFolderDefault", "По умолчанию (Общая)")}
-                        </SelectItem>
-                        {flattenDriveFolders(localFolders).map(({ folder, depth }) => (
-                          <SelectItem key={folder.id} value={String(folder.id)}>
-                            {depth > 0 ? "\u00A0".repeat(depth * 3) + "└ " : ""}
-                            {folder.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                )}
-                {allowedSources.includes("gdrive") && (
-                  <div className="space-y-1.5 pt-2">
-                    <Label>{t("fields.driveFolder", "Папка Google Drive")}</Label>
-                    <p className="text-xs text-slate-400">
-                      {t(
-                        "fields.driveFolderHint",
-                        "Куда загружать файлы этого поля. По умолчанию — основная папка «ERP Uploads».",
-                      )}
-                    </p>
-                    <Select
-                      value={driveFolderId || "__default__"}
-                      onValueChange={(v) => setDriveFolderId(v === "__default__" ? "" : v)}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__default__">
-                          {t("fields.driveFolderDefault", "По умолчанию (ERP Uploads)")}
-                        </SelectItem>
-                        {flattenDriveFolders(driveFolders).map(({ folder, depth }) => (
-                          <SelectItem key={folder.driveFolderId} value={folder.driveFolderId}>
-                            {depth > 0 ? "\u00A0".repeat(depth * 3) + "└ " : ""}
-                            {folder.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <div className="space-y-1.5 pt-2">
-                      <div className="flex items-center gap-2">
-                        <Switch checked={nameTemplateEnabled} onCheckedChange={setNameTemplateEnabled} />
-                        <Label className="cursor-pointer" onClick={() => setNameTemplateEnabled((v) => !v)}>
-                          {t("fields.driveNameTemplate", "Формировать имя файла")}
-                        </Label>
-                      </div>
-                      {nameTemplateEnabled ? (
-                        <>
-                          <p className="text-xs text-slate-400">
-                            {t(
-                              "fields.driveNameTemplateHint",
-                              "Собственный шаблон имени для файлов этого поля. Секции склеиваются через «_», расширение сохраняется. Имеет приоритет над шаблоном папки.",
-                            )}
-                          </p>
-                          <DriveNameTemplateEditor
-                            sections={nameTemplate}
-                            onChange={setNameTemplate}
-                            t={t}
-                            defaultSource={`e:${entityId}`}
-                          />
-                        </>
-                      ) : (
-                        <p className="text-xs text-slate-400">
-                          {t(
-                            "fields.driveNameTemplateOff",
-                            "Используется шаблон имени папки Google Drive, если он настроен; иначе — исходное имя файла.",
-                          )}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                )}
               </div>
+            )}
+            {isFilesField({ fieldType }) && (
+              <DocumentTypesEditor t={t} entityId={entityId} value={documentTypes} onChange={setDocumentTypes} />
             )}
             {fieldType === "user" && (
               <div className="space-y-2">
@@ -1203,7 +1108,7 @@ export function FieldConfigDialog({
                 <Label htmlFor="fcd-active">{t("fields.active", "Активно")}</Label>
               </div>
               <div className="flex items-center gap-2">
-                <Switch checked={fieldType === "activity" ? false : isFilterable} disabled={fieldType === "activity"} onCheckedChange={setIsFilterable} id="fcd-filterable" />
+                <Switch checked={fieldType === "activity" || fieldType === "files" ? false : isFilterable} disabled={fieldType === "activity" || fieldType === "files"} onCheckedChange={setIsFilterable} id="fcd-filterable" />
                 <Label htmlFor="fcd-filterable">{t("fields.filterable", "Участвует в фильтре")}</Label>
               </div>
               <div className="flex items-center gap-2">
@@ -1330,7 +1235,7 @@ export function FieldConfigDialog({
             ) : <span />}
             <div className="flex items-center gap-2">
               <Button variant="outline" onClick={() => onOpenChange(false)}>{t("fields.cancel", "Отмена")}</Button>
-              <Button onClick={handleSubmit} disabled={!canSubmit} className="bg-blue-600 hover:bg-blue-700">
+              <Button onClick={handleSubmit} disabled={!canSubmit} className="bg-blue-600 hover:bg-blue-700" data-testid="button-field-submit">
                 {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : field ? t("fields.save", "Сохранить") : t("fields.create", "Создать")}
               </Button>
             </div>

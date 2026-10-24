@@ -499,13 +499,13 @@ export function FilterRowsEditor({
                 >
                   <SelectTrigger className="h-8 text-sm flex-1"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {fields.map((fld: Field) => (
+                    {fields.filter((fld: Field) => fld.fieldType !== "files").map((fld: Field) => (
                       <SelectItem key={fld.fieldKey} value={fld.fieldKey}>{ml(fld.nameJson)}</SelectItem>
                     ))}
                     {pageFields.length > 0 && (
                       <div className="px-2 py-1 text-xs font-semibold text-slate-500 uppercase tracking-wider bg-slate-50 mt-1 mb-1">{t("views.pageFields", "Поля страницы")}</div>
                     )}
-                    {pageFields.map((fld) => (
+                    {pageFields.filter((fld) => fld.fieldType !== "files").map((fld) => (
                       <SelectItem key={`p:${fld.fieldKey}`} value={`p:${fld.fieldKey}`}>
                         {ml(fld.nameJson as MultilingualText)}
                       </SelectItem>

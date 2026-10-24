@@ -1,3 +1,4 @@
+import { validateMultipleFiles, multipleFileReferences } from "../lib/multiple-files";
 import { Router, type IRouter } from "express";
 import { withLatestActivity } from "../lib/latest-record-activity";
 import { pageStatusChangeAllowed } from "../lib/page-status-scope";
@@ -509,6 +510,12 @@ export function validateValues(
           return { error: cleanedFile };
         }
         cleaned[field.fieldKey] = cleanedFile;
+        break;
+      }
+      case "files": {
+        const value = validateMultipleFiles(field, raw, gdriveModuleEnabled, prevValues[field.fieldKey], validateFileValue);
+        if (typeof value === "string") return { error: value };
+        cleaned[field.fieldKey] = value;
         break;
       }
       default: {
@@ -4429,6 +4436,18 @@ router.get("/records/:id", requireAuth, async (req, res): Promise<void> => {
 
 type TrashReason = "record_deleted" | "field_cleared" | "field_replaced";
 
+export function removedFileEntries(oldValues: Record<string, unknown>, newValues: Record<string, unknown> | null) {
+  const retained = new Set(Object.values(newValues ?? {}).flatMap(multipleFileReferences).map(asServerFile).filter(Boolean).map(f => f!.path));
+  const seen = new Set<string>();
+  return Object.entries(oldValues).flatMap(([fieldKey, value]) => multipleFileReferences(value).flatMap(raw => {
+    const file = asServerFile(raw);
+    if (!file || retained.has(file.path) || seen.has(file.path)) return [];
+    seen.add(file.path);
+    const reason: TrashReason = newValues === null ? "record_deleted" : newValues[fieldKey] ? "field_replaced" : "field_cleared";
+    return [{ fieldKey, file, reason }];
+  }));
+}
+
 /**
  * Recognize a server-stored file value (local disk `/local/...` or legacy object
  * storage `/objects/...`). These are the only kinds we ever physically delete;
@@ -4473,19 +4492,7 @@ export async function trashRemovedServerFiles(
     file: NonNullable<ReturnType<typeof asServerFile>>;
     reason: TrashReason;
   }[] = [];
-  for (const [key, oldVal] of Object.entries(oldValues)) {
-    const oldFile = asServerFile(oldVal);
-    if (!oldFile) continue;
-    if (newValues === null) {
-      toTrash.push({ fieldKey: key, file: oldFile, reason: "record_deleted" });
-      continue;
-    }
-    const newRaw = newValues[key];
-    const newFile = asServerFile(newRaw);
-    if (newFile && newFile.path === oldFile.path) continue; // unchanged
-    const hasNew = newRaw != null && newRaw !== "";
-    toTrash.push({ fieldKey: key, file: oldFile, reason: hasNew ? "field_replaced" : "field_cleared" });
-  }
+  toTrash.push(...removedFileEntries(oldValues, newValues));
   if (toTrash.length === 0) return;
 
   try {
@@ -4541,19 +4548,7 @@ export async function trashRemovedPageServerFiles(
     file: NonNullable<ReturnType<typeof asServerFile>>;
     reason: TrashReason;
   }[] = [];
-  for (const [key, oldVal] of Object.entries(oldValues)) {
-    const oldFile = asServerFile(oldVal);
-    if (!oldFile) continue;
-    if (newValues === null) {
-      toTrash.push({ fieldKey: key, file: oldFile, reason: "record_deleted" });
-      continue;
-    }
-    const newRaw = newValues[key];
-    const newFile = asServerFile(newRaw);
-    if (newFile && newFile.path === oldFile.path) continue; // unchanged
-    const hasNew = newRaw != null && newRaw !== "";
-    toTrash.push({ fieldKey: key, file: oldFile, reason: hasNew ? "field_replaced" : "field_cleared" });
-  }
+  toTrash.push(...removedFileEntries(oldValues, newValues));
   if (toTrash.length === 0) return;
 
   try {
@@ -5396,7 +5391,7 @@ router.post("/records/bulk-field", requireAuth, async (req, res): Promise<void> 
     field.fieldType === "lookup" ||
     field.fieldType === "created_at" ||
     field.fieldType === "activity" ||
-    field.fieldType === "file"
+    field.fieldType === "file" || field.fieldType === "files"
   )) {
     res.status(400).json({ error: `Field "${fieldKey}" cannot be changed in bulk` });
     return;

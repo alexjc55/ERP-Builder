@@ -1284,7 +1284,7 @@ export default function EntityViewsPage() {
                       <Select value={s.field} onValueChange={(v) => updateSort(idx, { field: v })}>
                         <SelectTrigger className="h-8 text-sm flex-1"><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          {fields.map((fld: Field) => (
+                          {fields.filter((fld: Field) => fld.fieldType !== "files").map((fld: Field) => (
                             <SelectItem key={fld.fieldKey} value={fld.fieldKey}>{ml(fld.nameJson)}</SelectItem>
                           ))}
                           <SelectItem value={SYSTEM_SORT_CREATED_AT}>{t("views.sortSysCreatedAt", "Дата добавления (системная)")}</SelectItem>
@@ -1357,7 +1357,7 @@ export default function EntityViewsPage() {
                     <Select value={s.field} onValueChange={(v) => updateDefaultSort(idx, { field: v })}>
                       <SelectTrigger className="h-8 text-sm flex-1"><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        {fields.map((fld: Field) => (
+                        {fields.filter((fld: Field) => fld.fieldType !== "files").map((fld: Field) => (
                           <SelectItem key={fld.fieldKey} value={fld.fieldKey}>{ml(fld.nameJson)}</SelectItem>
                         ))}
                         <SelectItem value={SYSTEM_SORT_CREATED_AT}>{t("views.sortSysCreatedAt", "Дата добавления (системная)")}</SelectItem>

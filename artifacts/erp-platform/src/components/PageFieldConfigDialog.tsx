@@ -35,6 +35,7 @@ import { Switch } from "@/components/ui/switch";
 import { NumericDisplayFormatControls } from "@/components/NumericDisplayFormatControls";
 import { FileSourcesConfig } from "@/components/FileSourcesConfig";
 import { DriveNameTemplateEditor } from "@/components/DriveNameTemplateEditor";
+import { DocumentTypesEditor, documentTypesToDrafts, draftsToDocumentTypes, type DocumentTypeDraft } from "@/components/DocumentTypesEditor";
 import { type DriveNameSection } from "@/lib/driveNaming";
 import {
   Dialog,
@@ -115,6 +116,7 @@ const FIELD_TYPES: { value: FieldType; label: string }[] = [
   { value: "url", label: "Ссылка (URL)" },
   { value: "phone", label: "Телефон" },
   { value: "file", label: "Файл" },
+  { value: "files", label: "Множественные файлы" },
   { value: "function", label: "Формула (вычисляемое)" },
   { value: "relation", label: "Связанное поле" },
   { value: "lookup", label: "Поле подстановки" },
@@ -266,6 +268,7 @@ export function PageFieldConfigDialog({
   const [localFolderId, setLocalFolderId] = useState<number | null>(null);
   const [nameTemplate, setNameTemplate] = useState<DriveNameSection[]>([]);
   const [nameTemplateEnabled, setNameTemplateEnabled] = useState(false);
+  const [documentTypes, setDocumentTypes] = useState<DocumentTypeDraft[]>([]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const { data: driveFolders = [] } = useListGoogleDriveFolders();
   const { data: localFolders = [] } = useListLocalFolders();
@@ -334,6 +337,7 @@ export function PageFieldConfigDialog({
       const tpl = (field.fileConfigJson?.nameTemplateJson ?? []) as DriveNameSection[];
       setNameTemplate(tpl);
       setNameTemplateEnabled(tpl.length > 0);
+      setDocumentTypes(documentTypesToDrafts(field.fileConfigJson));
     } else {
       setFieldKey("");
       setNameJson({});
@@ -379,6 +383,7 @@ export function PageFieldConfigDialog({
       setLocalFolderId(null);
       setNameTemplate([]);
       setNameTemplateEnabled(false);
+      setDocumentTypes([]);
     }
   }, [open, field, nextSortOrder]);
 
@@ -647,7 +652,9 @@ export function PageFieldConfigDialog({
                 ? { nameTemplateJson: cleanedNameTemplate }
                 : {}),
             }
-          : {},
+          : fieldType === "files"
+            ? { documentTypes: draftsToDocumentTypes(documentTypes) }
+            : {},
     };
     const withPageRef = {
       ...payload,
@@ -664,10 +671,12 @@ export function PageFieldConfigDialog({
   const groupResultValid = fieldType !== "function" || !groupResult.enabled || groupResult.fields.length > 0;
   const relationIncomplete =
     (fieldType === "relation" || fieldType === "lookup") && (relationId == null || !relatedFieldKey);
+  const documentTypesInvalid =
+    fieldType === "files" && (documentTypes.length === 0 || documentTypes.some((d) => d.name.trim() === ""));
   const pageRefIncomplete = fieldType === "page_ref" && (refSourcePageId == null || !refSourceFieldKey);
   const hasName = Object.values(nameJson).some((v) => typeof v === "string" && v.trim() !== "");
   const canSubmit =
-    !isPending && hasName && FIELD_KEY_RE.test(effectiveKey) && !manualKeyTaken && !keyFormatInvalid && !relationIncomplete && !pageRefIncomplete && groupResultValid;
+    !isPending && hasName && FIELD_KEY_RE.test(effectiveKey) && !manualKeyTaken && !keyFormatInvalid && !relationIncomplete && !pageRefIncomplete && !documentTypesInvalid && groupResultValid;
 
   return (
     <>
@@ -1069,7 +1078,10 @@ export function PageFieldConfigDialog({
                 )}
               </div>
             )}
-            {fieldType !== "function" && fieldType !== "relation" && fieldType !== "lookup" && fieldType !== "page_ref" && (
+            {fieldType === "files" && (
+              <DocumentTypesEditor t={t} entityId={entityId} value={documentTypes} onChange={setDocumentTypes} />
+            )}
+            {fieldType !== "function" && fieldType !== "relation" && fieldType !== "lookup" && fieldType !== "page_ref" && fieldType !== "files" && (
               <div className="space-y-1.5">
                 <Label>{t("fields.defaultValue", "Значение по умолчанию")}</Label>
                 {/* Type-aware editor: the default is stored as the RAW value (a

@@ -210,7 +210,7 @@ export default function EntityFieldsPage() {
                         <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400" disabled={idx === sorted.length - 1 || reorderMutation.isPending} onClick={() => move(sorted, idx, 1)}>
                           <ChevronDown className="w-3.5 h-3.5" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(field)}>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(field)} data-testid={`button-edit-field-${field.fieldKey}`}>
                           <Pencil className="w-3.5 h-3.5" />
                         </Button>
                         <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500" onClick={() => setDeleteField(field)}>

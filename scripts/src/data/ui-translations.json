@@ -2758,6 +2758,12 @@
     "he": "קובץ"
   },
   {
+    "key": "fields.type.files",
+    "ru": "Множественные файлы",
+    "en": "Multiple files",
+    "he": "קבצים מרובים"
+  },
+  {
     "key": "fields.type.number",
     "ru": "Число",
     "en": "Number",

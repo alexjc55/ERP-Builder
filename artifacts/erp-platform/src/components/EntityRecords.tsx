@@ -205,6 +205,8 @@ import { policyStrings } from "@/lib/documentPolicy";
 import { useGoogleDriveReady } from "@/lib/googleDrive";
 import { composeDriveFileNameDetailed, type DriveNameSection } from "@/lib/driveNaming";
 import { maybeRenameDriveFiles } from "@/lib/driveRename";
+import { MultiFilesDisplay, MultiFilesFieldInput, useFilesText } from "@/components/MultiFilesField";
+import { isFilesField, normalizeDocumentTypes, type AnyFileValue } from "@/lib/multiFiles";
 import { FieldConfigDialog } from "@/components/FieldConfigDialog";
 import { MultilingualInput } from "@/components/MultilingualInput";
 import { CreateUserDialog } from "@/components/CreateUserDialog";
@@ -514,7 +516,7 @@ const EntityRecordTableRow = memo(function EntityRecordTableRow({
             const access = effFieldAccess(f);
             const isFunction = f.fieldType === "function";
             const relationIsEditingThis = editingCell?.recordId === record.id && editingCell?.fieldKey === f.fieldKey;
-            const cellEditable = inlineEditEnabled && access === "edit" && !isFunction && !scalarFieldLocked(f, values[f.fieldKey]);
+            const cellEditable = inlineEditEnabled && access === "edit" && !isFunction && !isFilesField(f) && !scalarFieldLocked(f, values[f.fieldKey]);
             const resolvedBodyStyle = resolveColumnGroupCellStyle(groupBodyStyle, {
               cellColor: formatting.cellColors[f.fieldKey],
               rowColor: formatting.rowColor,
@@ -578,7 +580,7 @@ const EntityRecordTableRow = memo(function EntityRecordTableRow({
                       wrap={!!f.wrapText} disabled={!relAssignable}
                     />
                   ) : f.fieldType === "lookup" && entityRelationsProjectionState === "ready" && meta?.writeThrough && meta?.relatedEntityId != null && rel?.linkedRecordId != null && canRecord(meta.relatedEntityId, "update") ? (
-                    relField.fieldType === "file" || relField.fieldType === "url" ? (
+                    relField.fieldType === "file" || relField.fieldType === "files" || relField.fieldType === "url" ? (
                       <div className="flex w-full items-center justify-between gap-1">
                         <span className={f.wrapText ? "whitespace-normal break-words" : "truncate"}>{display}</span>
                         <button type="button" onClick={() => setWriteThroughEdit({ entityId: meta.relatedEntityId as number, recordId: rel.linkedRecordId as number })}
@@ -759,7 +761,7 @@ const EntityRecordTableRow = memo(function EntityRecordTableRow({
               </td>
             );
           }
-          const cellEditable = pageLocalWritesReady && inlineEditEnabled && !isFunction && !pageFieldReadOnly(pf);
+          const cellEditable = pageLocalWritesReady && inlineEditEnabled && !isFunction && !isFilesField(pf) && !pageFieldReadOnly(pf);
           const pageFieldAsField = { ...pf, permissionsJson: {}, entityId: 0 } as unknown as Field;
           if (isEditingThis) {
             return (
@@ -897,7 +899,7 @@ const SYSTEM_SORT_KEYS = new Set<string>([SYSTEM_SORT_CREATED_AT, SYSTEM_SORT_RE
 // Column types that cannot be sorted server-side (computed client-side only, or
 // no comparable value). relation/lookup ARE sortable: the server orders by the
 // single linked record's projected value.
-const NON_SORTABLE_FIELD_TYPES = new Set<string>(["function", "formula", "file"]);
+const NON_SORTABLE_FIELD_TYPES = new Set<string>(["function", "formula", "file", "files"]);
 // Page-local field types the server accepts on the pageLocalFilters channel
 // (value-backed types stored in page_record_values). MUST stay in lockstep with
 // PAGE_LOCAL_FILTERABLE_TYPES in api-server/src/routes/records.ts.
@@ -996,6 +998,7 @@ function supportsBulkFieldValue(field: Field): boolean {
     field.fieldType !== "created_at" &&
     field.fieldType !== "activity" &&
     field.fieldType !== "file" &&
+    field.fieldType !== "files" &&
     !field.lockAfterCreate &&
     !field.dependencyConfigJson?.dependsOnFieldKey
   );
@@ -1041,6 +1044,7 @@ function valueToForm(field: Field, value: unknown): CellValue {
   // and the value-mode number input accepts a string, so stringify uniformly.
   if (field.fieldType === "percent") return value == null || value === "" ? "" : String(value);
   if (field.fieldType === "file") return isFileValue(value) ? value : "";
+  if (isFilesField(field)) return (Array.isArray(value) ? value : "") as unknown as CellValue;
   return typeof value === "string" ? value : value == null ? "" : String(value);
 }
 
@@ -1148,6 +1152,16 @@ function renderCellValue(field: Field, value: unknown, t: (key: string, def: str
       <span dir="ltr" className="block max-w-full truncate text-left">
         <UrlPreviewCell url={String(value)} />
       </span>
+    );
+  }
+  if (isFilesField(field)) {
+    return (
+      <MultiFilesDisplay
+        value={value}
+        compact
+        documentTypes={normalizeDocumentTypes(field.fileConfigJson)}
+        renderFile={(file) => (isFileValue(file) ? <FileCell value={file} /> : null)}
+      />
     );
   }
   if (field.fieldType === "file") {
@@ -2934,7 +2948,7 @@ export function EntityRecords({
     () => storablePageFields.filter((pf: PageField) => pf.isRequired),
     [storablePageFields],
   );
-  const isPageValueEmpty = (v: unknown) => v === "" || v === undefined || v === null;
+  const isPageValueEmpty = (v: unknown) => v === "" || v === undefined || v === null || (Array.isArray(v) && v.length === 0);
   // When set, the "fill all required page fields" dialog is open for this record,
   // seeded with the record's current page values (including the edit that opened it).
   const [pageRequiredDialog, setPageRequiredDialog] = useState<{
@@ -3236,7 +3250,7 @@ export function EntityRecords({
   const tableFields = visibleFormFields;
   // Fields opted-in to filtering (the "участвует в фильтре" flag), restricted to fields the
   // role may see — a hidden field must never surface as a filter.
-  const filterableFields = visibleFormFields.filter((f: Field) => f.isFilterable);
+  const filterableFields = visibleFormFields.filter((f: Field) => f.isFilterable && f.fieldType !== "files");
   // Page-local fields opted into filtering — all value-backed types the server
   // accepts (select/boolean/date get self-contained pickers; text/number/user
   // load distinct existing values via getPageFilterOptions). Also drop any field
@@ -12904,6 +12918,31 @@ function FieldInput({
       />
     );
   }
+  if (isFilesField(field)) {
+    return (
+      <MultiFilesFieldInput
+        value={value}
+        onChange={(entries) => onChange(entries as unknown as CellValue)}
+        disabled={disabled}
+        required={field.isRequired}
+        documentTypes={normalizeDocumentTypes(field.fileConfigJson)}
+        renderFile={(file) => (isFileValue(file) ? <FileCell value={file} /> : null)}
+        renderSingle={(p) => (
+          <FileFieldInput
+            value={p.value}
+            onChange={(v) => p.onChange(v as AnyFileValue | "")}
+            disabled={p.disabled}
+            allowedSources={p.allowedSources}
+            driveFolderId={p.driveFolderId}
+            localFolderId={p.localFolderId}
+            rowValues={rowValues}
+            fieldNameTemplate={p.fieldNameTemplate as DriveNameSection[] | undefined}
+            noPostSaveRename
+          />
+        )}
+      />
+    );
+  }
   switch (field.fieldType) {
     case "file":
       return (
@@ -13026,6 +13065,7 @@ function FileFieldInput({
   localFolderId,
   rowValues,
   fieldNameTemplate,
+  noPostSaveRename = false,
 }: {
   value: unknown;
   onChange: (v: FileValue | "") => void;
@@ -13038,6 +13078,9 @@ function FileFieldInput({
   rowValues?: Record<string, unknown>;
   /** Per-FIELD name template (fileConfigJson.nameTemplateJson); overrides the folder's. */
   fieldNameTemplate?: DriveNameSection[];
+  /** Nested (files-list) uploads: no post-save rename exists, so never flag
+   *  pendingRename and warn up front when template fields are still empty. */
+  noPostSaveRename?: boolean;
 }) {
   const t = useT();
   const { toast } = useToast();
@@ -13074,6 +13117,7 @@ function FileFieldInput({
   const [uploading, setUploading] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const filesUnresolvedNameText = useFilesText()("unresolvedName");
 
   const showName = source === fileValueSourceOf(fileValue);
 
@@ -13114,7 +13158,7 @@ function FileFieldInput({
         size: res.size,
         webViewLink: res.webViewLink,
         // A FIELD section was still empty — the post-save pass will rename once.
-        ...(activeTemplate.length > 0 && composed.unresolvedFieldSection ? { pendingRename: true } : {}),
+        ...(!noPostSaveRename && activeTemplate.length > 0 && composed.unresolvedFieldSection ? { pendingRename: true } : {}),
       });
     } catch {
       toast({ title: t("records.driveUploadError", "Не удалось загрузить в Google Drive"), variant: "destructive" });
@@ -13199,6 +13243,13 @@ function FileFieldInput({
             </Button>
           )}
         </div>
+      )}
+
+      {noPostSaveRename && source === "gdrive" && activeTemplate.length > 0 &&
+        composeDriveFileNameDetailed("file", activeTemplate, rowValues, uploaderUser?.email).unresolvedFieldSection && (
+        <p className="col-span-full text-xs text-amber-600" data-testid="text-files-unresolved-name">
+          {filesUnresolvedNameText}
+        </p>
       )}
 
       {source === "gdrive" && !gdriveReady && (

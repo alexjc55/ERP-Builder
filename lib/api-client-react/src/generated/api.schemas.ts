@@ -3946,6 +3946,7 @@ export const FieldType = {
   phone: 'phone',
   user: 'user',
   file: 'file',
+  files: 'files',
   function: 'function',
   relation: 'relation',
   lookup: 'lookup',
@@ -4193,10 +4194,29 @@ export const FileSource = {
   link: 'link',
 } as const;
 
+export interface FileDocumentType {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  name: string;
+  allowedSources?: FileSource[];
+  driveFolderId?: string;
+  localFolderId?: number;
+  nameTemplateJson?: DriveNameSection[];
+}
+
 /**
  * Per-field configuration for a `file`-type field. `allowedSources` lists which fill-time sources are offered/accepted. Empty or unset means the legacy default (server upload only).
  */
 export interface FileFieldConfig {
+  /** @maxItems 100 */
+  documentTypes?: FileDocumentType[];
   allowedSources?: FileSource[];
   /** Google Drive folder id this field's uploads land in (one of the admin-managed folders). Unset means the default upload folder. */
   driveFolderId?: string;

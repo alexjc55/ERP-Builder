@@ -1,3 +1,4 @@
+import { validateMultipleFiles, multipleFilesConfigError } from "../lib/multiple-files";
 import { Router, type IRouter, type Request, type Response } from "express";
 import {
   db,
@@ -543,6 +544,12 @@ export function validatePageValues(
         cleaned[field.fieldKey] = cleanedFile;
         break;
       }
+      case "files": {
+        const value = validateMultipleFiles(field, raw, gdriveModuleEnabled, prevValues[field.fieldKey], validateFileValue);
+        if (typeof value === "string") return { error: value };
+        cleaned[field.fieldKey] = value;
+        break;
+      }
       default: {
         // text/textarea/phone and any other: store the string as-is.
         cleaned[field.fieldKey] = typeof raw === "string" ? raw : String(raw);
@@ -699,6 +706,8 @@ router.post("/pages/:pageId/fields", requireAuth, requireAdmin("pages"), async (
     return;
   }
   const key = parsed.data.fieldKey.trim();
+  const filesError = multipleFilesConfigError(parsed.data.fieldType, parsed.data.fileConfigJson);
+  if (filesError) { res.status(400).json({ error: filesError }); return; }
   if (!FIELD_KEY_RE.test(key)) {
     res.status(400).json({ error: "Field key must be lowercase letters, digits and underscores, starting with a letter" });
     return;
@@ -891,6 +900,8 @@ router.put("/page-fields/:id", requireAuth, requireAdmin("pages"), async (req, r
     return;
   }
   const body = parsed.data;
+  const filesError = multipleFilesConfigError(body.fieldType ?? current.fieldType, body.fileConfigJson ?? current.fileConfigJson);
+  if (filesError) { res.status(400).json({ error: filesError }); return; }
   const updateData: Record<string, unknown> = {};
   if (body.fieldKey != null) {
     const key = body.fieldKey.trim();
@@ -2401,7 +2412,7 @@ router.post("/pages/:pageId/records/bulk-field-values", requireAuth, async (req,
     field.fieldType === "relation" ||
     field.fieldType === "lookup" ||
     field.fieldType === "created_at" ||
-    field.fieldType === "file"
+    field.fieldType === "file" || field.fieldType === "files"
   ) {
     res.status(400).json({ error: `Page field "${fieldKey}" cannot be changed in bulk` });
     return;
@@ -2422,7 +2433,7 @@ router.post("/pages/:pageId/records/bulk-field-values", requireAuth, async (req,
   }
   // Bulk edits deliberately exclude file objects: each file reference needs the
   // per-file tombstone guard and bulk scalar semantics are not meaningful for it.
-  if (field.fieldType === "file") {
+  if (field.fieldType === "file" || field.fieldType === "files") {
     res.status(400).json({ error: "Bulk updates do not support file fields" });
     return;
   }
@@ -2481,7 +2492,7 @@ router.post("/pages/:pageId/records/bulk-field-values", requireAuth, async (req,
     writeFields = sourceFields;
     sourceScope = await effectiveScopeFor(req, perms, entityId, cfg.sourcePageId);
   }
-  if (writeField.fieldType === "file") {
+  if (writeField.fieldType === "file" || writeField.fieldType === "files") {
     res.status(400).json({ error: "Bulk updates do not support file fields" });
     return;
   }

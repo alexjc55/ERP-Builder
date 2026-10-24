@@ -1,3 +1,4 @@
+import { multipleFilesConfigError } from "../lib/multiple-files";
 import { Router, type IRouter } from "express";
 import { validateSelectionDependencyConfig } from "../lib/relation-selection-integrity";
 import {
@@ -268,6 +269,8 @@ router.post("/entities/:entityId/fields", requireAuth, requireAdmin("entities"),
   }
 
   const key = parsed.data.fieldKey.trim();
+  const filesError = multipleFilesConfigError(parsed.data.fieldType, parsed.data.fileConfigJson);
+  if (filesError) { res.status(400).json({ error: filesError }); return; }
   if (!FIELD_KEY_RE.test(key)) {
     res.status(400).json({
       error: "Field key must be lowercase and contain only letters, digits and underscores, starting with a letter",
@@ -346,7 +349,7 @@ router.post("/entities/:entityId/fields", requireAuth, requireAdmin("entities"),
   // for file (object), function (computed) and relation (derived) fields.
   if (
     parsed.data.isKey &&
-    (parsed.data.fieldType === "file" ||
+    (parsed.data.fieldType === "file" || parsed.data.fieldType === "files" ||
       parsed.data.fieldType === "function" ||
       parsed.data.fieldType === "relation" ||
       parsed.data.fieldType === "lookup" ||
@@ -362,7 +365,7 @@ router.post("/entities/:entityId/fields", requireAuth, requireAdmin("entities"),
   // (not via the JSONB scalar), so locking a relation field is a real feature.
   if (
     parsed.data.lockAfterCreate &&
-    (parsed.data.fieldType === "file" ||
+    (parsed.data.fieldType === "file" || parsed.data.fieldType === "files" ||
       parsed.data.fieldType === "function" ||
       parsed.data.fieldType === "lookup" ||
       parsed.data.fieldType === "created_at" || parsed.data.fieldType === "activity")
@@ -536,6 +539,8 @@ router.put("/fields/:id", requireAuth, requireAdmin("entities"), async (req, res
   }
 
   const body = parsed.data;
+  const filesError = multipleFilesConfigError(body.fieldType ?? current.fieldType, body.fileConfigJson ?? current.fileConfigJson);
+  if (filesError) { res.status(400).json({ error: filesError }); return; }
   const updateData: Record<string, unknown> = {};
 
   if (body.fieldKey != null) {
