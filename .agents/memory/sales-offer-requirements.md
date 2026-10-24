@@ -38,3 +38,13 @@ Every offer and order needs automatic numbering with a configurable starting num
 **Why:** Departments work on one continuous offer history; separate supplementary offers must reuse project context, and existing downstream ERP remains the production system.
 
 **How to apply:** Do not implement separate Sales/Contracting/Design entities or attach files to clients. Preserve the earlier one-offer-to-many-orders requirement; clarify how staged transfers coexist with the single Offer status.
+
+## VAT and partial production transfers
+
+The user requires a stored VAT rate per document/record: currently 18% in their process; a future default such as 19% must not retrospectively change existing records. VAT will feed quote/order documents and potentially accounting reports and client guest views. The rule for a new order created from an older quote across a tax-rate change is not yet agreed.
+
+Dragging an offer to production should prompt for all remaining positions or selected positions, allowing partial quantities. Each confirmed transfer creates a separately numbered ERP order and its items, then generates the relevant production/painting/other documents. Untransferred scope remains available under a remaining-work status (exact label undecided). The user asks for a reusable mechanism, not a sales-only special case; implementation is not yet authorized.
+
+**Why:** Partial execution must not lose the original agreed scope or create duplicate orders, and changing tax defaults must preserve historical amounts.
+
+**How to apply:** Propose configurable interactive transition operations, explicit quantity allocation and remaining balance, and document-local tax snapshots. Distinguish atomic data creation from retryable document generation; account for concurrent transfers and explicit cancellation/reversal rules.
