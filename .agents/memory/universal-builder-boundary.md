@@ -26,3 +26,9 @@ The user confirmed this design: types select storage/naming rules, tags classify
 **Why:** Different document types within the same field need different storage and naming rules; field-wide rules alone are insufficient.
 
 **How to apply:** Configure routing and naming by document type, not by arbitrary tag combinations. Clarify actual file conversion separately from filename formatting rather than promising conversion from a naming template.
+
+The user approved "Подстановка с сохранением": keep ordinary field types (number, text, etc.) and configure a linked-record source for copying an initial value, rather than introducing a separate scalar field type. Copied values remain editable and belong to the destination record.
+
+**Why:** Quote prices, names, units and SKUs must be editable per quote and remain historically stable when catalogue values change; ordinary types preserve formulas, filters, totals and document compatibility.
+
+**How to apply:** Copy on source selection, never on reopening or subsequent catalogue edits. On replacement of the selected source, confirm before overwriting manual changes. Preserve existing live lookup behavior. This is an approved design, not a claim that the feature has been implemented.
