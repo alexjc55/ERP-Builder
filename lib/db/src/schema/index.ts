@@ -23,6 +23,8 @@ export * from "./statuses";
 export * from "./tags";
 export * from "./records";
 export * from "./relations";
+export * from "./document-policy";
+export * from "./record-transfers";
 export * from "./views";
 export * from "./transitions";
 export * from "./automations";

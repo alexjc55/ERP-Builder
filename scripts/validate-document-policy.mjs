@@ -1,0 +1,47 @@
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+const require = createRequire(new URL("../lib/db/package.json", import.meta.url));
+const { Client } = require("pg");
+const schema = `test_document_policy_${process.pid}`;
+const client = new Client({ connectionString: process.env.DATABASE_URL });
+await client.connect();
+try {
+  await client.query(`CREATE SCHEMA ${schema}; SET search_path TO ${schema};
+    CREATE TABLE entities(id int PRIMARY KEY);
+    CREATE TABLE users(id int PRIMARY KEY);
+    CREATE TABLE entity_fields(id int PRIMARY KEY, entity_id int, field_key text, field_type text, is_active boolean);
+    CREATE TABLE entity_records(id serial PRIMARY KEY, entity_id int, values_json jsonb NOT NULL DEFAULT '{}', status_id int);
+    CREATE TABLE record_links(id serial PRIMARY KEY, source_record_id int, target_record_id int);
+    INSERT INTO entities VALUES (1);
+    INSERT INTO entity_fields VALUES (1,1,'number','text',true),(2,1,'vat','number',true);`);
+  await client.query(readFileSync(new URL("./migrate-document-policy.sql", import.meta.url), "utf8"));
+  await client.query(readFileSync(new URL("./migrate-record-transfers.sql", import.meta.url), "utf8"));
+  await client.query("INSERT INTO document_policies(entity_id,number_field_id,vat_field_id,next_number) VALUES (1,1,2,4504)");
+  const insert = async value => (await client.query("INSERT INTO entity_records(entity_id, values_json) VALUES (1,$1) RETURNING *", [value])).rows[0];
+  const first = await insert({});
+  assert.equal(first.values_json.number, "4504");
+  assert.equal(first.values_json.vat, 18);
+  await client.query("UPDATE document_policies SET default_vat_rate=19 WHERE entity_id=1");
+  const second = await insert({});
+  assert.equal(second.values_json.number, "4505");
+  assert.equal(second.values_json.vat, 19);
+  const inherited = await insert({ vat: 18, number: "manual" });
+  assert.equal(inherited.values_json.vat, 18);
+  assert.equal(inherited.values_json.number, "4506");
+  assert.equal((await client.query("SELECT values_json FROM entity_records WHERE id=$1", [first.id])).rows[0].values_json.vat, 18);
+  await assert.rejects(client.query("UPDATE entity_records SET values_json=values_json || '{\"number\":\"hacked\"}' WHERE id=$1", [first.id]), /cannot be changed/);
+  await assert.rejects(client.query("UPDATE entity_fields SET field_key='renamed' WHERE id=1"), /Disable/);
+  await assert.rejects(insert({ vat: 101 }), /between/);
+  const source = await insert({ qty: 10 });
+  const target = await insert({});
+  const { rows: [receipt] } = await client.query("INSERT INTO record_transfers(request_key,source_record_id,target_record_id) VALUES ('test', $1,$2) RETURNING id", [source.id,target.id]);
+  await client.query("INSERT INTO transfer_allocations(transfer_id,source_line_id,target_line_id,quantity_field_key,quantity) VALUES ($1,$2,$3,'qty',4)", [receipt.id,source.id,target.id]);
+  await assert.rejects(client.query("UPDATE entity_records SET values_json=values_json||'{\"qty\":3}' WHERE id=$1",[source.id]),/below/);
+  await assert.rejects(client.query("DELETE FROM entity_records WHERE id=$1",[target.id]),/foreign key/);
+  await client.query("UPDATE entity_records SET values_json=values_json||'{\"qty\":8}' WHERE id=$1",[source.id]);
+  console.log("PASS: numbering, immutable numbers, VAT snapshots/inheritance/range, field guards, allocation quantity and deletion guards");
+} finally {
+  await client.query(`SET search_path TO public; DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+  await client.end();
+}

@@ -8,6 +8,216 @@
 import * as zod from 'zod';
 
 
+export const GetTransferPolicyParams = zod.object({
+  "entityId": zod.coerce.number()
+})
+
+export const getTransferPolicyResponseRevisionMin = 0;
+
+
+
+export const GetTransferPolicyResponse = zod.object({
+  "revision": zod.number().min(getTransferPolicyResponseRevisionMin),
+  "config": zod.union([zod.object({
+  "enabled": zod.boolean(),
+  "lineRelationFieldKey": zod.string(),
+  "labelFieldKey": zod.string(),
+  "quantityFieldKey": zod.string(),
+  "targetEntityId": zod.number(),
+  "targetLineEntityId": zod.number(),
+  "targetQuantityFieldKey": zod.string(),
+  "targetParentFieldKey": zod.string(),
+  "transferStatusId": zod.number(),
+  "partialStatusId": zod.number(),
+  "headerMappings": zod.record(zod.string(), zod.string()),
+  "lineMappings": zod.record(zod.string(), zod.string())
+}),zod.null()])
+})
+
+
+export const UpdateTransferPolicyParams = zod.object({
+  "entityId": zod.coerce.number()
+})
+
+export const updateTransferPolicyBodyRevisionMin = 0;
+
+
+
+export const UpdateTransferPolicyBody = zod.object({
+  "revision": zod.number().min(updateTransferPolicyBodyRevisionMin),
+  "config": zod.union([zod.object({
+  "enabled": zod.boolean(),
+  "lineRelationFieldKey": zod.string(),
+  "labelFieldKey": zod.string(),
+  "quantityFieldKey": zod.string(),
+  "targetEntityId": zod.number(),
+  "targetLineEntityId": zod.number(),
+  "targetQuantityFieldKey": zod.string(),
+  "targetParentFieldKey": zod.string(),
+  "transferStatusId": zod.number(),
+  "partialStatusId": zod.number(),
+  "headerMappings": zod.record(zod.string(), zod.string()),
+  "lineMappings": zod.record(zod.string(), zod.string())
+}),zod.null()])
+})
+
+export const updateTransferPolicyResponseRevisionMin = 0;
+
+
+
+export const UpdateTransferPolicyResponse = zod.object({
+  "revision": zod.number().min(updateTransferPolicyResponseRevisionMin),
+  "config": zod.union([zod.object({
+  "enabled": zod.boolean(),
+  "lineRelationFieldKey": zod.string(),
+  "labelFieldKey": zod.string(),
+  "quantityFieldKey": zod.string(),
+  "targetEntityId": zod.number(),
+  "targetLineEntityId": zod.number(),
+  "targetQuantityFieldKey": zod.string(),
+  "targetParentFieldKey": zod.string(),
+  "transferStatusId": zod.number(),
+  "partialStatusId": zod.number(),
+  "headerMappings": zod.record(zod.string(), zod.string()),
+  "lineMappings": zod.record(zod.string(), zod.string())
+}),zod.null()])
+})
+
+
+export const GetTransferPreviewParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetTransferPreviewQueryParams = zod.object({
+  "pageId": zod.coerce.number().optional()
+})
+
+export const GetTransferPreviewResponse = zod.object({
+  "recordId": zod.number(),
+  "version": zod.number(),
+  "policyRevision": zod.number(),
+  "lines": zod.array(zod.object({
+  "id": zod.number(),
+  "label": zod.string(),
+  "quantity": zod.number(),
+  "allocated": zod.number(),
+  "remaining": zod.number()
+})),
+  "transfers": zod.array(zod.object({
+  "id": zod.number(),
+  "targetRecordId": zod.number(),
+  "targetEntityId": zod.number(),
+  "createdAt": zod.string()
+}))
+})
+
+
+export const CreateRecordTransferParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const createRecordTransferBodyRequestKeyMin = 16;
+export const createRecordTransferBodyRequestKeyMax = 100;
+
+export const createRecordTransferBodyLinesItemQuantityExclusiveMin = 0;
+
+export const createRecordTransferBodyLinesMax = 200;
+
+
+
+export const CreateRecordTransferBody = zod.object({
+  "requestKey": zod.string().min(createRecordTransferBodyRequestKeyMin).max(createRecordTransferBodyRequestKeyMax),
+  "expectedVersion": zod.number(),
+  "policyRevision": zod.number(),
+  "pageId": zod.number().optional(),
+  "lines": zod.array(zod.object({
+  "id": zod.number(),
+  "quantity": zod.number().gt(createRecordTransferBodyLinesItemQuantityExclusiveMin)
+})).min(1).max(createRecordTransferBodyLinesMax)
+})
+
+export const CreateRecordTransferResponse = zod.object({
+  "transferId": zod.number(),
+  "targetRecordId": zod.number(),
+  "targetEntityId": zod.number(),
+  "partial": zod.boolean()
+})
+
+
+export const GetDocumentPolicyParams = zod.object({
+  "entityId": zod.coerce.number()
+})
+
+export const getDocumentPolicyResponseOneRevisionMin = 0;
+
+export const getDocumentPolicyResponseOnePrefixMax = 24;
+
+export const getDocumentPolicyResponseOneNextNumberMax = 2147483647;
+
+export const getDocumentPolicyResponseOneDefaultVatRateMin = 0;
+export const getDocumentPolicyResponseOneDefaultVatRateMax = 100;
+
+
+
+export const GetDocumentPolicyResponse = zod.object({
+  "revision": zod.number().min(getDocumentPolicyResponseOneRevisionMin),
+  "numberFieldId": zod.number().nullable(),
+  "vatFieldId": zod.number().nullable(),
+  "prefix": zod.string().max(getDocumentPolicyResponseOnePrefixMax),
+  "nextNumber": zod.number().min(1).max(getDocumentPolicyResponseOneNextNumberMax),
+  "defaultVatRate": zod.number().min(getDocumentPolicyResponseOneDefaultVatRateMin).max(getDocumentPolicyResponseOneDefaultVatRateMax)
+}).and(zod.object({
+  "entityId": zod.number()
+}))
+
+
+export const UpdateDocumentPolicyParams = zod.object({
+  "entityId": zod.coerce.number()
+})
+
+export const updateDocumentPolicyBodyRevisionMin = 0;
+
+export const updateDocumentPolicyBodyPrefixMax = 24;
+
+export const updateDocumentPolicyBodyNextNumberMax = 2147483647;
+
+export const updateDocumentPolicyBodyDefaultVatRateMin = 0;
+export const updateDocumentPolicyBodyDefaultVatRateMax = 100;
+
+
+
+export const UpdateDocumentPolicyBody = zod.object({
+  "revision": zod.number().min(updateDocumentPolicyBodyRevisionMin),
+  "numberFieldId": zod.number().nullable(),
+  "vatFieldId": zod.number().nullable(),
+  "prefix": zod.string().max(updateDocumentPolicyBodyPrefixMax),
+  "nextNumber": zod.number().min(1).max(updateDocumentPolicyBodyNextNumberMax),
+  "defaultVatRate": zod.number().min(updateDocumentPolicyBodyDefaultVatRateMin).max(updateDocumentPolicyBodyDefaultVatRateMax)
+})
+
+export const updateDocumentPolicyResponseOneRevisionMin = 0;
+
+export const updateDocumentPolicyResponseOnePrefixMax = 24;
+
+export const updateDocumentPolicyResponseOneNextNumberMax = 2147483647;
+
+export const updateDocumentPolicyResponseOneDefaultVatRateMin = 0;
+export const updateDocumentPolicyResponseOneDefaultVatRateMax = 100;
+
+
+
+export const UpdateDocumentPolicyResponse = zod.object({
+  "revision": zod.number().min(updateDocumentPolicyResponseOneRevisionMin),
+  "numberFieldId": zod.number().nullable(),
+  "vatFieldId": zod.number().nullable(),
+  "prefix": zod.string().max(updateDocumentPolicyResponseOnePrefixMax),
+  "nextNumber": zod.number().min(1).max(updateDocumentPolicyResponseOneNextNumberMax),
+  "defaultVatRate": zod.number().min(updateDocumentPolicyResponseOneDefaultVatRateMin).max(updateDocumentPolicyResponseOneDefaultVatRateMax)
+}).and(zod.object({
+  "entityId": zod.number()
+}))
+
+
 export const ListRecordActivityQueryParams = zod.object({
   "entityId": zod.coerce.number(),
   "recordId": zod.coerce.number(),

@@ -109,11 +109,15 @@ import {
   type FieldAccess,
   type MultilingualText,
   useGetGoogleDriveNameTemplate,
+  useGetDocumentPolicy,
+  getGetDocumentPolicyQueryKey,
   getGetGoogleDriveNameTemplateQueryKey,
 } from "@workspace/api-client-react";
 import { PivotView } from "./PivotView";
 import { CalendarView, defaultCalendarMode, type CalendarMode, type CalendarBaseQuery } from "./CalendarView";
 import { KanbanView } from "./KanbanView";
+import { useRecordTransferGate } from "./RecordTransferDialog";
+import { transferStrings } from "@/lib/recordTransfer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -196,6 +200,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
 import { useML, useT, useLang } from "@/lib/i18n";
 import { normalizeSelectOptions, getOptionLabel } from "@/lib/selectOptions";
+import { policyStrings } from "@/lib/documentPolicy";
 import { useGoogleDriveReady } from "@/lib/googleDrive";
 import { composeDriveFileNameDetailed, type DriveNameSection } from "@/lib/driveNaming";
 import { maybeRenameDriveFiles } from "@/lib/driveRename";
@@ -2381,6 +2386,7 @@ export function EntityRecords({
   const ml = useML();
   const t = useT();
   const { lang } = useLang();
+  const { data: mainDocPolicy } = useGetDocumentPolicy(entityId, { query: { queryKey: getGetDocumentPolicyQueryKey(entityId), staleTime: 30000 } });
   // Hebrew renders the whole table right-to-left, which flips the geometry of
   // column resizing: the handle's logical "end" edge is on the LEFT, and a
   // rightward pointer move must SHRINK (not grow) the column.
@@ -5321,6 +5327,11 @@ export function EntityRecords({
     queryClient.invalidateQueries({ queryKey: [`/api/entities/${entityId}/records`] });
     setRefreshTick((t) => t + 1);
   };
+  const transferGate = useRecordTransferGate(entityId, permPageId, () => {
+    invalidate();
+    // The source record's version/status changed server-side: close a stale editor.
+    recordDialogRef.current?.setState(current => current.dialogOpen && current.editing ? { ...current, dialogOpen: false, dialogRelationEditing: false } : current);
+  });
   const invalidateFields = () => {
     queryClient.invalidateQueries({ queryKey: [`/api/entities/${entityId}/fields`] });
   };
@@ -5709,7 +5720,7 @@ export function EntityRecords({
 
   const createMutation = useCreateEntityRecord({
     mutation: {
-      onSuccess: () => { toast({ title: t("records.created", "Запись создана") }); closeRecordDialog(); setAddingRow(false); setNewRowProjectedValues(new Map()); invalidate(); },
+      onSuccess: (created) => { const assigned = mainDocPolicy?.numberFieldId != null ? autoNumberValue(created, allFields, mainDocPolicy.numberFieldId) : null; toast({ title: t("records.created", "Запись создана"), description: assigned ? `${t("documentPolicy.assigned", policyStrings(lang).assigned)}: ${assigned}` : undefined }); closeRecordDialog(); setAddingRow(false); setNewRowProjectedValues(new Map()); invalidate(); },
       onError: (err) => toast({ title: t("records.createError", "Ошибка создания записи"), description: extractError(err), variant: "destructive" }),
     },
   });
@@ -6223,6 +6234,12 @@ export function EntityRecords({
   const commitStatus = (record: EntityRecord, value: string): boolean => {
     const next = value === NO_STATUS ? null : Number(value);
     if (next === (record.statusId ?? null)) { setEditingCell(null); return true; }
+    if (transferGate.intercepts(next)) {
+      // Transfer status: open the transfer dialog; no status write from here.
+      setEditingCell(null);
+      transferGate.openTransfer(record.id, `#${record.id}`);
+      return true;
+    }
     const pending = beginInlineWrite(`entity:${record.id}:${STATUS_COLUMN_KEY}`, record.id);
     if (!pending) return false;
     setPendingInlineDraft(value);
@@ -8561,6 +8578,11 @@ export function EntityRecords({
             canEdit={canUpdate}
             canArchive={record => canUpdate && !record.archivedAt}
             onDataChanged={invalidate}
+            interceptMove={(record, next) => {
+              if (!transferGate.intercepts(next)) return false;
+              transferGate.openTransfer(record.id, `#${record.id}`);
+              return true;
+            }}
             canMove={record => canUpdate && statusManualEditable && !record.archivedAt}
             allowedStatuses={record => statuses.filter(status => {
               if (hiddenStatusIds.has(status.id) || hiddenRowStatusIds.has(status.id)) return false;
@@ -9637,6 +9659,21 @@ export function EntityRecords({
                   value={statusId}
                   disabled={viewStatusMutation.isPending || dialogRelationEditing}
                   onValueChange={(next) => {
+                    if (editing && next !== statusId && transferGate.intercepts(next === NO_STATUS ? null : Number(next))) {
+                      // Transfer status: never written directly. In edit mode,
+                      // unsaved form changes must be saved first (form is kept).
+                      if (!viewing) {
+                        const baseline: FormState = {};
+                        for (const f of fields) baseline[f.fieldKey] = valueToForm(f, editing.valuesJson?.[f.fieldKey]);
+                        const dirty = dialog.statusDirty || fields.some(f => JSON.stringify(form[f.fieldKey] ?? null) !== JSON.stringify(baseline[f.fieldKey] ?? null));
+                        if (dirty) {
+                          toast({ title: transferStrings(lang).saveFirst, variant: "destructive" });
+                          return;
+                        }
+                      }
+                      transferGate.openTransfer(editing.id, `#${editing.id}`);
+                      return;
+                    }
                     if (viewing && editing) {
                       if (next === statusId || viewStatusMutation.isPending) return;
                       viewStatusMutation.mutate({
@@ -9967,6 +10004,7 @@ export function EntityRecords({
         </AlertDialogContent>
       </AlertDialog>
 
+      {transferGate.element}
       <Dialog open={mergeOpen} onOpenChange={(o) => { if (!o) { setMergeOpen(false); setMergeTargetId(null); } }}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
@@ -10906,6 +10944,14 @@ function RelationCreatePicker({
 // Single source of truth for field immutability, shared by the inline grid AND
 // the shared record-form body so a lockAfterCreate field can never be editable in
 // one surface but locked in another (mirrors the hard server boundary).
+function autoNumberValue(record: EntityRecord | undefined, fields: Field[], numberFieldId: number): string | null {
+  const key = fields.find(f => f.id === numberFieldId)?.fieldKey;
+  const v = key ? (record?.valuesJson as Record<string, unknown> | undefined)?.[key] : undefined;
+  return v == null || v === "" ? null : String(v);
+}
+function valueIsBlankForPolicy(v: unknown): boolean {
+  return v === undefined || v === null || v === "";
+}
 function scalarFieldLocked(field: Field, value: unknown): boolean {
   return !!(field.lockAfterCreate && valueIsSet(value));
 }
@@ -11237,11 +11283,18 @@ function RecordFormBody({
   };
 
   const fieldByKey = new Map(formFields.map((f: Field) => [f.fieldKey, f]));
+  // Document policy: the auto-number field is always server-assigned (read-only in
+  // create and edit); a blank VAT value on create receives the server default.
+  const { data: docPolicy } = useGetDocumentPolicy(entityId, { query: { queryKey: getGetDocumentPolicyQueryKey(entityId), staleTime: 30000 } });
+  const { lang: policyLang } = useLang();
+  const policyText = policyStrings(policyLang);
   const renderField = (field: Field, opts: { label?: string; suppressQuickCreate?: boolean; pickerTrigger?: React.ReactNode } = {}) => {
     const rawAccess = fieldAccess(field, entityId, pageId);
     const access = rawAccess === "edit" && (viewOnly || roleDisplayView(field)) ? "view" : rawAccess;
     const relVal = relByField.get(field.fieldKey);
     const callerLocked = lockedFieldKeys?.has(field.fieldKey) === true;
+    const isAutoNumber = docPolicy?.numberFieldId != null && docPolicy.numberFieldId === field.id;
+    const isVatDefault = mode === "create" && docPolicy?.vatFieldId != null && docPolicy.vatFieldId === field.id;
     const relLocked =
       (mode === "edit" && relationFieldLocked(field, relVal?.linkedRecordId ?? relVal?.linkedRecordIds?.[0])) ||
       (callerLocked && field.fieldType === "relation");
@@ -11251,7 +11304,8 @@ function RecordFormBody({
       access === "view" ||
       field.fieldType === "lookup" ||
       (callerLocked && field.fieldType !== "relation") ||
-      (mode === "edit" && scalarFieldLocked(field, form[field.fieldKey]));
+      (mode === "edit" && scalarFieldLocked(field, form[field.fieldKey])) ||
+      isAutoNumber;
     const dep = depInfo(field);
     return (
       <div key={field.id} className="min-w-0 space-y-1.5" data-testid={`form-field-${field.fieldKey}`}>
@@ -11421,6 +11475,16 @@ function RecordFormBody({
             entityId={entityId}
             pageId={pageId}
           />
+        )}
+        {isAutoNumber && mode === "create" && (
+          <p className="text-xs text-slate-500" data-testid={`text-auto-number-${field.fieldKey}`}>
+            {t("documentPolicy.autoPlaceholder", policyText.autoPlaceholder)}: <span className="font-mono">{docPolicy?.prefix}{docPolicy?.nextNumber}</span>. {t("documentPolicy.autoHint", policyText.autoHint)}
+          </p>
+        )}
+        {isVatDefault && valueIsBlankForPolicy(form[field.fieldKey]) && (
+          <p className="text-xs text-slate-500" data-testid={`text-vat-default-${field.fieldKey}`}>
+            {t("documentPolicy.vatBlankHint", policyText.vatBlankHint)}: {docPolicy?.defaultVatRate}%
+          </p>
         )}
         {ml(field.descriptionJson) && (
           <p className="text-xs text-slate-400">{ml(field.descriptionJson)}</p>

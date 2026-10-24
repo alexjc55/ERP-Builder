@@ -1,0 +1,297 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useGetTransferPreview,
+  getGetTransferPreviewQueryKey,
+  useCreateRecordTransfer,
+  useGetTransferPolicy,
+  getGetTransferPolicyQueryKey,
+  type RecordTransferResult,
+  type TransferLine,
+} from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { AlertTriangle, ArrowRightLeft, History, Loader2, PackageCheck, RefreshCw, WifiOff } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { useLang } from "@/lib/i18n";
+import { invalidateEntityActivity } from "@/lib/activityQueries";
+import {
+  transferStrings, isTransferStatus, newRequestKey, errorStatus, errorMessage,
+} from "@/lib/recordTransfer";
+
+type Draft = Record<number, { on: boolean; qty: string }>;
+type Banner = { kind: "conflict" | "network" | "error"; text: string } | null;
+
+const fmt = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 1000) / 1000));
+
+export function RecordTransferDialog({
+  open, entityId, recordId, recordLabel, pageId, onClose, onTransferred,
+}: {
+  open: boolean;
+  entityId: number;
+  recordId: number | null;
+  recordLabel?: string;
+  pageId?: number;
+  onClose: () => void;
+  onTransferred?: (result: RecordTransferResult) => void;
+}) {
+  const { lang } = useLang();
+  const s = transferStrings(lang);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const id = recordId ?? 0;
+  const params = pageId != null ? { pageId } : undefined;
+  const previewKey = getGetTransferPreviewQueryKey(id, params);
+  const preview = useGetTransferPreview(id, params, {
+    query: { enabled: open && !!recordId, queryKey: previewKey, staleTime: 0, refetchOnMount: "always", gcTime: 0, retry: false },
+  });
+  const create = useCreateRecordTransfer();
+  const [draft, setDraft] = useState<Draft>({});
+  const [banner, setBanner] = useState<Banner>(null);
+  const keyRef = useRef<{ sig: string; key: string } | null>(null);
+  const initTag = useRef<string | null>(null);
+
+  const data = preview.data;
+  useEffect(() => {
+    if (!open) { initTag.current = null; keyRef.current = null; setBanner(null); setDraft({}); return; }
+    if (!data) return;
+    const tag = `${data.recordId}:${data.version}:${data.policyRevision}`;
+    if (initTag.current === tag) return;
+    initTag.current = tag;
+    setDraft(prev => {
+      const next: Draft = {};
+      for (const l of data.lines) {
+        const old = prev[l.id];
+        const oldQty = old ? Number(old.qty) : NaN;
+        const qty = old && Number.isFinite(oldQty) ? Math.min(oldQty, l.remaining) : l.remaining;
+        next[l.id] = { on: l.remaining > 0 && (old ? old.on : true), qty: l.remaining > 0 ? fmt(Math.max(0, qty)) : "0" };
+      }
+      return next;
+    });
+  }, [open, data]);
+
+  const lines: TransferLine[] = data?.lines ?? [];
+  const open_ = lines.filter(l => l.remaining > 0);
+  const payloadLines = useMemo(() => lines
+    .filter(l => draft[l.id]?.on && l.remaining > 0)
+    .map(l => ({ id: l.id, quantity: Number(draft[l.id].qty) }))
+    .filter(l => Number.isFinite(l.quantity) && l.quantity > 0), [lines, draft]);
+  const invalidQty = lines.some(l => {
+    const d = draft[l.id];
+    if (!d?.on || l.remaining <= 0) return false;
+    const q = Number(d.qty);
+    return !Number.isFinite(q) || q <= 0 || q > l.remaining;
+  });
+
+  const setLine = (lineId: number, patch: Partial<{ on: boolean; qty: string }>) =>
+    setDraft(prev => ({ ...prev, [lineId]: { ...(prev[lineId] ?? { on: false, qty: "0" }), ...patch } }));
+
+  const fillAll = () => setDraft(Object.fromEntries(lines.map(l => [l.id, { on: l.remaining > 0, qty: fmt(l.remaining) }])));
+  const clearAll = () => setDraft(Object.fromEntries(lines.map(l => [l.id, { on: false, qty: fmt(l.remaining) }])));
+
+  const submit = () => {
+    if (!data || !recordId || create.isPending) return;
+    if (payloadLines.length === 0 || invalidQty) { setBanner({ kind: "error", text: s.selectSomething }); return; }
+    const body = {
+      expectedVersion: data.version,
+      policyRevision: data.policyRevision,
+      ...(pageId != null ? { pageId } : {}),
+      lines: payloadLines,
+    };
+    // Same payload -> reuse key (safe network retry). Changed payload -> fresh key.
+    const sig = JSON.stringify([recordId, body]);
+    if (!keyRef.current || keyRef.current.sig !== sig) keyRef.current = { sig, key: newRequestKey() };
+    const requestKey = keyRef.current.key;
+    setBanner(null);
+    create.mutate({ id: recordId, data: { requestKey, ...body } }, {
+      onSuccess: result => {
+        keyRef.current = null;
+        queryClient.invalidateQueries({ queryKey: [`/api/entities/${entityId}/records`] });
+        queryClient.invalidateQueries({ queryKey: [`/api/entities/${result.targetEntityId}/records`] });
+        queryClient.invalidateQueries({ queryKey: [`/api/records/${recordId}`] });
+        queryClient.invalidateQueries({ queryKey: [`/api/records/${recordId}/transfer-preview`] });
+        void invalidateEntityActivity(queryClient, entityId);
+        toast({ title: result.partial ? s.successPartial : s.successFull, description: `#${result.targetRecordId}` });
+        onTransferred?.(result);
+        onClose();
+      },
+      onError: err => {
+        const status = errorStatus(err);
+        if (status == null) {
+          // Keep key: retrying the same payload is idempotent.
+          setBanner({ kind: "network", text: s.networkError });
+        } else if (status === 409 || status === 412) {
+          setBanner({ kind: "conflict", text: s.conflictPreview });
+          void preview.refetch();
+        } else {
+          setBanner({ kind: "error", text: errorMessage(err) ?? s.error });
+        }
+      },
+    });
+  };
+
+  const busy = create.isPending;
+  return (
+    <Dialog open={open} onOpenChange={o => { if (!o && !busy) onClose(); }}>
+      <DialogContent className="max-w-3xl p-0 gap-0 overflow-hidden" data-testid="record-transfer-dialog">
+        <div className="px-6 pt-6 pb-4 border-b border-slate-100 bg-gradient-to-b from-sky-50/70 to-transparent">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-slate-800">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-sky-600 text-white"><ArrowRightLeft className="h-4 w-4" /></span>
+              {s.dialogTitle}
+              {recordLabel && <span className="text-slate-400 font-normal truncate">· {recordLabel}</span>}
+            </DialogTitle>
+            <DialogDescription>{s.dialogDesc}</DialogDescription>
+          </DialogHeader>
+          {data && (
+            <div className="mt-3 flex flex-wrap gap-2 text-xs" data-testid="transfer-preview-meta">
+              <span className="rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-600">{s.version} <b className="font-mono text-slate-800" data-testid="text-transfer-version">{data.version}</b></span>
+              <span className="rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-600">{s.policyRevision} <b className="font-mono text-slate-800" data-testid="text-transfer-policy-revision">{data.policyRevision}</b></span>
+              <span className="rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-600">{s.previousTransfers} <b className="font-mono text-slate-800">{data.transfers.length}</b></span>
+            </div>
+          )}
+        </div>
+
+        <div className="max-h-[60vh] overflow-y-auto px-6 py-4 space-y-4">
+          {banner && (
+            <div role="alert" data-testid={`transfer-banner-${banner.kind}`} className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-sm ${banner.kind === "network" ? "border-amber-200 bg-amber-50 text-amber-800" : banner.kind === "conflict" ? "border-orange-200 bg-orange-50 text-orange-800" : "border-red-200 bg-red-50 text-red-700"}`}>
+              {banner.kind === "network" ? <WifiOff className="h-4 w-4 mt-0.5 shrink-0" /> : <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />}
+              <span>{banner.text}</span>
+            </div>
+          )}
+
+          {preview.isLoading || (preview.isFetching && !data) ? (
+            <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+          ) : preview.isError && !data ? (
+            <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 flex items-center justify-between gap-3">
+              <span>{errorMessage(preview.error) ?? s.loadError}</span>
+              <Button size="sm" variant="outline" onClick={() => void preview.refetch()} data-testid="button-transfer-preview-retry"><RefreshCw className="h-3.5 w-3.5 me-1.5" />{s.retry}</Button>
+            </div>
+          ) : lines.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500">{s.noLines}</div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                {open_.length === 0
+                  ? <span className="inline-flex items-center gap-1.5 text-sm text-emerald-700"><PackageCheck className="h-4 w-4" />{s.nothingLeft}</span>
+                  : <span className="text-xs text-slate-500">{payloadLines.length} / {open_.length}</span>}
+                <div className="flex gap-1.5">
+                  <Button size="sm" variant="outline" onClick={fillAll} disabled={busy || open_.length === 0} data-testid="button-transfer-all-remaining">{s.allRemaining}</Button>
+                  <Button size="sm" variant="ghost" onClick={clearAll} disabled={busy} data-testid="button-transfer-clear">{s.clear}</Button>
+                </div>
+              </div>
+              <div className="rounded-xl border border-slate-200 overflow-hidden">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-50 text-slate-500 text-xs">
+                    <tr>
+                      <th className="w-10 px-3 py-2" />
+                      <th className="px-3 py-2 text-start font-medium">{s.position}</th>
+                      <th className="px-3 py-2 text-end font-medium">{s.quantity}</th>
+                      <th className="px-3 py-2 text-end font-medium">{s.allocated}</th>
+                      <th className="px-3 py-2 text-end font-medium">{s.remaining}</th>
+                      <th className="px-3 py-2 text-end font-medium w-32">{s.toTransfer}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {lines.map(l => {
+                      const d = draft[l.id];
+                      const done = l.remaining <= 0;
+                      const q = Number(d?.qty);
+                      const bad = !!d?.on && !done && (!Number.isFinite(q) || q <= 0 || q > l.remaining);
+                      const pct = l.quantity > 0 ? Math.min(100, (l.allocated / l.quantity) * 100) : 0;
+                      return (
+                        <tr key={l.id} className={`border-t border-slate-100 ${done ? "text-slate-400" : ""}`} data-testid={`row-transfer-line-${l.id}`}>
+                          <td className="px-3 py-2 text-center">
+                            <Checkbox checked={!!d?.on && !done} disabled={done || busy} onCheckedChange={v => setLine(l.id, { on: v === true })} data-testid={`checkbox-transfer-line-${l.id}`} />
+                          </td>
+                          <td className="px-3 py-2">
+                            <div className="truncate max-w-[260px]">{l.label || `#${l.id}`}</div>
+                            <div className="mt-1 h-1 w-full max-w-[160px] rounded-full bg-slate-100 overflow-hidden"><div className="h-full bg-sky-500" style={{ width: `${pct}%` }} /></div>
+                          </td>
+                          <td className="px-3 py-2 text-end font-mono tabular-nums">{fmt(l.quantity)}</td>
+                          <td className="px-3 py-2 text-end font-mono tabular-nums">{fmt(l.allocated)}</td>
+                          <td className="px-3 py-2 text-end font-mono tabular-nums font-medium">{fmt(l.remaining)}</td>
+                          <td className="px-3 py-2">
+                            <Input
+                              type="number" inputMode="decimal" min={0} max={l.remaining} step="any"
+                              value={done ? "0" : d?.qty ?? ""} disabled={done || busy || !d?.on}
+                              aria-invalid={bad}
+                              className={`h-8 text-end font-mono ${bad ? "border-red-400 focus-visible:ring-red-300" : ""}`}
+                              onChange={e => setLine(l.id, { qty: e.target.value })}
+                              onBlur={() => { if (Number.isFinite(q) && q > l.remaining) setLine(l.id, { qty: fmt(l.remaining) }); }}
+                              data-testid={`input-transfer-qty-${l.id}`}
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+
+          {data && (
+            <div>
+              <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-slate-500"><History className="h-3.5 w-3.5" />{s.previousTransfers}</div>
+              {data.transfers.length === 0 ? <div className="text-xs text-slate-400">{s.noTransfers}</div> : (
+                <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-xs" data-testid="list-previous-transfers">
+                  {data.transfers.map(tr => (
+                    <li key={tr.id} className="flex items-center justify-between px-3 py-1.5">
+                      <span className="font-mono text-slate-700">#{tr.id} → {s.record} #{tr.targetRecordId}</span>
+                      <span className="text-slate-400">{new Date(tr.createdAt).toLocaleString(lang === "he" ? "he-IL" : lang === "en" ? "en-GB" : "ru-RU")}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+
+        <DialogFooter className="px-6 py-4 border-t border-slate-100 bg-slate-50/60">
+          <Button variant="outline" onClick={onClose} disabled={busy} data-testid="button-transfer-cancel">{s.cancel}</Button>
+          <Button
+            className="bg-sky-600 hover:bg-sky-700 min-w-[120px]"
+            onClick={submit}
+            disabled={busy || !data || preview.isFetching || payloadLines.length === 0 || invalidQty}
+            data-testid="button-transfer-submit"
+          >
+            {busy ? <><Loader2 className="h-4 w-4 me-1.5 animate-spin" />{s.submitting}</> : <><ArrowRightLeft className="h-4 w-4 me-1.5" />{s.submit}</>}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Gate for status changes. `intercepts(statusId)` tells callers whether the
+ * change must open the transfer dialog instead of updating the record. When the
+ * policy is absent/disabled/unreadable, nothing is intercepted.
+ */
+export function useRecordTransferGate(entityId: number, pageId: number | undefined, onTransferred?: (r: RecordTransferResult) => void) {
+  const policy = useGetTransferPolicy(entityId, {
+    query: { enabled: !!entityId, queryKey: getGetTransferPolicyQueryKey(entityId), staleTime: 30_000, retry: false },
+  });
+  const config = policy.data?.config ?? null;
+  const [target, setTarget] = useState<{ id: number; label?: string } | null>(null);
+  const cbRef = useRef(onTransferred);
+  cbRef.current = onTransferred;
+  const intercepts = useCallback((nextStatusId: number | null | undefined) => isTransferStatus(config, nextStatusId), [config]);
+  const openTransfer = useCallback((recordId: number, label?: string) => setTarget({ id: recordId, label }), []);
+  const element: ReactNode = (
+    <RecordTransferDialog
+      open={!!target}
+      entityId={entityId}
+      recordId={target?.id ?? null}
+      recordLabel={target?.label}
+      pageId={pageId}
+      onClose={() => setTarget(null)}
+      onTransferred={r => cbRef.current?.(r)}
+    />
+  );
+  return { config, intercepts, openTransfer, element };
+}

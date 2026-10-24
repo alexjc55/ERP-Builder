@@ -38,6 +38,88 @@ tags:
     description: Entity-bound DOCX document templates and generation
 
 paths:
+  /entities/{entityId}/transfer-policy:
+    get:
+      operationId: getTransferPolicy
+      parameters:
+        - { name: entityId, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Transfer policy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransferPolicy" }
+    put:
+      operationId: updateTransferPolicy
+      parameters:
+        - { name: entityId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TransferPolicy" }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransferPolicy" }
+  /records/{id}/transfer-preview:
+    get:
+      operationId: getTransferPreview
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: pageId, in: query, schema: { type: integer } }
+      responses:
+        "200":
+          description: Authorized lines and remaining quantities
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransferPreview" }
+  /records/{id}/transfers:
+    post:
+      operationId: createRecordTransfer
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RecordTransferInput" }
+      responses:
+        "200":
+          description: Created or already created order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecordTransferResult" }
+  /entities/{entityId}/document-policy:
+    get:
+      operationId: getDocumentPolicy
+      tags: [Entities]
+      parameters:
+        - { name: entityId, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Document numbering and tax defaults
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentPolicy" }
+    put:
+      operationId: updateDocumentPolicy
+      tags: [Entities]
+      parameters:
+        - { name: entityId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DocumentPolicyInput" }
+      responses:
+        "200":
+          description: Saved document policy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentPolicy" }
   /record-activity:
     get:
       operationId: listRecordActivity
@@ -5107,6 +5189,101 @@ components:
       scheme: bearer
       description: Opaque one-time-disclosed inbound integration secret
   schemas:
+    TransferConfig:
+      type: object
+      required: [enabled, lineRelationFieldKey, labelFieldKey, quantityFieldKey, targetEntityId, targetLineEntityId, targetQuantityFieldKey, targetParentFieldKey, transferStatusId, partialStatusId, headerMappings, lineMappings]
+      properties:
+        enabled: { type: boolean }
+        lineRelationFieldKey: { type: string }
+        labelFieldKey: { type: string }
+        quantityFieldKey: { type: string }
+        targetEntityId: { type: integer }
+        targetLineEntityId: { type: integer }
+        targetQuantityFieldKey: { type: string }
+        targetParentFieldKey: { type: string }
+        transferStatusId: { type: integer }
+        partialStatusId: { type: integer }
+        headerMappings: { type: object, additionalProperties: { type: string } }
+        lineMappings: { type: object, additionalProperties: { type: string } }
+    TransferPolicy:
+      type: object
+      required: [revision, config]
+      properties:
+        revision: { type: integer, minimum: 0 }
+        config:
+          oneOf:
+            - { $ref: "#/components/schemas/TransferConfig" }
+            - { type: "null" }
+    TransferLine:
+      type: object
+      required: [id, label, quantity, allocated, remaining]
+      properties:
+        id: { type: integer }
+        label: { type: string }
+        quantity: { type: number }
+        allocated: { type: number }
+        remaining: { type: number }
+    TransferPreview:
+      type: object
+      required: [recordId, version, policyRevision, lines, transfers]
+      properties:
+        recordId: { type: integer }
+        version: { type: integer }
+        policyRevision: { type: integer }
+        lines: { type: array, items: { $ref: "#/components/schemas/TransferLine" } }
+        transfers:
+          type: array
+          items:
+            type: object
+            required: [id, targetRecordId, targetEntityId, createdAt]
+            properties:
+              id: { type: integer }
+              targetRecordId: { type: integer }
+              targetEntityId: { type: integer }
+              createdAt: { type: string }
+    RecordTransferInput:
+      type: object
+      required: [requestKey, expectedVersion, policyRevision, lines]
+      properties:
+        requestKey: { type: string, minLength: 16, maxLength: 100 }
+        expectedVersion: { type: integer }
+        policyRevision: { type: integer }
+        pageId: { type: integer }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: object
+            required: [id, quantity]
+            properties:
+              id: { type: integer }
+              quantity: { type: number, exclusiveMinimum: 0 }
+    RecordTransferResult:
+      type: object
+      required: [transferId, targetRecordId, targetEntityId, partial]
+      properties:
+        transferId: { type: integer }
+        targetRecordId: { type: integer }
+        targetEntityId: { type: integer }
+        partial: { type: boolean }
+    DocumentPolicyInput:
+      type: object
+      required: [revision, numberFieldId, vatFieldId, prefix, nextNumber, defaultVatRate]
+      properties:
+        revision: { type: integer, minimum: 0 }
+        numberFieldId: { type: [integer, "null"] }
+        vatFieldId: { type: [integer, "null"] }
+        prefix: { type: string, maxLength: 24 }
+        nextNumber: { type: integer, minimum: 1, maximum: 2147483647 }
+        defaultVatRate: { type: number, minimum: 0, maximum: 100 }
+    DocumentPolicy:
+      allOf:
+        - { $ref: "#/components/schemas/DocumentPolicyInput" }
+        - type: object
+          required: [entityId]
+          properties:
+            entityId: { type: integer }
     ActivitySettings:
       type: object
       required: [entityId, enabled]

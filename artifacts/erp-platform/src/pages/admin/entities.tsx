@@ -1,5 +1,9 @@
 import { Fragment, useEffect, useState } from "react";
 import { EntityFolderActions } from "@/components/EntityFolderActions";
+import { DocumentPolicyDialog } from "@/components/DocumentPolicyDialog";
+import { TransferPolicyDialog } from "@/components/TransferPolicyDialog";
+import { transferStrings } from "@/lib/recordTransfer";
+import { policyStrings } from "@/lib/documentPolicy";
 import {
   useListEntities,
   useListEntityFolders,
@@ -53,9 +57,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { MultilingualInput } from "@/components/MultilingualInput";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus, Pencil, Trash2, Database, Loader2, Columns3, CircleDot, Share2, LayoutList, Workflow, Settings2, ChevronDown, Zap, Filter } from "lucide-react";
+import { Plus, Pencil, Trash2, Database, Loader2, Columns3, CircleDot, Share2, LayoutList, Workflow, Settings2, ChevronDown, Zap, Filter, Hash } from "lucide-react";
 import { useLocation, useSearch } from "wouter";
-import { useML, useT } from "@/lib/i18n";
+import { useML, useT, useLang } from "@/lib/i18n";
 import { slugifyKey, uniqueKey } from "@/lib/keys";
 
 type MLValue = { ru?: string; en?: string; he?: string };
@@ -69,6 +73,9 @@ export default function EntitiesPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingEntity, setEditingEntity] = useState<Entity | null>(null);
   const [deleteEntity, setDeleteEntity] = useState<Entity | null>(null);
+  const [policyEntity, setPolicyEntity] = useState<Entity | null>(null);
+  const [transferEntity, setTransferEntity] = useState<Entity | null>(null);
+  const { lang } = useLang();
 
   const [entityKey, setEntityKey] = useState("");
   const [nameJson, setNameJson] = useState<MLValue>({});
@@ -300,6 +307,13 @@ export default function EntitiesPage() {
                               <Filter className="w-3.5 h-3.5 mr-2" />
                               {t("entities.customFilters", "Кастомные фильтры")}
                             </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setTransferEntity(entity)} data-testid={`menu-transfer-policy-${entity.id}`}>
+                              {transferStrings(lang).menu}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setPolicyEntity(entity)} data-testid={`menu-document-policy-${entity.id}`}>
+                              <Hash className="w-3.5 h-3.5 mr-2" />
+                              {t("documentPolicy.menu", policyStrings(lang).menu)}
+                            </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => navigate(`/admin/entities/${entity.id}/records`)}>
                               <Database className="w-3.5 h-3.5 mr-2" />
                               {t("entities.records", "Данные")}
@@ -389,6 +403,9 @@ export default function EntitiesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <DocumentPolicyDialog entity={policyEntity} onClose={() => setPolicyEntity(null)} />
+      <TransferPolicyDialog entity={transferEntity} onClose={() => setTransferEntity(null)} />
 
       <AlertDialog open={!!deleteEntity} onOpenChange={(o) => !o && setDeleteEntity(null)}>
         <AlertDialogContent>

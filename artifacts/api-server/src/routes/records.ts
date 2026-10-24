@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { withLatestActivity } from "../lib/latest-record-activity";
 import { pageStatusChangeAllowed } from "../lib/page-status-scope";
+import { transferPoliciesTable } from "@workspace/db";
 import { createRecordRelationSelections } from "../lib/record-relation-selections";
 import { recordLinkUniqueMessage } from "../lib/record-links";
 import { RelationSelectionError, guardedRelationRequiresFieldSurface, clearDependentSelections } from "../lib/relation-selection-integrity";
@@ -4624,6 +4625,14 @@ router.put("/records/:id", requireAuth, async (req, res): Promise<void> => {
 
   const hasValues = input.valuesJson !== undefined;
   const hasStatus = input.statusId !== undefined;
+  if (hasStatus && input.statusId != null && input.statusId !== existing.statusId) {
+    const [transferPolicy] = await db.select().from(transferPoliciesTable).where(eq(transferPoliciesTable.entityId, existing.entityId));
+    const config = transferPolicy?.config as { enabled?: boolean; transferStatusId?: number } | undefined;
+    if (config?.enabled && config.transferStatusId === input.statusId) {
+      res.status(409).json({ error: "Use the transfer operation to select positions and create the order", code: "TRANSFER_REQUIRED" });
+      return;
+    }
+  }
   let effectiveHasStatus = hasStatus;
   if (!hasValues && !hasStatus) {
     res.status(400).json({ error: "No fields to update" });

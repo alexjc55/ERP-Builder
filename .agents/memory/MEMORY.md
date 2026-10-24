@@ -1,3 +1,4 @@
+- [Record transfer boundaries](record-transfer-boundaries.md) — распределение количества атомарно; исходное КП сохраняется, документы после коммита, НДС фиксируется в записи.
 - [Sales offer requirements](sales-offer-requirements.md) — обсуждение КП: контакты клиента, быстрый ввод строк каталога в карточке и существующая генерация документов.
 - [Safe development copy](development-production-copy.md) — production dumps in Replit retain business data but must not reactivate real integrations, credentials, or automations.
 - [CRM activity requirements](crm-activity-requirements.md) — история общения и задачи по записи; контроль через существующие автоматизации с отдельной частотой проверок.

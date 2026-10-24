@@ -5,6 +5,108 @@
  * Production ERP Builder API
  * OpenAPI spec version: 0.1.0
  */
+export type TransferConfigHeaderMappings = {[key: string]: string};
+
+export type TransferConfigLineMappings = {[key: string]: string};
+
+export interface TransferConfig {
+  enabled: boolean;
+  lineRelationFieldKey: string;
+  labelFieldKey: string;
+  quantityFieldKey: string;
+  targetEntityId: number;
+  targetLineEntityId: number;
+  targetQuantityFieldKey: string;
+  targetParentFieldKey: string;
+  transferStatusId: number;
+  partialStatusId: number;
+  headerMappings: TransferConfigHeaderMappings;
+  lineMappings: TransferConfigLineMappings;
+}
+
+export interface TransferPolicy {
+  /** @minimum 0 */
+  revision: number;
+  config: TransferConfig | null;
+}
+
+export interface TransferLine {
+  id: number;
+  label: string;
+  quantity: number;
+  allocated: number;
+  remaining: number;
+}
+
+export type TransferPreviewTransfersItem = {
+  id: number;
+  targetRecordId: number;
+  targetEntityId: number;
+  createdAt: string;
+};
+
+export interface TransferPreview {
+  recordId: number;
+  version: number;
+  policyRevision: number;
+  lines: TransferLine[];
+  transfers: TransferPreviewTransfersItem[];
+}
+
+export type RecordTransferInputLinesItem = {
+  id: number;
+  /** @exclusiveMinimum 0 */
+  quantity: number;
+};
+
+export interface RecordTransferInput {
+  /**
+     * @minLength 16
+     * @maxLength 100
+     */
+  requestKey: string;
+  expectedVersion: number;
+  policyRevision: number;
+  pageId?: number;
+  /**
+     * @minItems 1
+     * @maxItems 200
+     */
+  lines: RecordTransferInputLinesItem[];
+}
+
+export interface RecordTransferResult {
+  transferId: number;
+  targetRecordId: number;
+  targetEntityId: number;
+  partial: boolean;
+}
+
+export interface DocumentPolicyInput {
+  /** @minimum 0 */
+  revision: number;
+  /** @nullable */
+  numberFieldId: number | null;
+  /** @nullable */
+  vatFieldId: number | null;
+  /** @maxLength 24 */
+  prefix: string;
+  /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+  nextNumber: number;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  defaultVatRate: number;
+}
+
+export type DocumentPolicy = DocumentPolicyInput & {
+  entityId: number;
+};
+
 export interface ActivitySettings {
   entityId: number;
   enabled: boolean;
@@ -6119,6 +6221,10 @@ export interface DashboardStats {
   totalPages: number;
   recentLogins?: number;
 }
+
+export type GetTransferPreviewParams = {
+pageId?: number;
+};
 
 export type ListRecordActivityParams = {
 entityId: number;

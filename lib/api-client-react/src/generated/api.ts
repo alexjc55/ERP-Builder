@@ -93,6 +93,8 @@ import type {
   DocumentGenerationRunPage,
   DocumentOrphanActionInput,
   DocumentOrphanActionResult,
+  DocumentPolicy,
+  DocumentPolicyInput,
   DocumentTemplate,
   DocumentTemplateInput,
   DocumentTemplateRevision,
@@ -121,6 +123,7 @@ import type {
   GetActivitySettingsParams,
   GetEntityRelationOptionsParams,
   GetGoogleDriveNameTemplateParams,
+  GetTransferPreviewParams,
   GoogleDriveAuthUrl,
   GoogleDriveConnectionInfo,
   GoogleDriveConnectionUpdate,
@@ -194,6 +197,8 @@ import type {
   RecordLink,
   RecordQuery,
   RecordQueryResult,
+  RecordTransferInput,
+  RecordTransferResult,
   RecordUpdate,
   Relation,
   RelationInput,
@@ -227,6 +232,8 @@ import type {
   TagInput,
   TagUpdate,
   TagsReorderInput,
+  TransferPolicy,
+  TransferPreview,
   Transition,
   TransitionInput,
   TransitionUpdate,
@@ -265,6 +272,429 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+
+export const getGetTransferPolicyUrl = (entityId: number,) => {
+
+
+
+
+  return `/api/entities/${entityId}/transfer-policy`
+}
+
+export const getTransferPolicy = async (entityId: number, options?: RequestInit): Promise<TransferPolicy> => {
+
+  return customFetch<TransferPolicy>(getGetTransferPolicyUrl(entityId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTransferPolicyQueryKey = (entityId: number,) => {
+    return [
+    `/api/entities/${entityId}/transfer-policy`
+    ] as const;
+    }
+
+
+export const getGetTransferPolicyQueryOptions = <TData = Awaited<ReturnType<typeof getTransferPolicy>>, TError = ErrorType<unknown>>(entityId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTransferPolicy>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTransferPolicyQueryKey(entityId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTransferPolicy>>> = ({ signal }) => getTransferPolicy(entityId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(entityId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTransferPolicy>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetTransferPolicyQueryResult = NonNullable<Awaited<ReturnType<typeof getTransferPolicy>>>
+export type GetTransferPolicyQueryError = ErrorType<unknown>
+
+
+
+export function useGetTransferPolicy<TData = Awaited<ReturnType<typeof getTransferPolicy>>, TError = ErrorType<unknown>>(
+ entityId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTransferPolicy>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetTransferPolicyQueryOptions(entityId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateTransferPolicyUrl = (entityId: number,) => {
+
+
+
+
+  return `/api/entities/${entityId}/transfer-policy`
+}
+
+export const updateTransferPolicy = async (entityId: number,
+    transferPolicy: TransferPolicy, options?: RequestInit): Promise<TransferPolicy> => {
+
+  return customFetch<TransferPolicy>(getUpdateTransferPolicyUrl(entityId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      transferPolicy,)
+  }
+);}
+
+
+
+
+export const getUpdateTransferPolicyMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTransferPolicy>>, TError,{entityId: number;data: BodyType<TransferPolicy>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateTransferPolicy>>, TError,{entityId: number;data: BodyType<TransferPolicy>}, TContext> => {
+
+const mutationKey = ['updateTransferPolicy'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateTransferPolicy>>, {entityId: number;data: BodyType<TransferPolicy>}> = (props) => {
+          const {entityId,data} = props ?? {};
+
+          return  updateTransferPolicy(entityId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateTransferPolicyMutationResult = NonNullable<Awaited<ReturnType<typeof updateTransferPolicy>>>
+    export type UpdateTransferPolicyMutationBody = BodyType<TransferPolicy>
+    export type UpdateTransferPolicyMutationError = ErrorType<unknown>
+
+    export const useUpdateTransferPolicy = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTransferPolicy>>, TError,{entityId: number;data: BodyType<TransferPolicy>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateTransferPolicy>>,
+        TError,
+        {entityId: number;data: BodyType<TransferPolicy>},
+        TContext
+      > => {
+      return useMutation(getUpdateTransferPolicyMutationOptions(options));
+    }
+
+export const getGetTransferPreviewUrl = (id: number,
+    params?: GetTransferPreviewParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/records/${id}/transfer-preview?${stringifiedParams}` : `/api/records/${id}/transfer-preview`
+}
+
+export const getTransferPreview = async (id: number,
+    params?: GetTransferPreviewParams, options?: RequestInit): Promise<TransferPreview> => {
+
+  return customFetch<TransferPreview>(getGetTransferPreviewUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTransferPreviewQueryKey = (id: number,
+    params?: GetTransferPreviewParams,) => {
+    return [
+    `/api/records/${id}/transfer-preview`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetTransferPreviewQueryOptions = <TData = Awaited<ReturnType<typeof getTransferPreview>>, TError = ErrorType<unknown>>(id: number,
+    params?: GetTransferPreviewParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTransferPreview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTransferPreviewQueryKey(id,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTransferPreview>>> = ({ signal }) => getTransferPreview(id,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTransferPreview>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetTransferPreviewQueryResult = NonNullable<Awaited<ReturnType<typeof getTransferPreview>>>
+export type GetTransferPreviewQueryError = ErrorType<unknown>
+
+
+
+export function useGetTransferPreview<TData = Awaited<ReturnType<typeof getTransferPreview>>, TError = ErrorType<unknown>>(
+ id: number,
+    params?: GetTransferPreviewParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTransferPreview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetTransferPreviewQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateRecordTransferUrl = (id: number,) => {
+
+
+
+
+  return `/api/records/${id}/transfers`
+}
+
+export const createRecordTransfer = async (id: number,
+    recordTransferInput: RecordTransferInput, options?: RequestInit): Promise<RecordTransferResult> => {
+
+  return customFetch<RecordTransferResult>(getCreateRecordTransferUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      recordTransferInput,)
+  }
+);}
+
+
+
+
+export const getCreateRecordTransferMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRecordTransfer>>, TError,{id: number;data: BodyType<RecordTransferInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createRecordTransfer>>, TError,{id: number;data: BodyType<RecordTransferInput>}, TContext> => {
+
+const mutationKey = ['createRecordTransfer'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createRecordTransfer>>, {id: number;data: BodyType<RecordTransferInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createRecordTransfer(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateRecordTransferMutationResult = NonNullable<Awaited<ReturnType<typeof createRecordTransfer>>>
+    export type CreateRecordTransferMutationBody = BodyType<RecordTransferInput>
+    export type CreateRecordTransferMutationError = ErrorType<unknown>
+
+    export const useCreateRecordTransfer = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRecordTransfer>>, TError,{id: number;data: BodyType<RecordTransferInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createRecordTransfer>>,
+        TError,
+        {id: number;data: BodyType<RecordTransferInput>},
+        TContext
+      > => {
+      return useMutation(getCreateRecordTransferMutationOptions(options));
+    }
+
+export const getGetDocumentPolicyUrl = (entityId: number,) => {
+
+
+
+
+  return `/api/entities/${entityId}/document-policy`
+}
+
+export const getDocumentPolicy = async (entityId: number, options?: RequestInit): Promise<DocumentPolicy> => {
+
+  return customFetch<DocumentPolicy>(getGetDocumentPolicyUrl(entityId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDocumentPolicyQueryKey = (entityId: number,) => {
+    return [
+    `/api/entities/${entityId}/document-policy`
+    ] as const;
+    }
+
+
+export const getGetDocumentPolicyQueryOptions = <TData = Awaited<ReturnType<typeof getDocumentPolicy>>, TError = ErrorType<unknown>>(entityId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDocumentPolicy>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDocumentPolicyQueryKey(entityId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDocumentPolicy>>> = ({ signal }) => getDocumentPolicy(entityId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(entityId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDocumentPolicy>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetDocumentPolicyQueryResult = NonNullable<Awaited<ReturnType<typeof getDocumentPolicy>>>
+export type GetDocumentPolicyQueryError = ErrorType<unknown>
+
+
+
+export function useGetDocumentPolicy<TData = Awaited<ReturnType<typeof getDocumentPolicy>>, TError = ErrorType<unknown>>(
+ entityId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDocumentPolicy>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetDocumentPolicyQueryOptions(entityId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateDocumentPolicyUrl = (entityId: number,) => {
+
+
+
+
+  return `/api/entities/${entityId}/document-policy`
+}
+
+export const updateDocumentPolicy = async (entityId: number,
+    documentPolicyInput: DocumentPolicyInput, options?: RequestInit): Promise<DocumentPolicy> => {
+
+  return customFetch<DocumentPolicy>(getUpdateDocumentPolicyUrl(entityId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      documentPolicyInput,)
+  }
+);}
+
+
+
+
+export const getUpdateDocumentPolicyMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDocumentPolicy>>, TError,{entityId: number;data: BodyType<DocumentPolicyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateDocumentPolicy>>, TError,{entityId: number;data: BodyType<DocumentPolicyInput>}, TContext> => {
+
+const mutationKey = ['updateDocumentPolicy'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateDocumentPolicy>>, {entityId: number;data: BodyType<DocumentPolicyInput>}> = (props) => {
+          const {entityId,data} = props ?? {};
+
+          return  updateDocumentPolicy(entityId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateDocumentPolicyMutationResult = NonNullable<Awaited<ReturnType<typeof updateDocumentPolicy>>>
+    export type UpdateDocumentPolicyMutationBody = BodyType<DocumentPolicyInput>
+    export type UpdateDocumentPolicyMutationError = ErrorType<unknown>
+
+    export const useUpdateDocumentPolicy = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDocumentPolicy>>, TError,{entityId: number;data: BodyType<DocumentPolicyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateDocumentPolicy>>,
+        TError,
+        {entityId: number;data: BodyType<DocumentPolicyInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateDocumentPolicyMutationOptions(options));
+    }
 
 export const getListRecordActivityUrl = (params: ListRecordActivityParams,) => {
   const normalizedParams = new URLSearchParams();

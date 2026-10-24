@@ -99,6 +99,8 @@ export type KanbanViewProps = {
   canArchive?: (record: EntityRecord) => boolean;
   /** Optional: notified after successful move/archive (e.g. to refresh counters). */
   onDataChanged?: () => void;
+  /** Return true to take over a status move (e.g. open a transfer dialog); no update is sent. */
+  interceptMove?: (record: EntityRecord, nextStatusId: number | null) => boolean;
   refreshTick?: number;
   ml: MlFn;
   pageTextDirection?: TextDirection | null;
@@ -179,8 +181,10 @@ export function KanbanView(props: KanbanViewProps) {
   const {
     entityId, config, baseQuery, fields, pageFields = [], statuses, userNames, renderCellValue,
     onEdit, onView, canEdit, canMove, allowedStatuses, allowNoStatus, canArchive, onDataChanged,
-    refreshTick = 0, ml, pageTextDirection, appTextDirection, statusScope,
+    refreshTick = 0, ml, pageTextDirection, appTextDirection, statusScope, interceptMove,
   } = props;
+  const interceptMoveRef = useRef(interceptMove);
+  interceptMoveRef.current = interceptMove;
   const t = useT();
   const { lang } = useLang();
   const { toast } = useToast();
@@ -408,6 +412,7 @@ export function KanbanView(props: KanbanViewProps) {
       const from = laneOf(rec);
       if (from === to) return;
       const newStatusId = statusIdForLane(to);
+      if (interceptMoveRef.current?.(rec, newStatusId)) return;
       const optimistic: EntityRecord = { ...rec, statusId: newStatusId };
       pendingRef.current.set(rec.id, { from, to, record: optimistic });
       setPendingIds(new Set(pendingRef.current.keys()));
