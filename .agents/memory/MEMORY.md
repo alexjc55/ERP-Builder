@@ -1,3 +1,4 @@
+- [Sales offer requirements](sales-offer-requirements.md) — обсуждение КП: контакты клиента, быстрый ввод строк каталога в карточке и существующая генерация документов.
 - [Safe development copy](development-production-copy.md) — production dumps in Replit retain business data but must not reactivate real integrations, credentials, or automations.
 - [CRM activity requirements](crm-activity-requirements.md) — история общения и задачи по записи; контроль через существующие автоматизации с отдельной частотой проверок.
 - [Latest activity field](latest-activity-field.md) — вид и время последнего события; обычные правки записи не считаются, контакты учитываются только при включённой активности.
