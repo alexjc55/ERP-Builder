@@ -13,7 +13,7 @@ Quote preparation must let staff select catalog products and edit case-specific 
 
 ## Business process clarified by the user
 
-Sales receives a lead from Marketing, collects missing client details and project documents, and attaches the documents to the client card. A client has many projects; a project has many contacts and offers; an offer has many product lines and may be split into multiple orders. Orders have measurement information and measurement drawings, later designer drawings with precise quantities, and production/painting and other generated documents. Design produces a final quote with final prices.
+Sales receives a lead from Marketing and collects missing client details and project documents. The user clarified that NO documents belong on the client card: all documents must be visible in the project; each offer/order shows its own documents and shared project documents. A client has many projects; a project has many contacts and offers; an offer has many product lines and may be split into multiple orders. Orders have measurement information and measurement drawings, later designer drawings with precise quantities, and production/painting and other generated documents. Design produces a final quote with final prices.
 
 During measurement a client may request additional work not included in the original offer. This requires a separate supplementary offer under the same project, client approval, and a separate order following the usual funnel but skipping measurement when already performed. Downstream project management uses orders and items; each offer product becomes an item.
 
@@ -22,3 +22,19 @@ The supplied process diagram places contracting after a successful offer: reques
 **Why:** A single linear lead-to-order record cannot represent parallel offers, partial orders, revised quantities, and independently approved supplementary work.
 
 **How to apply:** Preserve this hierarchy in further discussion. Do not assume that a revised final quote and a supplementary offer are interchangeable, that all project work shares one status, or that every supplementary order needs repeat measurements. Exact rules for splitting line quantities across orders and reapproving final prices remain to be clarified.
+
+## Explicit workflow and numbering clarification
+
+The same Offer record moves through Sales, Contracting, and Measurements/Design. These are pages over ONE entity with different status subsets, not separate per-department records. Sales cards represent offers; supplementary work creates a NEW offer automatically linked to shared project data and files.
+
+- Sales: Новый, Создание КП, КП отправлено клиенту, Заинтересованный, КП подписан, Не реализовано.
+- Contracting: КП подписан, Отправлен запрос на контракт, Передано адвокату, Согласование с клиентом, Контракт подписан, Не реализовано, Управление проектами.
+- Measurements/Design (one page for now): Управление проектами, Замер, Проектирование, Согласование с заказчиком, Передано в производство, Выполнено.
+
+On transition to Передано в производство, create linked orders and items in the existing ERP project-management section, populating necessary fields. Boundary statuses intentionally overlap between department pages.
+
+Every offer and order needs automatic numbering with a configurable starting number for each type; user suggests field settings as a possible configuration surface. User proposes a multi-file field with extensible document tags and mapping files into existing ERP file fields by tag; this is under evaluation, not an approved implementation specification.
+
+**Why:** Departments work on one continuous offer history; separate supplementary offers must reuse project context, and existing downstream ERP remains the production system.
+
+**How to apply:** Do not implement separate Sales/Contracting/Design entities or attach files to clients. Preserve the earlier one-offer-to-many-orders requirement; clarify how staged transfers coexist with the single Offer status.
