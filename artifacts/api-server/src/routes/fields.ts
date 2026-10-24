@@ -1,4 +1,5 @@
 import { multipleFilesConfigError } from "../lib/multiple-files";
+import { validateCopyValueConfig } from "../lib/copy-value-config";
 import { Router, type IRouter } from "express";
 import { validateSelectionDependencyConfig } from "../lib/relation-selection-integrity";
 import {
@@ -269,6 +270,8 @@ router.post("/entities/:entityId/fields", requireAuth, requireAdmin("entities"),
   }
 
   const key = parsed.data.fieldKey.trim();
+  const copyError = await validateCopyValueConfig(params.data.entityId, key, parsed.data.fieldType, parsed.data.copyValueConfigJson);
+  if (copyError) { res.status(400).json({ error: copyError }); return; }
   const filesError = multipleFilesConfigError(parsed.data.fieldType, parsed.data.fileConfigJson);
   if (filesError) { res.status(400).json({ error: filesError }); return; }
   if (parsed.data.defaultValueSource && !["number", "percent"].includes(parsed.data.fieldType)) {
@@ -545,9 +548,13 @@ router.put("/fields/:id", requireAuth, requireAdmin("entities"), async (req, res
   }
 
   const body = parsed.data;
+  const copyError = await validateCopyValueConfig(current.entityId, body.fieldKey ?? current.fieldKey,
+    body.fieldType ?? current.fieldType, body.copyValueConfigJson === undefined ? current.copyValueConfigJson : body.copyValueConfigJson);
+  if (copyError) { res.status(400).json({ error: copyError }); return; }
   const filesError = multipleFilesConfigError(body.fieldType ?? current.fieldType, body.fileConfigJson ?? current.fileConfigJson);
   if (filesError) { res.status(400).json({ error: filesError }); return; }
   const updateData: Record<string, unknown> = {};
+  if (body.copyValueConfigJson !== undefined) updateData.copyValueConfigJson = body.copyValueConfigJson;
   if (body.numberingConfigJson !== undefined) updateData.numberingConfigJson = body.numberingConfigJson;
   if (body.defaultValueSource !== undefined) updateData.defaultValueSource = body.defaultValueSource;
   const nextDefaultSource = body.defaultValueSource === undefined ? current.defaultValueSource : body.defaultValueSource;

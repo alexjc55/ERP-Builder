@@ -23,7 +23,8 @@
     "test:user-field-options": "node --experimental-strip-types --test src/lib/userFieldRoles.test.ts",
     "test:multi-files": "node --experimental-strip-types --test src/lib/multiFiles.test.ts",
     "test:numbering-vat": "node --experimental-strip-types --test src/lib/numberingVat.test.ts && node --test src/components/NumberingVat.browser.test.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:copy-value": "node --experimental-strip-types --test src/lib/copyValue.test.ts && node --test src/components/RelationValueCopy.browser.test.mjs"
   },
   "devDependencies": {
     "@hookform/resolvers": "^3.10.0",

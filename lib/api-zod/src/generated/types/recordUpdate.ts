@@ -5,9 +5,15 @@
  * Production ERP Builder API
  * OpenAPI spec version: 0.1.0
  */
+import type { RecordRelationSelection } from './recordRelationSelection';
 import type { RecordUpdateValuesJson } from './recordUpdateValuesJson';
 
 export interface RecordUpdate {
+  /**
+     * Explicit relation replacements committed atomically with scalar values. Requires expectedVersion.
+     * @maxItems 20
+     */
+  relationSelections?: RecordRelationSelection[];
   valuesJson?: RecordUpdateValuesJson;
   /** @nullable */
   statusId?: number | null;

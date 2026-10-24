@@ -9230,10 +9230,23 @@ components:
         allowCreate:
           type: boolean
 
+    CopyValueConfig:
+      type: [object, "null"]
+      required: [relationFieldKey, sourceFieldKey]
+      properties:
+        relationFieldKey:
+          type: string
+          minLength: 1
+        sourceFieldKey:
+          type: string
+          minLength: 1
+
     Field:
       type: object
       required: [id, entityId, fieldKey, nameJson, fieldType, isRequired, optionsJson, sortOrder, isActive, createdAt, updatedAt]
       properties:
+        copyValueConfigJson:
+          $ref: "#/components/schemas/CopyValueConfig"
         numberingConfigJson:
           $ref: "#/components/schemas/NumberingConfig"
         defaultValueSource:
@@ -9331,6 +9344,8 @@ components:
       type: object
       required: [fieldKey, nameJson, fieldType]
       properties:
+        copyValueConfigJson:
+          $ref: "#/components/schemas/CopyValueConfig"
         numberingConfigJson:
           $ref: "#/components/schemas/NumberingConfig"
         defaultValueSource:
@@ -9442,6 +9457,8 @@ components:
     FieldUpdate:
       type: object
       properties:
+        copyValueConfigJson:
+          $ref: "#/components/schemas/CopyValueConfig"
         numberingConfigJson:
           $ref: "#/components/schemas/NumberingConfig"
         defaultValueSource:
@@ -11202,6 +11219,12 @@ components:
     RecordUpdate:
       type: object
       properties:
+        relationSelections:
+          type: array
+          description: Explicit relation replacements committed atomically with scalar values. Requires expectedVersion.
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/RecordRelationSelection"
         valuesJson:
           type: object
           additionalProperties: true

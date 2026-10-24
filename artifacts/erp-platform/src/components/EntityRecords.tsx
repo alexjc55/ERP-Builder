@@ -8,6 +8,8 @@ import { MultipleRelationPicker } from "./MultipleRelationPicker";
 import { draftRelationSelections, relationDraftIds } from "@/lib/relationSelections";
 import { CardLayoutView, CardTextBlock, CardDividerBlock, CardSnapshotGate } from "./CardLayoutView";
 import { CardRelatedRecordsTable } from "./CardRelatedRecordsTable";
+import { useRelationValueCopy } from "./RelationValueCopy";
+import { copiedValuesToStored, copyTargetsFor } from "@/lib/copyValue";
 import { CardTemplateSnapshot } from "@/components/CardTemplateSnapshot";
 import { DialogStateBoundary, type DialogStateHandle } from "./DialogStateBoundary";
 import { CardDialogShell } from "./CardDialogShell";
@@ -24,6 +26,7 @@ import {
   useListEntityRecords,
   useGetRecord,
   getRecord,
+  updateRecord,
   getEntityRelatedValues,
   getGetRecordQueryKey,
   useCreateEntityRecord,
@@ -367,6 +370,10 @@ type RecordRowContext = {
   openView: (record: EntityRecord) => void;
   archiveRecord: (record: EntityRecord) => void;
   unarchiveRecord: (record: EntityRecord) => void;
+  /** Copy-on-select: true when this relation field has writable copy targets. */
+  relationHasCopy: (fieldKey: string) => boolean;
+  relationCopyChoose: (record: EntityRecord, field: Field, linkedId: number | null,
+    link: () => Promise<number | undefined>) => Promise<boolean>;
 };
 type RecordTableRowProps = {
   context: RecordRowContext;
@@ -411,7 +418,7 @@ const EntityRecordTableRow = memo(function EntityRecordTableRow({
     getCellEditors, bulkColStyle, colWidthStyle, pinStyle, columnBodyStyles, setHighlightedRowId,
     setSelectedIds, setEditingCell, setRefreshTick, setWriteThroughEdit, setHistoryFor,
     setToDelete, markCellDirty, commitCell, commitPageCell, commitStatus, openEdit, openView,
-    archiveRecord, unarchiveRecord, cellDirection,
+    archiveRecord, unarchiveRecord, cellDirection, relationHasCopy, relationCopyChoose,
   } = context;
   const { formulaValues, formatting, pageValues } = rowDisplay;
   const values = (record.valuesJson ?? {}) as Record<string, unknown>;
@@ -576,6 +583,7 @@ const EntityRecordTableRow = memo(function EntityRecordTableRow({
                       relatedFilterFieldKey={relDep?.relatedFilterFieldKey ?? null}
                       pageId={pageId} pageSource={!!f.relationConfigJson?.relatedPageId}
                       wrap={!!f.wrapText} disabled={!relAssignable}
+                      interceptChoose={relationHasCopy(f.fieldKey) ? (id, link) => relationCopyChoose(record, f, id, link) : undefined}
                     />
                   ) : f.fieldType === "lookup" && entityRelationsProjectionState === "ready" && meta?.writeThrough && meta?.relatedEntityId != null && rel?.linkedRecordId != null && canRecord(meta.relatedEntityId, "update") ? (
                     relField.fieldType === "file" || relField.fieldType === "files" || relField.fieldType === "url" ? (
@@ -7100,6 +7108,37 @@ export function EntityRecords({
     unarchiveMutation.mutate({ id: record.id, data: { expectedVersion: record.version } });
   });
   const markCellDirty = useCallback(() => { activeCellDirtyRef.current = true; }, []);
+  // Copy-on-select for inline relation cells: ONE atomic CAS updateRecord with
+  // the relation replacement and the copied values (no separate link write).
+  const copyRowValues = useRef<Record<string, unknown>>({});
+  const tableValueCopy = useRelationValueCopy({
+    fields,
+    canWrite: f => inlineEditEnabled && effFieldAccess(f) === "edit" && !scalarFieldLocked(f, copyRowValues.current[f.fieldKey]),
+  });
+  const relationHasCopy = useCallback((fieldKey: string) =>
+    inlineEditEnabled && copyTargetsFor(fields, fieldKey).some(f => effFieldAccess(f) === "edit"),
+  [fields, effFieldAccess, inlineEditEnabled]);
+  const tableCopyRun = tableValueCopy.run;
+  const relationCopyChoose = useCommittedCommand((record: EntityRecord, field: Field, linkedId: number | null,
+    link: () => Promise<number | undefined>) => {
+    copyRowValues.current = (record.valuesJson ?? {}) as Record<string, unknown>;
+    return tableCopyRun({
+      relationFieldKey: field.fieldKey,
+      linkedId,
+      getCurrent: () => copyRowValues.current,
+      commit: async (updates) => {
+        if (linkedId == null || Object.keys(updates).length === 0) { await link(); return; }
+        await updateRecord(record.id, {
+          valuesJson: copiedValuesToStored(fields, updates),
+          relationSelections: [{ fieldKey: field.fieldKey, linkedRecordIds: [linkedId] }],
+          expectedVersion: record.version,
+          ...(permPageId != null ? { pageId: permPageId } : {}),
+        });
+        setEditingCell(null);
+        setRefreshTick(x => x + 1);
+      },
+    });
+  });
   const archivePending = archiveMutation.isPending;
   const unarchivePending = unarchiveMutation.isPending;
   // Shared render inputs are immutable snapshots, not an event/ref facade.
@@ -7124,7 +7163,9 @@ export function EntityRecords({
     setToDelete, markCellDirty, commitCell: rowCommitCell, commitPageCell: rowCommitPageCell,
     commitStatus: rowCommitStatus, openEdit: rowOpenEdit, openView: rowOpenView,
     archiveRecord: rowArchiveRecord, unarchiveRecord: rowUnarchiveRecord,
+    relationHasCopy, relationCopyChoose,
   }), [
+    relationHasCopy, relationCopyChoose,
     cellDirection,
     orderedColumns, fields, t, ml, userOptions, userNames, stripedRows, stripeColor,
     showBulk, showActionsColumn, canUpdate, canDelete, inlineEditEnabled,
@@ -10087,6 +10128,8 @@ export function EntityRecords({
         statusById={statusById}
       />
 
+      {tableValueCopy.dialog}
+
       {canConfigureColumns && (
         <FieldConfigDialog
           open={columnDialogOpen}
@@ -10565,7 +10608,11 @@ function EntityRelationLinkPicker({
   pageId,
   pageSource = false,
   wrap = false,
+  interceptChoose,
 }: {
+  /** Copy-on-select hook: runs before the link write and decides whether (and
+   * when) `link` runs. Not calling `link` leaves the link untouched. */
+  interceptChoose?: (linkedRecordId: number | null, link: () => Promise<number | undefined>) => Promise<boolean | void>;
   entityId: number;
   fieldKey: string;
   recordId: number;
@@ -10650,15 +10697,25 @@ function EntityRelationLinkPicker({
     if (disabled) return;
     try {
       if (currentLinkedId != null && currentLinkedId !== linkedRecordId &&
-        !window.confirm("При смене родительской записи выбор зависимых записей будет очищен. Продолжить?")) return;
-      const result = await linkMutation.mutateAsync({
-        entityId,
-        data: { fieldKey, recordId, linkedRecordId, expectedVersion },
-      });
-      setOpen(false);
-      setSearch("");
-      onEditingChange(false);
-      onChanged(result.version);
+        !window.confirm(t("records.relinkConfirm", "При смене родительской записи выбор зависимых записей будет очищен. Продолжить?"))) return;
+      const link = async () => {
+        const result = await linkMutation.mutateAsync({
+          entityId,
+          data: { fieldKey, recordId, linkedRecordId, expectedVersion },
+        });
+        setOpen(false);
+        setSearch("");
+        onEditingChange(false);
+        onChanged(result.version);
+        return result.version;
+      };
+      if (interceptChoose) {
+        if ((await interceptChoose(linkedRecordId, link)) === true) {
+          setOpen(false);
+          setSearch("");
+          onEditingChange(false);
+        }
+      } else await link();
     } catch (e) {
       toast({
         variant: "destructive",
@@ -11306,6 +11363,32 @@ function RecordFormBody({
   };
 
   const fieldByKey = new Map(formFields.map((f: Field) => [f.fieldKey, f]));
+
+  // "Подстановка с сохранением": copy-on-select into ordinary fields. Only an
+  // explicit picker selection triggers it (never open/reopen or refetches).
+  const formRef = useRef(form);
+  formRef.current = form;
+  const copyDestWritable = (f: Field) => {
+    if (viewOnly || !f.isActive) return false;
+    if (fieldAccess(f, entityId, pageId) !== "edit" || roleDisplayView(f)) return false;
+    if (lockedFieldKeys?.has(f.fieldKey)) return false;
+    if (mode === "edit" && scalarFieldLocked(f, formRef.current[f.fieldKey])) return false;
+    return true;
+  };
+  const valueCopy = useRelationValueCopy({ fields: allFields, canWrite: copyDestWritable });
+  const copyRun = valueCopy.run;
+  // Picker-open and copy-in-flight both block the parent's Save.
+  const [pickerEditing, setPickerEditing] = useState(false);
+  const relEditingRef = useRef(onRelationEditingChange);
+  relEditingRef.current = onRelationEditingChange;
+  const reportedBusy = useRef(false);
+  useEffect(() => {
+    const busy = pickerEditing || valueCopy.copying;
+    if (busy === reportedBusy.current) return;
+    reportedBusy.current = busy;
+    relEditingRef.current?.(busy);
+  }, [pickerEditing, valueCopy.copying]);
+
   // Universal numbering: auto_number fields are DB-assigned (read-only in create
   // and edit). ERP VAT source: a blank value on create is omitted so the DB copies
   // the current global rate at INSERT; the client never snapshots it.
@@ -11354,7 +11437,7 @@ function RecordFormBody({
             renderQuickCreate={field.relationConfigJson?.relatedPageId || opts.suppressQuickCreate ? undefined : props => <QuickCreateRelatedRecordDialog {...props} pageId={pageId}
               lockedFieldKey={dep.relatedFilterFieldKey} lockedValue={dep.parentValue} labelFieldKey={field.relationConfigJson?.relatedFieldKey} />}
             onChange={value => setForm(prev => clearDependentDescendants({ ...prev, [field.fieldKey]: value }, field.fieldKey, allFields))}
-            onChanged={handleRelationChanged} onEditingChange={open => onRelationEditingChange?.(open)} />
+            onChanged={handleRelationChanged} onEditingChange={open => setPickerEditing(open)} />
         ) : field.fieldType === "relation" ? (
           access === "edit" && !relLocked ? (
             mode === "edit" && recordId != null ? (
@@ -11366,7 +11449,31 @@ function RecordFormBody({
                 currentLinkedId={relVal?.linkedRecordId ?? null}
                 display={relDisplayFor(field)}
                 onChanged={handleRelationChanged}
-                onEditingChange={(open) => onRelationEditingChange?.(open)}
+                onEditingChange={(open) => setPickerEditing(open)}
+                interceptChoose={valueCopy.hasTargets(field.fieldKey) ? async (linkedId, link) => {
+                  // Saved record: the link is written only after the source was
+                  // read and any overwrite confirmed; copied values become an
+                  // unsaved draft persisted by Save (expectedVersion follows the link).
+                  return copyRun({
+                    relationFieldKey: field.fieldKey,
+                    linkedId,
+                    getCurrent: () => formRef.current,
+                    commit: async (updates) => {
+                      if (linkedId == null || Object.keys(updates).length === 0) { await link(); return; }
+                      // Saved record: copied values + relation replacement in ONE
+                      // CAS-guarded update (no separate link write).
+                      const saved = await updateRecord(recordId, {
+                        valuesJson: copiedValuesToStored(allFields, updates),
+                        relationSelections: [{ fieldKey: field.fieldKey, linkedRecordIds: [linkedId] }],
+                        expectedVersion,
+                        ...(pageId != null ? { pageId } : {}),
+                      });
+                      setForm((prev) => ({ ...prev, ...updates }));
+                      setPickerEditing(false);
+                      handleRelationChanged(saved.version);
+                    },
+                  });
+                } : undefined}
                 dependent={dep.dependent}
                 parentValue={dep.parentValue}
                 relatedFilterFieldKey={dep.relatedFilterFieldKey}
@@ -11380,9 +11487,15 @@ function RecordFormBody({
                 pageId={pageId}
                 value={typeof form[field.fieldKey] === "number" ? (form[field.fieldKey] as number) : null}
                 onChange={(id) =>
-                  setForm((prev) =>
-                    clearDependentDescendants({ ...prev, [field.fieldKey]: id ?? "" }, field.fieldKey, allFields),
-                  )
+                  void copyRun({
+                    relationFieldKey: field.fieldKey,
+                    linkedId: id,
+                    getCurrent: () => formRef.current,
+                    commit: (updates) =>
+                      setForm((prev) =>
+                        clearDependentDescendants({ ...prev, ...updates, [field.fieldKey]: id ?? "" }, field.fieldKey, allFields),
+                      ),
+                  })
                 }
                 dependent={dep.dependent}
                 parentValue={dep.parentValue}
@@ -11589,9 +11702,10 @@ function RecordFormBody({
           renderRelationDraftInput={({ entityId: childEntityId, field: rf, value, onChange }) => (
             <RelationCreatePicker entityId={childEntityId} fieldKey={rf.fieldKey} value={value} onChange={onChange} />
           )}
-          renderRelationRowEditor={({ entityId: childEntityId, field: rf, record: child, currentLinkedId, display, onChanged }) => (
+          renderRelationRowEditor={({ entityId: childEntityId, field: rf, record: child, currentLinkedId, display, onChanged, interceptChoose }) => (
             <EntityRelationLinkPicker entityId={childEntityId} fieldKey={rf.fieldKey} recordId={child.id}
               expectedVersion={child.version} currentLinkedId={currentLinkedId} display={display}
+              interceptChoose={interceptChoose}
               onChanged={() => onChanged()} onEditingChange={() => {}} />
           )}
         />
@@ -11601,6 +11715,13 @@ function RecordFormBody({
 
   return (
     <>
+      {valueCopy.dialog}
+      {valueCopy.copying && (
+        <p className="flex items-center gap-1.5 text-xs text-slate-500" role="status" data-testid="status-copying-values">
+          <Loader2 className="h-3 w-3 animate-spin" />
+          {t("records.copyingValues", "Подстановка значений…")}
+        </p>
+      )}
       {cardLayout ? (
         <>
           <CardLayoutView layout={cardLayout} mode={requestedMode} renderBlock={renderCardBlock} />
@@ -11907,6 +12028,7 @@ function QuickCreateRelatedRecordDialog({
   const lockedField = lockedFieldKey ? relFields.find((f: Field) => f.fieldKey === lockedFieldKey) : undefined;
   const lockedIsRelation = lockedField?.fieldType === "relation";
   const [lockedFieldKeys, setLockedFieldKeys] = useState<Set<string>>(new Set());
+  const [quickRelationBusy, setQuickRelationBusy] = useState(false);
   const [contextLoading, setContextLoading] = useState(false);
   const [contextError, setContextError] = useState("");
   // The caller's page may belong to the PARENT entity; only pass it to card
@@ -12002,7 +12124,7 @@ function QuickCreateRelatedRecordDialog({
   }, [open, relatedEntityId, relFieldsRaw.length, relStatuses.length, lockedFieldKey, lockedValue]);
 
   const submit = async () => {
-    if (contextLoading || contextError) return;
+    if (contextLoading || contextError || quickRelationBusy) return;
     setSubmitting(true);
     // Step 1 — create. A failure here means nothing was written.
     let newId: number;
@@ -12073,7 +12195,7 @@ function QuickCreateRelatedRecordDialog({
             {t("common.cancel", "Отмена")}
           </Button>
           {contextError && <p role="alert" className="text-sm text-red-600">{contextError}</p>}
-          <Button onClick={submit} disabled={submitting || fieldsLoading || contextLoading || !!contextError || cardSnapshot.status !== "ready"}>
+          <Button onClick={submit} disabled={submitting || quickRelationBusy || fieldsLoading || contextLoading || !!contextError || cardSnapshot.status !== "ready"}>
             {t("common.create", "Создать")}
           </Button>
         </>}>
@@ -12096,6 +12218,7 @@ function QuickCreateRelatedRecordDialog({
               setForm={setForm}
               userOptions={userOptions}
               lockedFieldKeys={lockedFieldKeys}
+              onRelationEditingChange={setQuickRelationBusy}
             />
             )}</CardSnapshotGate>
             {relStatuses.length > 0 && (

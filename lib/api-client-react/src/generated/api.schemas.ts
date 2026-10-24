@@ -4271,6 +4271,16 @@ export interface UserFieldConfig {
 }
 
 /**
+ * @nullable
+ */
+export type CopyValueConfig = {
+  /** @minLength 1 */
+  relationFieldKey: string;
+  /** @minLength 1 */
+  sourceFieldKey: string;
+} | null;
+
+/**
  * Defaults to single. Multiple requires a relation cardinality permitting multiple linked records on this side and stores each selected member in record_links.
  */
 export type RelationFieldConfigSelectionMode = typeof RelationFieldConfigSelectionMode[keyof typeof RelationFieldConfigSelectionMode];
@@ -4306,6 +4316,7 @@ export interface RelationFieldConfig {
 }
 
 export interface Field {
+  copyValueConfigJson?: CopyValueConfig | null;
   numberingConfigJson?: NumberingConfig;
   defaultValueSource?: FieldDefaultSource | null;
   textDirection?: TextDirection | null;
@@ -4353,6 +4364,7 @@ export interface Field {
 }
 
 export interface FieldInput {
+  copyValueConfigJson?: CopyValueConfig | null;
   numberingConfigJson?: NumberingConfig;
   defaultValueSource?: FieldDefaultSource | null;
   textDirection?: TextDirection | null;
@@ -4404,6 +4416,7 @@ export interface FieldsReorderInput {
 }
 
 export interface FieldUpdate {
+  copyValueConfigJson?: CopyValueConfig | null;
   numberingConfigJson?: NumberingConfig;
   defaultValueSource?: FieldDefaultSource | null;
   textDirection?: TextDirection | null;
@@ -5636,6 +5649,11 @@ export interface RecordArchive {
 export type RecordUpdateValuesJson = { [key: string]: unknown };
 
 export interface RecordUpdate {
+  /**
+     * Explicit relation replacements committed atomically with scalar values. Requires expectedVersion.
+     * @maxItems 20
+     */
+  relationSelections?: RecordRelationSelection[];
   valuesJson?: RecordUpdateValuesJson;
   /** @nullable */
   statusId?: number | null;

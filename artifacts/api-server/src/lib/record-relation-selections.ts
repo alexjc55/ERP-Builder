@@ -1,11 +1,30 @@
 import type { Request } from "express";
 import { entityFieldsTable, entityRecordsTable, relationsTable, recordLinksTable, pageFieldsTable, pagesTable, entitiesTable } from "@workspace/db";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { canRecord, effectiveScope, effectiveStatusVisibility, getPermissions, getUserRoleIds, resolveFieldAccess, mostPermissiveFieldPerm } from "../middlewares/permissions";
 import { isRecordOwned } from "../routes/own-scope";
-import { assertSelectionDependencies, RelationSelectionError, type SelectionTx } from "./relation-selection-integrity";
+import { assertSelectionDependencies, assertSelectedMemberParentChange, clearDependentSelections, collectDependentSelectionIds, RelationSelectionError, type SelectionTx } from "./relation-selection-integrity";
 import { normalizeSelection, selectionDirection } from "./relation-selection-policy";
-import { touchLockedRecords } from "./record-links";
+import { touchLockedRecords, lockRecordsStable } from "./record-links";
+import { relationLinkLockViolation } from "./relation-lock";
+
+/** Same relation-before-record lock order as the existing link editor. */
+export async function lockRecordRelationSelections(
+  tx: SelectionTx, entityId: number, recordId: number,
+  selections: { fieldKey: string; linkedRecordIds: number[] }[],
+) {
+  const relations = await tx.select().from(relationsTable)
+    .where(or(eq(relationsTable.sourceEntityId, entityId), eq(relationsTable.targetEntityId, entityId)))
+    .orderBy(asc(relationsTable.id)).for("update");
+  const links = await tx.select().from(recordLinksTable)
+    .where(or(eq(recordLinksTable.sourceRecordId, recordId), eq(recordLinksTable.targetRecordId, recordId)));
+  const ids = new Set([recordId, ...selections.flatMap(s => s.linkedRecordIds),
+    ...links.flatMap(l => [l.sourceRecordId, l.targetRecordId])]);
+  for (const relation of relations) {
+    for (const id of await collectDependentSelectionIds(tx, entityId, recordId, relation.id)) ids.add(id);
+  }
+  await lockRecordsStable(tx, [...ids]);
+}
 
 export async function validateVisibleSelection(tx: SelectionTx, req: Request, entityId: number, ids: number[]) {
   const perms = await getPermissions(req);
@@ -26,6 +45,7 @@ export async function validateVisibleSelection(tx: SelectionTx, req: Request, en
 export async function createRecordRelationSelections(
   tx: SelectionTx, req: Request, entityId: number, recordId: number,
   selections: { fieldKey: string; linkedRecordIds: number[] }[],
+  replace = false,
 ) {
   if (!selections.length) return [];
   if (new Set(selections.map(s => s.fieldKey)).size !== selections.length) throw new RelationSelectionError("Duplicate relation field");
@@ -66,8 +86,29 @@ export async function createRecordRelationSelections(
         mostPermissiveFieldPerm(pageField.permissionsJson, roles, "view", perms, targetEntity, cfg.relatedPageId) === "hidden") throw new RelationSelectionError("Related page field not available", 403);
     } else if (!label || resolveFieldAccess(label, perms, roles, targetEntity) === "hidden") throw new RelationSelectionError("Related field not available", 403);
     await validateVisibleSelection(tx, req, targetEntity, ids);
-    for (const id of ids) linkedEntities.set(id, targetEntity);
     await assertSelectionDependencies(tx, entityId, recordId, relation.id, ids);
+    if (replace) {
+      const violation = await relationLinkLockViolation(tx, entityId, relation.id, recordId, direction, ids);
+      if (violation) throw new RelationSelectionError(violation);
+      await assertSelectedMemberParentChange(tx, entityId, recordId, relation.id, ids);
+      const baseCol = direction === "source" ? recordLinksTable.sourceRecordId : recordLinksTable.targetRecordId;
+      const otherCol = direction === "source" ? recordLinksTable.targetRecordId : recordLinksTable.sourceRecordId;
+      const old = await tx.select({ id: otherCol }).from(recordLinksTable)
+        .where(and(eq(recordLinksTable.relationId, relation.id), eq(baseCol, recordId)));
+      if (old.length === ids.length && old.every(row => ids.includes(row.id))) {
+        seen.add(selection.fieldKey);
+        continue;
+      }
+      for (const row of old) linkedEntities.set(row.id, targetEntity);
+      await tx.delete(recordLinksTable).where(and(eq(recordLinksTable.relationId, relation.id), eq(baseCol, recordId)));
+      const cleared = await clearDependentSelections(tx, entityId, recordId, relation.id);
+      if (cleared.length) {
+        const rows = await tx.select({ id: entityRecordsTable.id, entityId: entityRecordsTable.entityId })
+          .from(entityRecordsTable).where(inArray(entityRecordsTable.id, cleared));
+        for (const row of rows) linkedEntities.set(row.id, row.entityId);
+      }
+    }
+    for (const id of ids) linkedEntities.set(id, targetEntity);
     if (ids.length) await tx.insert(recordLinksTable).values(ids.map(id => ({
       relationId: relation.id, relationType: relation.relationType,
       sourceRecordId: direction === "source" ? recordId : id,

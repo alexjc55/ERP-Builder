@@ -131,6 +131,10 @@ async function seed() {
     const co = await relation(clients, offers, "offers", "client", "КП клиента", "Клиент");
     const ol = await relation(offers, lines, "lines", "offer", "Товары КП", "КП");
     const cl = await relation(catalog, lines, "offer_lines", "catalog", "Позиции КП", "Товар каталога");
+    for (const fieldKey of ["title", "sku", "architect_sku", "unit", "price"]) {
+      await tx.update(entityFieldsTable).set({ copyValueConfigJson: { relationFieldKey: "catalog", sourceFieldKey: fieldKey } })
+        .where(and(eq(entityFieldsTable.entityId, lines.id), eq(entityFieldsTable.fieldKey, fieldKey)));
+    }
     const pj = await relation(projects, orders, "orders", "project", "Заказы проекта", "Проект");
     const cj = await relation(clients, orders, "orders", "client", "Заказы клиента", "Клиент");
     const oi = await relation(orders, items, "items", "order", "Изделия", "Заказ");

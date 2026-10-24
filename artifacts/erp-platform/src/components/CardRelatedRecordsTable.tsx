@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ReactNode, type KeyboardEvent } from "r
 import { useQuery } from "@tanstack/react-query";
 import {
   getRecord,
+  updateRecord,
   getEntityRelatedValues,
   useListEntityFields,
   useListEntityRelations,
@@ -20,6 +21,8 @@ import { useAuth } from "@/lib/auth";
 import { useML, useT } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { isAutoNumberField } from "@/lib/numberingVat";
+import { useRelationValueCopy } from "./RelationValueCopy";
+import { copiedValuesToStored, isFilledValue, type CopiedFormValue } from "@/lib/copyValue";
 
 /** Scalar types the inline grid edits with a plain input. Everything else stays read-only here. */
 const TEXT_TYPES = new Set(["text", "textarea", "email", "url", "phone"]);
@@ -39,10 +42,13 @@ export type RelationRowEditorArgs = {
   currentLinkedId: number | null;
   display: ReactNode;
   onChanged: () => void;
+  /** Present when the field drives copy-on-select targets: replaces the plain link write. */
+  interceptChoose?: (linkedRecordId: number | null, link: () => Promise<number | undefined>) => Promise<boolean | void>;
 };
 
 type DraftValue = string | number | null;
-type Draft = { key: number; values: Record<string, DraftValue>; error?: string };
+/** `copied` holds copy-on-select values for fields without a draft input. */
+type Draft = { key: number; values: Record<string, DraftValue>; copied?: Record<string, CopiedFormValue>; error?: string };
 
 function isEmpty(v: unknown) { return v == null || v === ""; }
 
@@ -199,9 +205,63 @@ export function CardRelatedRecordsTable({
   const setDraftValue = (key: number, fieldKey: string, v: DraftValue) =>
     setDrafts(d => d.map(x => x.key === key ? { ...x, error: undefined, values: { ...x.values, [fieldKey]: v } } : x));
   const removeDraft = (key: number) => setDrafts(d => d.filter(x => x.key !== key));
+  const draftsRef = useRef(drafts);
+  draftsRef.current = drafts;
+
+  // Copy-on-select for the child entity's own copy-configured fields.
+  const lockCtx = useRef<Record<string, unknown>>({});
+  const valueCopy = useRelationValueCopy({
+    fields: relFields,
+    canWrite: f => relatedEntityId != null && f.isActive && fieldAccess(f, relatedEntityId) === "edit"
+      && f.fieldKey !== backField?.fieldKey && !isAutoNumberField(f)
+      && !(f.lockAfterCreate && isFilledValue(lockCtx.current[f.fieldKey])),
+  });
+  const draftCurrent = (key: number): Record<string, unknown> => {
+    const d = draftsRef.current.find(x => x.key === key);
+    return d ? { ...(d.copied ?? {}), ...d.values } : {};
+  };
+  const selectDraftRelation = (key: number, c: Field, id: number | null) => {
+    lockCtx.current = {};
+    void valueCopy.run({
+      relationFieldKey: c.fieldKey, linkedId: id, getCurrent: () => draftCurrent(key),
+      commit: updates => setDrafts(ds => ds.map(x => {
+        if (x.key !== key) return x;
+        const values = { ...x.values, [c.fieldKey]: id };
+        const copied = { ...(x.copied ?? {}) };
+        for (const [k, v] of Object.entries(updates)) {
+          // Text/number cells with a draft input hold the copy directly (editable).
+          if (draftCols.some(dc => dc.fieldKey === k) && typeof v !== "boolean") values[k] = v;
+          else copied[k] = v;
+        }
+        return { ...x, error: undefined, values, copied };
+      })),
+    });
+  };
+  const rowInterceptFor = (rec: EntityRecord, c: Field): RelationRowEditorArgs["interceptChoose"] => {
+    lockCtx.current = (rec.valuesJson as Record<string, unknown>) ?? {};
+    if (!valueCopy.hasTargets(c.fieldKey)) return undefined;
+    return async (linkedId, link) => {
+      lockCtx.current = (rec.valuesJson as Record<string, unknown>) ?? {};
+      return valueCopy.run({
+        relationFieldKey: c.fieldKey, linkedId,
+        getCurrent: () => (rec.valuesJson as Record<string, unknown>) ?? {},
+        commit: async updates => {
+          if (linkedId == null || Object.keys(updates).length === 0) { await link(); return; }
+          // Values and the relation replacement in ONE CAS-guarded update.
+          await updateRecord(rec.id, {
+            valuesJson: copiedValuesToStored(relFields, updates),
+            relationSelections: [{ fieldKey: c.fieldKey, linkedRecordIds: [linkedId] }],
+            expectedVersion: rec.version,
+          });
+          onChangedRef.current?.();
+          void query.refetch();
+        },
+      });
+    };
+  };
 
   const saveDrafts = async () => {
-    if (!canAdd || !backField || parentRecordId == null || relatedEntityId == null) return;
+    if (!canAdd || !backField || parentRecordId == null || relatedEntityId == null || valueCopy.copying) return;
     setSaving(true);
     let created = 0;
     const remaining: Draft[] = [];
@@ -219,6 +279,9 @@ export function CardRelatedRecordsTable({
           }
           if (stored != null) valuesJson[c.fieldKey] = stored;
         }
+        // Copied snapshots for fields without a draft input (date, boolean, ...).
+        Object.assign(valuesJson, Object.fromEntries(Object.entries(copiedValuesToStored(relFields, d.copied ?? {}))
+          .filter(([k, v]) => v != null && !draftCols.some(dc => dc.fieldKey === k))));
         const missing = draftCols.filter(c => c.isRequired && isEmpty(d.values[c.fieldKey]));
         if (missing.length) throw new Error(`${t("cards.inlineRequired", "Заполните")}: ${missing.map(c => ml(c.nameJson)).join(", ")}`);
         // Creation and the parent link are one atomic request: no create-then-link.
@@ -289,6 +352,7 @@ export function CardRelatedRecordsTable({
       const linked = p?.linkedRecordId ?? null;
       if (!renderRelationRowEditor || (c.lockAfterCreate && linked != null)) return display;
       return renderRelationRowEditor({ entityId: relatedEntityId, field: c, record: rec, currentLinkedId: linked, display,
+        interceptChoose: rowInterceptFor(rec, c),
         onChanged: () => { onChangedRef.current?.(); void query.refetch(); } });
     }
     if (c.lockAfterCreate && !isEmpty(raw)) return display;
@@ -337,6 +401,7 @@ export function CardRelatedRecordsTable({
 
   return (
     <div className="min-w-0 rounded-md border border-slate-200" data-testid={`table-related-${field.fieldKey}`}>
+      {valueCopy.dialog}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-slate-50">
@@ -391,7 +456,7 @@ export function CardRelatedRecordsTable({
                     return (
                       <td key={c.id} className="min-w-[180px] px-2 py-1.5 align-top" data-testid={`cell-related-draft-${field.fieldKey}-${d.key}-${c.fieldKey}`}>
                         {renderRelationDraftInput?.({ entityId: relatedEntityId, field: c, value: typeof v === "number" ? v : null,
-                          onChange: id => setDraftValue(d.key, c.fieldKey, id) })}
+                          onChange: id => selectDraftRelation(d.key, c, id) })}
                       </td>
                     );
                   }
@@ -445,7 +510,7 @@ export function CardRelatedRecordsTable({
             <>
               <span className="text-xs text-slate-400">{t("cards.inlineEnterHint", "Enter — следующая строка")}</span>
               <Button type="button" size="sm" className="ms-auto h-7 gap-1.5 bg-blue-600 hover:bg-blue-700"
-                onClick={() => void saveDrafts()} disabled={saving} data-testid={`button-save-related-rows-${field.fieldKey}`}>
+                onClick={() => void saveDrafts()} disabled={saving || valueCopy.copying} data-testid={`button-save-related-rows-${field.fieldKey}`}>
                 {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                 {t("cards.inlineSaveRows", "Сохранить строки")} ({drafts.length})
               </Button>

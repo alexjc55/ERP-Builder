@@ -3,7 +3,7 @@ import { Router, type IRouter } from "express";
 import { withLatestActivity } from "../lib/latest-record-activity";
 import { pageStatusChangeAllowed } from "../lib/page-status-scope";
 import { transferPoliciesTable } from "@workspace/db";
-import { createRecordRelationSelections } from "../lib/record-relation-selections";
+import { createRecordRelationSelections, lockRecordRelationSelections } from "../lib/record-relation-selections";
 import { recordLinkUniqueMessage } from "../lib/record-links";
 import { RelationSelectionError, guardedRelationRequiresFieldSurface, clearDependentSelections } from "../lib/relation-selection-integrity";
 import { db, auditLogTable, entityRecordsTable, entityFieldsTable, entityStatusesTable, entitiesTable, usersTable, entityTransitionsTable, deletedFilesTable, pageFieldsTable, pageRecordValuesTable, pagesTable, relationsTable, recordLinksTable } from "@workspace/db";
@@ -4694,11 +4694,18 @@ router.put("/records/:id", requireAuth, async (req, res): Promise<void> => {
   // (per entity), excluding this record, so concurrent edits can't both pass.
   const keyFields = fields.filter((f) => f.isKey);
   let record: typeof entityRecordsTable.$inferSelect | undefined;
+  let replacedLinkTargets: { id: number; entityId: number; version: number }[] = [];
+  if (input.relationSelections?.length && input.expectedVersion == null) {
+    res.status(400).json({ error: "expectedVersion is required when replacing relations" }); return;
+  }
   class LockedUpdateError extends Error {
     constructor(readonly status: number, message: string) { super(message); }
   }
   try {
     record = await db.transaction(async (tx) => {
+      if (input.relationSelections?.length) {
+        await lockRecordRelationSelections(tx, existing.entityId, recordId, input.relationSelections);
+      }
       const [locked] = await tx.select().from(entityRecordsTable)
         .where(eq(entityRecordsTable.id, recordId)).for("update");
       if (!locked) throw new LockedUpdateError(404, "Record not found");
@@ -4888,9 +4895,15 @@ router.put("/records/:id", requireAuth, async (req, res): Promise<void> => {
         .set(update)
         .where(eq(entityRecordsTable.id, recordId))
         .returning();
+      replacedLinkTargets = await createRecordRelationSelections(tx, req, locked.entityId, recordId, input.relationSelections ?? [], true);
       return rec;
     });
   } catch (err) {
+    if (err instanceof RelationSelectionError) {
+      res.status(err.status).json({ error: err.message }); return;
+    }
+    const linkError = recordLinkUniqueMessage(err);
+    if (linkError) { res.status(409).json({ error: linkError }); return; }
     if (err instanceof UniqueKeyError) {
       res.status(409).json({ error: err.message });
       return;
@@ -4956,6 +4969,7 @@ router.put("/records/:id", requireAuth, async (req, res): Promise<void> => {
     update.valuesJson !== undefined
       ? diffValues(existingValues, record.valuesJson as Record<string, unknown>, fields.map((f) => f.fieldKey)).map((c) => c.fieldKey)
       : [];
+  changedFields.push(...(input.relationSelections ?? []).map(s => s.fieldKey));
   if ((existing.archivedAt != null) !== (record.archivedAt != null)) {
     changedFields.push(ARCHIVED_CHANGED_FIELD);
   }
@@ -4967,6 +4981,10 @@ router.put("/records/:id", requireAuth, async (req, res): Promise<void> => {
       payload: { actorUserId: userId, changedFields, version: record.version },
     },
   ];
+  for (const target of replacedLinkTargets) {
+    events.push({ eventName: EVENT_RECORD_UPDATED, entityId: target.entityId, recordId: target.id,
+      payload: { actorUserId: userId, changedFields: [], version: target.version } });
+  }
   if (statusChanging) {
     events.push({
       eventName: EVENT_STATUS_CHANGED,

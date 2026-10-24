@@ -32,3 +32,9 @@ The user approved "Подстановка с сохранением": keep ordin
 **Why:** Quote prices, names, units and SKUs must be editable per quote and remain historically stable when catalogue values change; ordinary types preserve formulas, filters, totals and document compatibility.
 
 **How to apply:** Copy on source selection, never on reopening or subsequent catalogue edits. On replacement of the selected source, confirm before overwriting manual changes. Preserve existing live lookup behavior. This is an approved design, not a claim that the feature has been implemented.
+
+Stored-value copies are initial-value assistance, not an enforced formula or immutable catalogue price.
+
+**Why:** Users explicitly need to negotiate and edit values per quote, so regular imports/API writes may supply independent scalar values. A server re-copy on every save would destroy those edits.
+
+**How to apply:** Trigger copies only on an explicit source selection; persist link replacement and chosen scalar values in one transaction. Never infer a copy merely because a record was read, saved, or its catalogue item changed.

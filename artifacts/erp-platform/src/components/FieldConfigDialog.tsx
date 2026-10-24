@@ -76,6 +76,7 @@ import { useLang, useML, useT } from "@/lib/i18n";
 import { FIELD_KEY_RE, slugifyKey, uniqueKey } from "@/lib/keys";
 import { Loader2, Trash2 } from "lucide-react";
 import { usePagePathLabel } from "@/lib/pagePath";
+import { COPY_DEST_TYPES, copySourceCompatible, isCopyRelationField } from "@/lib/copyValue";
 import {
   AUTO_NUMBER_TYPE,
   ERP_VAT_SOURCE,
@@ -235,6 +236,9 @@ export function FieldConfigDialog({
   const [isKey, setIsKey] = useState(false);
   const [lockAfterCreate, setLockAfterCreate] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // "Подстановка с сохранением": copy a value once on explicit relation selection.
+  const [copyRelationKey, setCopyRelationKey] = useState("");
+  const [copySourceKey, setCopySourceKey] = useState("");
   // Universal numbering (auto_number) + ERP VAT default source.
   const [numPrefix, setNumPrefix] = useState("");
   const [numNext, setNumNext] = useState("1");
@@ -321,6 +325,8 @@ export function FieldConfigDialog({
       setRelatedFilterFieldKey(field.dependencyConfigJson?.relatedFilterFieldKey ?? "");
       setIsKey(field.isKey ?? false);
       setLockAfterCreate(field.lockAfterCreate ?? false);
+      setCopyRelationKey(field.copyValueConfigJson?.relationFieldKey ?? "");
+      setCopySourceKey(field.copyValueConfigJson?.sourceFieldKey ?? "");
       setRelationId(field.relationConfigJson?.relationId ?? null);
       setSelectionMode(field.relationConfigJson?.selectionMode ?? "single");
       setShowRelationStatus(field.relationConfigJson?.showStatus ?? false);
@@ -383,6 +389,8 @@ export function FieldConfigDialog({
       setRelatedFilterFieldKey("");
       setIsKey(false);
       setLockAfterCreate(false);
+      setCopyRelationKey("");
+      setCopySourceKey("");
       setRelationId(null);
       setSelectionMode("single");
       setShowRelationStatus(false);
@@ -552,6 +560,17 @@ export function FieldConfigDialog({
   const numberingValid = Object.keys(numberingErrors).length === 0;
   const numberingPreview = isAutoNumber && numberingValid ? formatAutoNumber(draftToNumberingConfig(numberingDraft)) : null;
 
+  const copySupported = COPY_DEST_TYPES.has(fieldType);
+  const copyRelationCandidates = existingFields.filter(
+    (f: Field) => f.id !== field?.id && isCopyRelationField(f),
+  );
+  const copyRelationField = copyRelationCandidates.find((f: Field) => f.fieldKey === copyRelationKey);
+  const copySourceOptions = (
+    relationOptions.find((o) => o.relationId === copyRelationField?.relationConfigJson?.relationId)?.fields ?? []
+  ).filter((sf) => copySourceCompatible(sf.fieldType, fieldType));
+  const copyIncomplete =
+    copySupported && copyRelationKey !== "" && (!copyRelationField || !copySourceOptions.some((o) => o.key === copySourceKey));
+
   const handleSubmit = () => {
     // Drop degenerate template sections (empty text / no field picked).
     const cleanedNameTemplate = nameTemplate.filter((s) =>
@@ -666,6 +685,10 @@ export function FieldConfigDialog({
                 { relationId, relatedFieldKey: relatedFieldKey || null, relatedPageId, selectionMode, showStatus: showRelationStatus, allowCreate: allowRelationCreate, countSuffixJson }
               : { relationId, relatedFieldKey: relatedFieldKey || null, selectionMode, showStatus: showRelationStatus, allowCreate: allowRelationCreate, countSuffixJson }
             : {},
+      copyValueConfigJson:
+        copySupported && copyRelationKey && copySourceKey
+          ? { relationFieldKey: copyRelationKey, sourceFieldKey: copySourceKey }
+          : null,
       isKey:
         fieldType !== "file" && !isFilesField({ fieldType }) && fieldType !== "function" && fieldType !== "relation" && fieldType !== "lookup" && fieldType !== "created_at" && fieldType !== "activity" && !isAutoNumber
           ? isKey
@@ -691,7 +714,7 @@ export function FieldConfigDialog({
     !isFilesField({ fieldType }) || (documentTypes.length > 0 && documentTypes.every((d) => d.name.trim() !== ""));
   const hasName = Object.values(nameJson).some((v) => typeof v === "string" && v.trim() !== "");
   const canSubmit =
-    !isPending && hasName && FIELD_KEY_RE.test(effectiveKey) && !manualKeyTaken && !keyFormatInvalid && !relationIncomplete && groupResultValid && documentTypesValid && numberingValid;
+    !isPending && hasName && FIELD_KEY_RE.test(effectiveKey) && !manualKeyTaken && !keyFormatInvalid && !relationIncomplete && !copyIncomplete && groupResultValid && documentTypesValid && numberingValid;
 
   return (
     <>
@@ -1205,6 +1228,63 @@ export function FieldConfigDialog({
                 <Switch checked={wrapText} onCheckedChange={setWrapText} id="fcd-wrap-text" />
                 <Label htmlFor="fcd-wrap-text">{t("fields.wrapText", "Переносить текст в столбце на новую строку")}</Label>
               </div>
+              {copySupported && (
+                <div className="space-y-2 rounded-md border border-sky-200 bg-sky-50/50 p-3" data-testid="section-copy-value">
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      id="fcd-copy-enabled"
+                      data-testid="switch-copy-value"
+                      checked={copyRelationKey !== ""}
+                      disabled={copyRelationCandidates.length === 0 && copyRelationKey === ""}
+                      onCheckedChange={(on) => {
+                        setCopyRelationKey(on ? copyRelationCandidates[0]?.fieldKey ?? "" : "");
+                        setCopySourceKey("");
+                      }}
+                    />
+                    <Label htmlFor="fcd-copy-enabled">{t("fields.copyValue", "Подстановка с сохранением")}</Label>
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    {copyRelationCandidates.length === 0 && copyRelationKey === ""
+                      ? t("fields.copyValueNoRelations", "Нет подходящих связанных полей с одиночным выбором в этой сущности.")
+                      : t("fields.copyValueHint", "При выборе записи в связанном поле значение копируется один раз и далее хранится и редактируется независимо. В сохранённой записи выбор и скопированные значения сохраняются сразу, как и обычное изменение связи.")}
+                  </p>
+                  {copyRelationKey !== "" && (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <Label className="text-xs">{t("fields.copyValueRelation", "Связанное поле")}</Label>
+                        <Select value={copyRelationKey} onValueChange={(v) => { setCopyRelationKey(v); setCopySourceKey(""); }}>
+                          <SelectTrigger data-testid="select-copy-relation"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {copyRelationCandidates.map((f: Field) => (
+                              <SelectItem key={f.id} value={f.fieldKey}>{ml(f.nameJson) || f.fieldKey}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">{t("fields.copyValueSource", "Поле-источник")}</Label>
+                        <Select value={copySourceKey || undefined} onValueChange={setCopySourceKey}>
+                          <SelectTrigger data-testid="select-copy-source">
+                            <SelectValue placeholder={t("fields.copyValuePickSource", "Выберите поле")} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {copySourceOptions.map((o) => (
+                              <SelectItem key={o.key} value={o.key}>{ml(o.label) || o.key}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      {copyIncomplete && (
+                        <p className="text-xs text-amber-700 sm:col-span-2" data-testid="text-copy-incomplete">
+                          {copySourceOptions.length === 0
+                            ? t("fields.copyValueNoSource", "В связанной сущности нет совместимых полей для этого типа.")
+                            : t("fields.copyValueChooseSource", "Выберите совместимое поле-источник.")}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
               {fieldType !== "file" && fieldType !== "function" && fieldType !== "relation" && fieldType !== "lookup" && fieldType !== "created_at" && fieldType !== "activity" && (
                 <div className="flex items-center gap-2">
                   <Switch checked={isAutoNumber ? false : isKey} disabled={isAutoNumber} onCheckedChange={setIsKey} id="fcd-is-key" data-testid="switch-is-key" />

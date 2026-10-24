@@ -5,6 +5,7 @@
  * Production ERP Builder API
  * OpenAPI spec version: 0.1.0
  */
+import type { CopyValueConfig } from './copyValueConfig';
 import type { DependencyFieldConfig } from './dependencyFieldConfig';
 import type { FieldDefaultSource } from './fieldDefaultSource';
 import type { FieldFormatRule } from './fieldFormatRule';
@@ -23,6 +24,7 @@ import type { TextDirection } from './textDirection';
 import type { UserFieldConfig } from './userFieldConfig';
 
 export interface FieldUpdate {
+  copyValueConfigJson?: CopyValueConfig | null;
   numberingConfigJson?: NumberingConfig;
   defaultValueSource?: FieldDefaultSource | null;
   textDirection?: TextDirection | null;

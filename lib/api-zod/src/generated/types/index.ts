@@ -137,6 +137,7 @@ export * from './columnGroup';
 export * from './columnGroupDisplayMode';
 export * from './columnGroupInput';
 export * from './columnGroupUpdate';
+export * from './copyValueConfig';
 export * from './createDriveFolderBody';
 export * from './createLocalFolderInput';
 export * from './customFilter';

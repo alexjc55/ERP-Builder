@@ -257,6 +257,7 @@ export const entityFieldsTable = pgTable(
     isRequired: boolean("is_required").notNull().default(false),
     defaultValue: text("default_value"),
     defaultValueSource: text("default_value_source"),
+    copyValueConfigJson: jsonb("copy_value_config_json").$type<{ relationFieldKey: string; sourceFieldKey: string }>(),
     numberingConfigJson: jsonb("numbering_config_json").$type<{ prefix: string; nextNumber: number; minDigits: number }>().notNull().default({ prefix: "", nextNumber: 1, minDigits: 0 }),
     // For date/datetime fields: prefill new records with the current date/time.
     // Applied at record-create time on the client; ignored for other field types.

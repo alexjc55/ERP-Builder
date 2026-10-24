@@ -4979,6 +4979,8 @@ export const ListEntityFieldsParams = zod.object({
   "entityId": zod.coerce.number()
 })
 
+
+
 export const listEntityFieldsResponseNumberingConfigJsonPrefixMax = 80;
 
 export const listEntityFieldsResponseNumberingConfigJsonNextNumberMax = 2147483646;
@@ -5023,6 +5025,10 @@ export const listEntityFieldsResponsePercentConfigJsonDecimalsMax = 10;
 
 
 export const ListEntityFieldsResponseItem = zod.object({
+  "copyValueConfigJson": zod.object({
+  "relationFieldKey": zod.string().min(1),
+  "sourceFieldKey": zod.string().min(1)
+}).nullish(),
   "numberingConfigJson": zod.object({
   "prefix": zod.string().max(listEntityFieldsResponseNumberingConfigJsonPrefixMax),
   "nextNumber": zod.number().min(1).max(listEntityFieldsResponseNumberingConfigJsonNextNumberMax),
@@ -5235,6 +5241,8 @@ export const CreateEntityFieldParams = zod.object({
   "entityId": zod.coerce.number()
 })
 
+
+
 export const createEntityFieldBodyNumberingConfigJsonPrefixMax = 80;
 
 export const createEntityFieldBodyNumberingConfigJsonNextNumberMax = 2147483646;
@@ -5288,6 +5296,10 @@ export const createEntityFieldBodyWrapTextDefault = false;
 export const createEntityFieldBodyIsActiveDefault = true;
 
 export const CreateEntityFieldBody = zod.object({
+  "copyValueConfigJson": zod.object({
+  "relationFieldKey": zod.string().min(1),
+  "sourceFieldKey": zod.string().min(1)
+}).nullish(),
   "numberingConfigJson": zod.object({
   "prefix": zod.string().max(createEntityFieldBodyNumberingConfigJsonPrefixMax),
   "nextNumber": zod.number().min(1).max(createEntityFieldBodyNumberingConfigJsonNextNumberMax),
@@ -5487,6 +5499,8 @@ export const GetFieldParams = zod.object({
   "id": zod.coerce.number()
 })
 
+
+
 export const getFieldResponseNumberingConfigJsonPrefixMax = 80;
 
 export const getFieldResponseNumberingConfigJsonNextNumberMax = 2147483646;
@@ -5531,6 +5545,10 @@ export const getFieldResponsePercentConfigJsonDecimalsMax = 10;
 
 
 export const GetFieldResponse = zod.object({
+  "copyValueConfigJson": zod.object({
+  "relationFieldKey": zod.string().min(1),
+  "sourceFieldKey": zod.string().min(1)
+}).nullish(),
   "numberingConfigJson": zod.object({
   "prefix": zod.string().max(getFieldResponseNumberingConfigJsonPrefixMax),
   "nextNumber": zod.number().min(1).max(getFieldResponseNumberingConfigJsonNextNumberMax),
@@ -5742,6 +5760,8 @@ export const UpdateFieldParams = zod.object({
   "id": zod.coerce.number()
 })
 
+
+
 export const updateFieldBodyNumberingConfigJsonPrefixMax = 80;
 
 export const updateFieldBodyNumberingConfigJsonNextNumberMax = 2147483646;
@@ -5786,6 +5806,10 @@ export const updateFieldBodyPercentConfigJsonDecimalsMax = 10;
 
 
 export const UpdateFieldBody = zod.object({
+  "copyValueConfigJson": zod.object({
+  "relationFieldKey": zod.string().min(1),
+  "sourceFieldKey": zod.string().min(1)
+}).nullish(),
   "numberingConfigJson": zod.object({
   "prefix": zod.string().max(updateFieldBodyNumberingConfigJsonPrefixMax),
   "nextNumber": zod.number().min(1).max(updateFieldBodyNumberingConfigJsonNextNumberMax),
@@ -5977,6 +6001,8 @@ export const UpdateFieldBody = zod.object({
   "isActive": zod.boolean().optional()
 })
 
+
+
 export const updateFieldResponseNumberingConfigJsonPrefixMax = 80;
 
 export const updateFieldResponseNumberingConfigJsonNextNumberMax = 2147483646;
@@ -6021,6 +6047,10 @@ export const updateFieldResponsePercentConfigJsonDecimalsMax = 10;
 
 
 export const UpdateFieldResponse = zod.object({
+  "copyValueConfigJson": zod.object({
+  "relationFieldKey": zod.string().min(1),
+  "sourceFieldKey": zod.string().min(1)
+}).nullish(),
   "numberingConfigJson": zod.object({
   "prefix": zod.string().max(updateFieldResponseNumberingConfigJsonPrefixMax),
   "nextNumber": zod.number().min(1).max(updateFieldResponseNumberingConfigJsonNextNumberMax),
@@ -10060,8 +10090,16 @@ export const UpdateRecordParams = zod.object({
 
 
 
+export const updateRecordBodyRelationSelectionsMax = 20;
+
+
+
 
 export const UpdateRecordBody = zod.object({
+  "relationSelections": zod.array(zod.object({
+  "fieldKey": zod.string().min(1),
+  "linkedRecordIds": zod.array(zod.number().min(1))
+})).max(updateRecordBodyRelationSelectionsMax).optional().describe('Explicit relation replacements committed atomically with scalar values. Requires expectedVersion.'),
   "valuesJson": zod.record(zod.string(), zod.unknown()).optional(),
   "statusId": zod.number().nullish(),
   "pageId": zod.number().optional().describe('Optional mirror-page context (see RecordInput.pageId): applies the mirror page\'s update-rights override when editing through it.'),
