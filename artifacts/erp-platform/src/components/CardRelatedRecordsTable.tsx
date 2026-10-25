@@ -35,6 +35,8 @@ import { isAutoNumberField } from "@/lib/numberingVat";
 import { useRelationValueCopy } from "./RelationValueCopy";
 import { CompactStatus } from "./CompactStatus";
 import { copiedValuesToStored, isFilledValue, type CopiedFormValue } from "@/lib/copyValue";
+import { buildFormulaScope, formatFormulaResult, DEFAULT_FORMULA_TIME_ZONE, DEFAULT_WORKING_DAYS } from "@workspace/formula";
+import { AffixedNumericValue } from "./AffixedNumericValue";
 
 /** Scalar types the inline grid edits with a plain input. Everything else stays read-only here. */
 const TEXT_TYPES = new Set(["text", "textarea", "email", "url", "phone"]);
@@ -481,6 +483,30 @@ export function CardRelatedRecordsTable({
   if (relatedEntityId == null) return null;
   const loading = fieldsLoading || (ids.length > 0 && query.isLoading);
   const projected = (rec: EntityRecord, c: Field) => query.data?.projections.get(`${rec.id}:${c.fieldKey}`);
+  // Preview only: formulas never enter the create payload. Use the same numeric
+  // normalization and formula engine as saved records, including chained formulas.
+  const draftFormula = (d: Draft, c: Field): ReactNode => {
+    const values: Record<string, unknown> = { ...copiedValuesToStored(visible, d.copied ?? {}) };
+    for (const f of visible) {
+      if (f.fieldType === "function" || f.fieldType === "relation" || f.fieldType === "lookup") continue;
+      if (Object.prototype.hasOwnProperty.call(d.values, f.fieldKey)) {
+        try { values[f.fieldKey] = toStored(f, d.values[f.fieldKey]); }
+        catch { values[f.fieldKey] = null; }
+      }
+      values[`entity:${relatedEntityId}.${f.fieldKey}`] = values[f.fieldKey];
+    }
+    const defs = visible.filter(f => f.fieldType === "function").flatMap(f => {
+      const def = { key: f.fieldKey, expression: f.formulaConfigJson?.expression ?? "", decimals: f.formulaConfigJson?.decimals };
+      return [def, { ...def, key: `entity:${relatedEntityId}.${f.fieldKey}` }];
+    });
+    const options = { timeZone: settings?.timeZone ?? DEFAULT_FORMULA_TIME_ZONE, workingDays: settings?.workingDays ?? DEFAULT_WORKING_DAYS };
+    const scope = buildFormulaScope(values, defs, options);
+    const result = formatFormulaResult(`{${c.fieldKey}}`, scope, c.formulaConfigJson?.decimals, options);
+    if (result.error) return <span className="text-red-400">#ОШИБКА</span>;
+    if (!result.text) return <span className="text-slate-300">—</span>;
+    return result.numeric ? <AffixedNumericValue config={c.formulaConfigJson}>{result.text}</AffixedNumericValue>
+      : result.bool !== undefined ? t(result.bool ? "common.yes" : "common.no", result.bool ? "Да" : "Нет") : result.text;
+  };
   const cell = (rec: EntityRecord, c: Field): ReactNode => {
     if (c.fieldType === "relation" || c.fieldType === "lookup") {
       const p = projected(rec, c);
@@ -666,6 +692,12 @@ export function CardRelatedRecordsTable({
               <tr key={d.key} className="border-t border-dashed border-blue-200 bg-blue-50/40" data-testid={`row-related-draft-${field.fieldKey}-${d.key}`}>
                 {withStatusSlot(cols.map(c => {
                   const inDraft = draftCols.includes(c);
+                  if (c.fieldType === "function") return (
+                    <FieldCell direction={contentDirection(c)} key={c.id} className={`px-3 py-1.5 align-top ${WRAP}`} style={colStyle(c.fieldKey)}
+                      data-testid={`formula-related-draft-${field.fieldKey}-${d.key}-${c.fieldKey}`}>
+                      {draftFormula(d, c)}
+                    </FieldCell>
+                  );
                   if (!inDraft) return <td key={c.id} className="px-3 py-1.5 text-xs text-slate-300">—</td>;
                   if (c.fieldType === "relation") {
                     const v = d.values[c.fieldKey];

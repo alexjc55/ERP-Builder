@@ -21,6 +21,9 @@ test("related table UX: select inline edit, resizable persisted widths, wrapping
     f(5, "product", "relation", { textDirection: "rtl", relationConfigJson: { relationId: 9 } }),
     f(6, "unit", "select", { nameJson: { ru: "Единица измерения товара" }, optionsJson: [{ value: "pcs", labelJson: { ru: "шт" } }, { value: "m", labelJson: { ru: "метр" } }] }),
     f(7, "location", "text"),
+    f(8, "price", "number"),
+    f(9, "subtotal", "function", { formulaConfigJson: { expression: "{qty} * {price}", decimals: 2 } }),
+    f(10, "total", "function", { formulaConfigJson: { expression: "{subtotal} * 1.18", decimals: 2 } }),
   ];
   const rec = { id: 101, entityId: 2, version: 3, statusId: null, archivedAt: null, statusChangedAt: null, createdAt: "", updatedAt: "",
     valuesJson: { line_no: "L-1", description: "Pump", qty: 2, unit: "pcs", location: "Склад" } };
@@ -72,7 +75,7 @@ test("related table UX: select inline edit, resizable persisted widths, wrapping
         root.render(h(QueryClientProvider, {client}, h(AuthProvider, null, h(I18nProvider, null,
           h(CardRelatedRecordsTable, {key: ++key, entityId: 1, relatedEntityIdHint: 2, ids: [101],
             field: {id: 50, entityId: 1, fieldKey: "lines", fieldType: "relation", nameJson: {}, relationConfigJson: {relationId: 5, selectionMode: "multiple"}},
-            columns: ["line_no", "description", "qty", "unit", "location", "product"],
+            columns: ["line_no", "description", "qty", "unit", "location", "product", "price", "total"],
             renderValue: (f, v) => v == null ? "—" : f.fieldType === "select" ? ((f.optionsJson || []).find(o => o.value === v)?.labelJson?.ru ?? String(v)) : String(v),
             renderRelationRowEditor: ({display}) => h("button", {type: "button", "data-testid": "stub-row-picker", className: "truncate"}, h("span", {className: "truncate whitespace-nowrap"}, display)),
             editable: true, parentRecordId: 10, onChanged: () => { window.changed += 1; },
@@ -106,10 +109,18 @@ test("related table UX: select inline edit, resizable persisted widths, wrapping
     // Draft row uses the same select with stored value.
     await page.getByTestId("button-add-related-row-lines").click();
     await page.getByTestId("input-related-draft-lines-1-qty").fill("4");
+    await page.getByTestId("input-related-draft-lines-1-price").fill("10");
+    const preview = page.getByTestId("formula-related-draft-lines-1-total");
+    assert.match(await preview.innerText(), /47[.,]20/);
+    await page.getByTestId("input-related-draft-lines-1-qty").fill("2,5");
+    assert.match(await preview.innerText(), /29[.,]50/);
+    await page.getByTestId("input-related-draft-lines-1-price").fill("20");
+    assert.match(await preview.innerText(), /59[.,]00/);
+    assert.equal(state.posts.length, 0, "Formula preview must not save the draft");
     await page.getByTestId("select-related-draft-lines-1-unit").selectOption("m");
     await page.getByTestId("button-save-related-rows-lines").click();
     await page.waitForFunction(() => window.changed === 3);
-    assert.deepEqual(state.posts[0].valuesJson, { qty: 4, unit: "m" });
+    assert.deepEqual(state.posts[0].valuesJson, { qty: 2.5, unit: "m", price: 20 });
 
     // Wrapping: header and relation cell (nested truncate spans) wrap, row grows.
     const hdr = page.getByTestId("header-related-lines-unit");
