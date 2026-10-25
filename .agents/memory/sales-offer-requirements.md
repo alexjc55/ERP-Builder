@@ -17,6 +17,12 @@ Sales receives a lead from Marketing and collects missing client details and pro
 
 During measurement a client may request additional work not included in the original offer. This requires a separate supplementary offer under the same project, client approval, and a separate order following the usual funnel but skipping measurement when already performed. Downstream project management uses orders and items; each offer product becomes an item.
 
+Supplementary work is a separate offer with its own one or more orders, not extra rows in the original offer. Usually its measurements already exist and it does not need separate contracting or a new contract. The project must provide a consolidated view of all these offers and orders. User prefers an initial “Доп. заказ” status next to “Новый” in Sales rather than the “Дополнительный заказ” and “Замер уже выполнен” switches.
+
+**Why:** The project unifies the business relationship while supplementary offers have independent approval and execution; “usually” must not become a mandatory skip of measurement or contracting.
+
+**How to apply:** Keep supplementary offer/order ownership separate, reuse shared project documents, allow exceptional routing to measurement/contracting, and retain the route classification after the initial status changes without asking staff to maintain duplicate switches.
+
 The supplied process diagram places contracting after a successful offer: request client contract, company legal review, agreement with client, signed contract, then project management. Supplementary orders return through sales and approval to project management. Red annotations denote generated files, not independent workflow stages.
 
 **Why:** A single linear lead-to-order record cannot represent parallel offers, partial orders, revised quantities, and independently approved supplementary work.
