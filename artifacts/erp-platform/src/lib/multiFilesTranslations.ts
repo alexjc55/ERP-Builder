@@ -46,6 +46,10 @@ export const MULTI_FILES_RECORD_TEXT = {
     en: "This file's type was removed from settings. Choose a configured type to edit the entry.",
     he: "סוג הקובץ הוסר מההגדרות. בחר סוג מוגדר כדי לערוך את הרשומה.",
   },
+  readOnly: { ru: "Только чтение", en: "Read only", he: "קריאה בלבד" },
+  changeType: { ru: "Тип документа", en: "Document type", he: "סוג מסמך" },
+  editTags: { ru: "Теги", en: "Tags", he: "תגיות" },
+  more: { ru: "Ещё", en: "More", he: "עוד" },
   required: { ru: "Обязательное поле: добавьте хотя бы один файл.", en: "Required: add at least one file.", he: "שדה חובה: הוסף לפחות קובץ אחד." },
   unresolvedName: {
     ru: "Некоторые поля шаблона имени сейчас пусты. Файл получит имя по текущим значениям и не будет переименован после сохранения. Заполните эти поля до загрузки.",

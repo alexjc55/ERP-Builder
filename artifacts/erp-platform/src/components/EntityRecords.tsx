@@ -11407,6 +11407,7 @@ function RecordFormBody({
     const dep = depInfo(field);
     return (
       <div key={field.id} className="min-w-0 space-y-1.5" data-testid={`form-field-${field.fieldKey}`}>
+        {isFilesField(field) ? null : (
         <Label style={cardLayout?.style === "custom" ? { color: cardLayout.customStyle.textColor } : undefined}>
           {opts.label || ml(field.nameJson)}
           {field.isRequired && <span className="text-red-500 ml-0.5">*</span>}
@@ -11416,6 +11417,7 @@ function RecordFormBody({
             </span>
           )}
         </Label>
+        )}
         {field.fieldType === "relation" && field.relationConfigJson?.selectionMode === "multiple" ? (
           <MultipleRelationPicker entityId={entityId} fieldKey={field.fieldKey}
             trigger={opts.pickerTrigger}
@@ -11599,6 +11601,8 @@ function RecordFormBody({
               )
             }
             disabled={readOnly}
+            filesTitle={opts.label || ml(field.nameJson)}
+            filesTitleStyle={cardLayout?.style === "custom" ? { color: cardLayout.customStyle.textColor } : undefined}
             userOptions={userOptions}
             allFields={allFields}
             rowValues={formWithRelationParents}
@@ -13038,11 +13042,16 @@ function FieldInput({
   rowValues,
   entityId,
   pageId,
+  filesTitle,
+  filesTitleStyle,
 }: {
   field: Field;
   value: CellValue | undefined;
   onChange: (v: CellValue) => void;
   disabled?: boolean;
+  /** Files field only: render the title inside the grouped panel header. */
+  filesTitle?: string;
+  filesTitleStyle?: React.CSSProperties;
   userOptions?: UserOption[];
   allFields?: Field[];
   rowValues?: Record<string, unknown>;
@@ -13073,6 +13082,8 @@ function FieldInput({
         onChange={(entries) => onChange(entries as unknown as CellValue)}
         disabled={disabled}
         required={field.isRequired}
+        title={filesTitle}
+        titleStyle={filesTitleStyle}
         documentTypes={normalizeDocumentTypes(field.fileConfigJson)}
         renderFile={(file) => (isFileValue(file) ? <FileCell value={file} /> : null)}
         renderSingle={(p) => (
