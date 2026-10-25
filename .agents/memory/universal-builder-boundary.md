@@ -11,6 +11,12 @@ CRM must integrate with the imported real ERP structure, not replace it with a p
 
 **How to apply:** Preserve existing project-management fields, links, lookups, permissions and required values. Add only genuinely missing CRM concepts. Do not recreate demo entities or sample records without a new explicit request.
 
+The user approved adding missing CRM entities and clearly marked test records within the real structure. Their specified entity names are: КП = `Offers`, позиции КП = `offer_products`, контакты проекта = `contacts`, заказы CRM = `offer_orders`.
+
+**Why:** Test records must demonstrate compatibility with the actual ERP, not a second demo-only system. These are the user's chosen names, including the capital O in Offers.
+
+**How to apply:** Reuse existing catalog, projects, client users and ERP orders/items. Add only missing CRM entities under those names; do not rename existing ERP entities. Keep test records out of the production migration and do not modify real business records for testing.
+
 The user chose 50000 as the starting number generated in CRM, NOT authorization to convert the existing ERP order-number field to a generator.
 
 **Why:** The user explicitly corrected this interpretation: ERP already works with thousands of items and hundreds of orders and must not be redesigned to accommodate CRM.
