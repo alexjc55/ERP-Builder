@@ -585,12 +585,19 @@ export function CardRelatedRecordsTable({
     );
   };
   const showEmpty = !loading && !query.isError && (query.data?.records.length ?? 0) === 0 && drafts.length === 0;
+  const tableColumns = cols.map(c => c.fieldKey);
+  if (showStatus) tableColumns.splice(Math.min(statusIndex, cols.length), 0, RELATED_STATUS_COLUMN);
+  const tableWidth = tableColumns.reduce((sum, key) => sum + (widths[key] ?? 160), 0) + (drafts.length ? 32 : 0);
 
   return (
-    <div className="min-w-0 rounded-md border border-slate-200" data-testid={`table-related-${field.fieldKey}`}>
+    <div className="w-full min-w-0 max-w-full overflow-hidden rounded-md border border-slate-200" data-testid={`table-related-${field.fieldKey}`}>
       {valueCopy.dialog}
-      <div className="overflow-x-auto">
-        <table className="min-w-full text-sm">
+      <div className="w-full min-w-0 overflow-x-auto" data-testid={`scroll-related-${field.fieldKey}`}>
+        <table className="table-fixed text-sm" style={{ width: tableWidth, minWidth: tableWidth }}>
+          <colgroup>
+            {tableColumns.map(key => <col key={key} style={{ width: widths[key] ?? 160 }} />)}
+            {drafts.length > 0 && <col style={{ width: 32 }} />}
+          </colgroup>
           <thead className="bg-slate-50">
             <tr>
               {cols.map((c, ci) => (<Fragment key={c.id}>

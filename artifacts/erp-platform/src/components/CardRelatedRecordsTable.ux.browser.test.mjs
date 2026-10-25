@@ -153,6 +153,21 @@ test("related table UX: select inline edit, resizable persisted widths, wrapping
     await page.keyboard.press("ArrowRight");
     const st3 = await page.evaluate(() => JSON.parse(localStorage.getItem("erp:related-colwidths:1:1:lines")));
     assert.ok(st3.__status__ > 0);
+    // Wide columns must overflow inside the block, not shrink to fit it.
+    await page.evaluate(() => {
+      localStorage.setItem("erp:related-colwidths:1:1:lines", JSON.stringify({
+        description: 480, unit: 480, location: 480, __status__: 480,
+      }));
+      window.renderTable({ columns: ["description", "unit", "location", "__status__"] });
+    });
+    await page.getByTestId("header-related-lines-unit").waitFor();
+    assert.ok(Math.abs((await page.getByTestId("header-related-lines-unit").boundingBox()).width - 480) < 2);
+    const overflow = await page.getByTestId("scroll-related-lines").evaluate(el => {
+      el.scrollLeft = 400;
+      return { content: el.scrollWidth, visible: el.clientWidth, moved: el.scrollLeft };
+    });
+    assert.ok(overflow.content > overflow.visible, "Table must overflow its own scrolling container");
+    assert.ok(overflow.moved > 0, "Horizontal scrolling must be possible");
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
