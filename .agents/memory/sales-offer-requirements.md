@@ -21,7 +21,7 @@ Supplementary work is a separate offer with its own one or more orders, not extr
 
 **Why:** The project unifies the business relationship while supplementary offers have independent approval and execution; “usually” must not become a mandatory skip of measurement or contracting.
 
-**How to apply:** Keep supplementary offer/order ownership separate, reuse shared project documents, allow exceptional routing to measurement/contracting, and retain the route classification after the initial status changes without asking staff to maintain duplicate switches.
+**How to apply:** Keep supplementary offer/order ownership separate, reuse shared project documents, and allow exceptional routing to measurement/contracting. The user proposes a persistent record label “Доп. заказ”, automatically assigned on entering that status and visible on the card and in the table after later status changes. Prefer this visible classification to duplicate switches; the previously suggested link to an original offer is not an approved requirement.
 
 The supplied process diagram places contracting after a successful offer: request client contract, company legal review, agreement with client, signed contract, then project management. Supplementary orders return through sales and approval to project management. Red annotations denote generated files, not independent workflow stages.
 
