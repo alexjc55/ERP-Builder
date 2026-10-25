@@ -56,7 +56,7 @@ async function publicationErrors(reader: Reader, entityId: number, layout: CardL
         const targetId = relation.sourceEntityId === entityId ? relation.targetEntityId : relation.sourceEntityId;
         const targetFields = await reader.select().from(entityFieldsTable).where(and(eq(entityFieldsTable.entityId, targetId), eq(entityFieldsTable.isActive, true)));
         if (!block.columns.length) errors.push(`${f.fieldKey}: choose table columns`);
-        for (const key of block.columns) if (!targetFields.some(f => f.fieldKey === key)) errors.push(`${f.fieldKey}: unknown related column ${key}`);
+        for (const key of block.columns) if (key !== "__status__" && !targetFields.some(f => f.fieldKey === key)) errors.push(`${f.fieldKey}: unknown related column ${key}`);
       }
     }
   }

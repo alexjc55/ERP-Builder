@@ -1263,6 +1263,17 @@ function BlockInspector({ block, readOnly, fields, relations, entityId, onPatch,
           <Label>{t("cards.tableColumns", "Столбцы таблицы")}</Label>
           {relatedEntityId === 0 ? <p className="text-xs text-slate-400">{t("cards.relationUnknown", "Связь поля не найдена")}</p> : (
             <div className="max-h-56 space-y-1 overflow-y-auto rounded-md border border-slate-200 p-2" data-testid="list-table-columns">
+              {(() => {
+                const idx = block.columns.indexOf("__status__");
+                return (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" data-testid="checkbox-column-__status__" checked={idx >= 0}
+                      onChange={e => onPatch({ columns: e.target.checked ? [...block.columns, "__status__"].slice(0, 30) : block.columns.filter(c => c !== "__status__") })} />
+                    <span className="min-w-0 flex-1 truncate italic">{t("records.auditStatus", "Статус")}</span>
+                    {idx >= 0 && <span className="text-[10px] text-slate-400">{idx + 1}</span>}
+                  </label>
+                );
+              })()}
               {relFields.filter(f => f.isActive).sort((a, b) => a.sortOrder - b.sortOrder).map(f => {
                 const idx = block.columns.indexOf(f.fieldKey);
                 return (

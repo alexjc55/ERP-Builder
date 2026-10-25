@@ -11577,7 +11577,9 @@ function RecordFormBody({
           roBox(
             (() => {
               const computed = formatFormulaResult(
-                field.formulaConfigJson?.expression ?? "",
+                // Resolve the field through the shared scope: protected linked
+                // sources have an authoritative server value, not browser inputs.
+                `{${field.fieldKey}}`,
                 formFormulaScope,
                 field.formulaConfigJson?.decimals,
                 formulaOptions,

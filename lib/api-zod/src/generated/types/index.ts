@@ -538,6 +538,8 @@ export * from './tagUpdateApplicableToItem';
 export * from './textDirection';
 export * from './transferConfig';
 export * from './transferConfigHeaderMappings';
+export * from './transferConfigHeaderToLineMappings';
+export * from './transferConfigIntermediateMappings';
 export * from './transferConfigLineMappings';
 export * from './transferLine';
 export * from './transferPolicy';

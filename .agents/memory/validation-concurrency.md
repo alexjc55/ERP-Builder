@@ -3,6 +3,16 @@ name: Validation concurrency
 description: Why destructive install, collaboration E2E, and PostgreSQL fixture release gates must not run concurrently.
 ---
 
+In this workspace a bare pnpm invocation has recursively spawned package-manager
+self-install processes and exhausted the process/thread quota during validation.
+
+**Why:** The resulting EAGAIN/newosproc errors affected unrelated compilers and
+browsers; they were not evidence that the CRM code was broken.
+
+**How to apply:** Prefer the project's corepack-resolved CLI. If validation fails
+to spawn, inspect the process tree before retrying or restarting application
+services. Use an already installed compiler/test runner directly when resolving
+the package manager would start another self-install.
 The dependency-install validation, collaboration/relation E2E, and PostgreSQL fixture release gates must share a repository-specific execution lock.
 
 After importing a different development database, independently verify its metadata fingerprint through the development database callback before updating the Kanban gate's opt-in value. Identity probes must sign with the selected existing user's actual session version, not the default for a newly created fixture.

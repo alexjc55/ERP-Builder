@@ -1,6 +1,19 @@
 import type { TransferConfig } from "@workspace/api-client-react";
 
 const RU = {
+  headerToLineMappings: "Поля документа-источника в строки",
+  intermediateMappings: "Поля документа-источника в промежуточную запись",
+  linePartialStatus: "Статус позиции: частично перенесена",
+  lineFullStatus: "Статус позиции: перенесена полностью",
+  lineStatusHint: "Статусы исходных позиций, которые сервер ставит после переноса. Необязательно.",
+  intermediateTitle: "Промежуточная запись",
+  intermediateHint: "Необязательно. При переносе создаётся запись с автономером; номер копируется в документ.",
+  intermediateEntity: "Промежуточная сущность",
+  intermediateSource: "Связь с исходной записью",
+  intermediateNumber: "Поле автономера",
+  targetNumber: "Поле номера в документе",
+  optional: "необязательно",
+  none: "Не задано",
   menu: "Перенос позиций",
   policyTitle: "Перенос записей",
   policyDesc: "Смена статуса на целевой открывает диалог переноса выбранных позиций в новую запись.",
@@ -63,6 +76,19 @@ const RU = {
 type Strings = typeof RU;
 
 const EN: Strings = {
+  headerToLineMappings: "Source document fields to lines",
+  intermediateMappings: "Source document fields to intermediate record",
+  linePartialStatus: "Position status: partially transferred",
+  lineFullStatus: "Position status: fully transferred",
+  lineStatusHint: "Statuses of the source positions set by the server after a transfer. Optional.",
+  intermediateTitle: "Intermediate record",
+  intermediateHint: "Optional. Each transfer creates an auto-numbered record; its number is copied to the document.",
+  intermediateEntity: "Intermediate entity",
+  intermediateSource: "Relation to source record",
+  intermediateNumber: "Auto-number field",
+  targetNumber: "Document number field",
+  optional: "optional",
+  none: "Not set",
   menu: "Position transfer",
   policyTitle: "Record transfer",
   policyDesc: "Changing to the transfer status opens a dialog that moves selected positions into a new record.",
@@ -124,6 +150,19 @@ const EN: Strings = {
 };
 
 const HE: Strings = {
+  headerToLineMappings: "שדות מסמך המקור לשורות",
+  intermediateMappings: "שדות מסמך המקור לרשומת ביניים",
+  linePartialStatus: "סטטוס פריט: הועבר חלקית",
+  lineFullStatus: "סטטוס פריט: הועבר במלואו",
+  lineStatusHint: "סטטוסים של פריטי המקור שהשרת קובע לאחר העברה. אופציונלי.",
+  intermediateTitle: "רשומת ביניים",
+  intermediateHint: "אופציונלי. כל העברה יוצרת רשומה עם מספור אוטומטי; המספר מועתק למסמך.",
+  intermediateEntity: "ישות ביניים",
+  intermediateSource: "קשר לרשומת המקור",
+  intermediateNumber: "שדה מספור אוטומטי",
+  targetNumber: "שדה מספר במסמך",
+  optional: "אופציונלי",
+  none: "לא הוגדר",
   menu: "העברת פריטים",
   policyTitle: "העברת רשומות",
   policyDesc: "מעבר לסטטוס ההעברה פותח חלון להעברת פריטים נבחרים לרשומה חדשה.",

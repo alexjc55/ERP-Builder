@@ -46,7 +46,7 @@ export async function transferDefinition(entityId: number, config: TransferConfi
   const headerFields = await loadActiveFields(config.targetEntityId, reader);
   const itemFields = await loadActiveFields(config.targetLineEntityId, reader);
   const quantityField = lineFields.find(f => f.fieldKey === config.quantityFieldKey && f.fieldType === "number");
-  const labelField = lineFields.find(f => f.fieldKey === config.labelFieldKey && ["text", "textarea"].includes(f.fieldType));
+  const labelField = lineFields.find(f => f.fieldKey === config.labelFieldKey && ["text", "textarea", "relation"].includes(f.fieldType));
   if (!quantityField || !labelField) fail(422, "Source label must be text and quantity must be numeric");
   if (!itemFields.some(f => f.fieldKey === config.targetQuantityFieldKey && f.fieldType === "number")) fail(422, "Target quantity must be numeric");
   const parentField = itemFields.find(f => f.fieldKey === config.targetParentFieldKey && f.fieldType === "relation");
@@ -54,16 +54,41 @@ export async function transferDefinition(entityId: number, config: TransferConfi
   const [parentRelation] = await reader.select().from(relationsTable).where(eq(relationsTable.id, parentField!.relationConfigJson!.relationId!));
   if (!parentRelation || ![parentRelation.sourceEntityId, parentRelation.targetEntityId].includes(config.targetEntityId)
       || ![parentRelation.sourceEntityId, parentRelation.targetEntityId].includes(config.targetLineEntityId)) fail(422, "Target item relation must point to the order entity");
+  let intermediateFields: EntityField[] = [];
+  if (config.intermediateEntityId) {
+    if ([...ids, lineEntityId].includes(config.intermediateEntityId)) fail(422, "Intermediate document must be a separate entity");
+    const [intermediate] = await reader.select().from(entitiesTable).where(eq(entitiesTable.id, config.intermediateEntityId));
+    if (!intermediate?.isActive) fail(422, "Intermediate entity is unavailable");
+    intermediateFields = await loadActiveFields(config.intermediateEntityId, reader);
+    if (!intermediateFields.some(f => f.fieldKey === config.intermediateNumberFieldKey && f.fieldType === "auto_number")
+      || !headerFields.some(f => f.fieldKey === config.targetNumberFieldKey && f.fieldType === "text"))
+      fail(422, "Choose an intermediate number generator and a target text number");
+    const sourceLink = intermediateFields.find(f => f.fieldKey === config.intermediateSourceFieldKey && f.fieldType === "relation");
+    const [sourceRelation] = await reader.select().from(relationsTable).where(eq(relationsTable.id, sourceLink?.relationConfigJson?.relationId ?? -1));
+    if (!sourceRelation || ![sourceRelation.sourceEntityId, sourceRelation.targetEntityId].includes(entityId)
+      || ![sourceRelation.sourceEntityId, sourceRelation.targetEntityId].includes(config.intermediateEntityId))
+      fail(422, "Intermediate source relation must point to the source document");
+  } else if (config.intermediateSourceFieldKey || config.intermediateNumberFieldKey || config.targetNumberFieldKey || Object.keys(config.intermediateMappings ?? {}).length) {
+    fail(422, "Choose an intermediate entity");
+  }
+  if (Boolean(config.linePartialStatusId) !== Boolean(config.lineFullStatusId)) fail(422, "Choose both position statuses");
+  if (config.linePartialStatusId && config.lineFullStatusId) {
+    const statuses = await reader.select().from(entityStatusesTable).where(and(
+      eq(entityStatusesTable.entityId, lineEntityId), inArray(entityStatusesTable.id, [config.linePartialStatusId, config.lineFullStatusId])));
+    if (statuses.length !== 2 || statuses.some(s => s.isArchiveTrigger)) fail(422, "Choose distinct non-archiving position statuses");
+  }
   for (const [mapping, fromFields, toFields] of [
     [config.headerMappings, sourceFields, headerFields],
     [config.lineMappings, lineFields, itemFields],
+    [config.headerToLineMappings ?? {}, sourceFields, itemFields],
+    [config.intermediateMappings ?? {}, sourceFields, intermediateFields],
   ] as const) {
     if (Object.keys(mapping).length > 100) fail(422, "Too many mappings");
     for (const [toKey, fromKey] of Object.entries(mapping)) {
       const from = fromFields.find(f => f.fieldKey === fromKey);
       const to = toFields.find(f => f.fieldKey === toKey);
       if (to?.fieldType === "auto_number") continue;
-      if (!from || !to || (from.fieldType !== to.fieldType && !(from.fieldType === "auto_number" && ["text", "textarea"].includes(to.fieldType))) ||
+      if (!from || !to || (from.fieldType !== to.fieldType && !(['auto_number', 'relation'].includes(from.fieldType) && ["text", "textarea"].includes(to.fieldType))) ||
           ["formula", "function", "lookup", "created_at", "latest_activity"].includes(from.fieldType)) {
         fail(422, `Incompatible mapping: ${fromKey} → ${toKey}`);
       }
@@ -71,13 +96,20 @@ export async function transferDefinition(entityId: number, config: TransferConfi
   }
   if (config.targetQuantityFieldKey in config.lineMappings || config.targetParentFieldKey in config.lineMappings)
     fail(422, "Quantity and parent relation are assigned by the transfer operation");
+  for (const key of Object.keys(config.headerToLineMappings ?? {}))
+    if (key in config.lineMappings || [config.targetQuantityFieldKey, config.targetParentFieldKey].includes(key))
+      fail(422, "Position mappings overlap");
+  if (config.intermediateSourceFieldKey && config.intermediateSourceFieldKey in (config.intermediateMappings ?? {}))
+    fail(422, "Intermediate source is assigned by the transfer operation");
+  if (config.targetNumberFieldKey && config.targetNumberFieldKey in config.headerMappings)
+    fail(422, "Target number is assigned from the intermediate document");
   if (config.transferStatusId === config.partialStatusId) fail(422, "Partial and full statuses must differ");
   const statuses = await reader.select().from(entityStatusesTable).where(and(
     eq(entityStatusesTable.entityId, entityId),
     inArray(entityStatusesTable.id, [config.transferStatusId, config.partialStatusId]),
   ));
   if (statuses.length !== 2 || statuses.some(s => s.isArchiveTrigger)) fail(422, "Choose two non-archiving source statuses");
-  return { sourceFields, lineFields, headerFields, itemFields, relationField: relationField!, relation, sourceSide, lineEntityId };
+  return { sourceFields, lineFields, headerFields, itemFields, intermediateFields, relationField: relationField!, relation, sourceSide, lineEntityId };
 }
 
 async function checkFieldAccess(req: Request, context: NonNullable<Awaited<ReturnType<typeof activityAccess>>>,
@@ -107,7 +139,8 @@ export async function transferContext(req: Request, recordId: number, pageId?: n
   }
   const access = await activityAccess(req, record.entityId, recordId, pageId, reader);
   if (!access || !access.canWrite) fail(403, "No permission to transfer this record");
-  await checkFieldAccess(req, access!, definition.sourceFields, [config.lineRelationFieldKey, ...Object.values(config.headerMappings)]);
+  await checkFieldAccess(req, access!, definition.sourceFields, [config.lineRelationFieldKey, ...Object.values(config.headerMappings),
+    ...Object.values(config.headerToLineMappings ?? {}), ...Object.values(config.intermediateMappings ?? {})]);
   const links = await reader.select().from(recordLinksTable).where(and(
     eq(recordLinksTable.relationId, definition.relation.id),
     eq(definition.sourceSide ? recordLinksTable.sourceRecordId : recordLinksTable.targetRecordId, recordId),
@@ -129,23 +162,48 @@ export async function transferContext(req: Request, recordId: number, pageId?: n
   }).from(transferAllocationsTable).where(inArray(transferAllocationsTable.sourceLineId, ids))
     .groupBy(transferAllocationsTable.sourceLineId) : [];
   const allocated = new Map(allocations.map(a => [a.id, a.quantity]));
-  const lines = records.map(row => {
+  const lines = await Promise.all(records.map(async row => {
     const values = row.valuesJson as Record<string, unknown>;
     const total = quantityUnits(values[config.quantityFieldKey] ?? 0);
     const used = quantityUnits(allocated.get(row.id) ?? "0");
     if (used > total) fail(409, "Position quantity is smaller than the allocated quantity");
-    return { id: row.id, label: String(values[config.labelFieldKey] ?? `#${row.id}`),
+    const field = definition.lineFields.find(f => f.fieldKey === config.labelFieldKey)!;
+    const label = field.fieldType === "relation" ? await relationLabel(reader, req, row, field) : values[config.labelFieldKey];
+    return { id: row.id, label: String(label ?? `#${row.id}`),
       quantity: Number(quantityString(total)), allocated: Number(quantityString(used)), remaining: Number(quantityString(total - used)) };
-  });
+  }));
   return { record, policy: policy!, config, definition, access: access!, records, lines };
 }
 
+async function relationLabel(reader: Reader, req: Request, source: typeof entityRecordsTable.$inferSelect, field: EntityField) {
+  const [relation] = await reader.select().from(relationsTable).where(eq(relationsTable.id, field.relationConfigJson?.relationId ?? -1));
+  if (!relation || field.relationConfigJson?.relatedPageId) fail(422, "Choose a direct entity relation for the label");
+  const sourceSide = relation!.sourceEntityId === source.entityId;
+  const links = await reader.select().from(recordLinksTable).where(and(eq(recordLinksTable.relationId, relation!.id),
+    eq(sourceSide ? recordLinksTable.sourceRecordId : recordLinksTable.targetRecordId, source.id)));
+  if (links.length !== 1) fail(422, "Select exactly one related record");
+  const linkedId = sourceSide ? links[0].targetRecordId : links[0].sourceRecordId;
+  const entityId = sourceSide ? relation!.targetEntityId : relation!.sourceEntityId;
+  const access = await activityAccess(req, entityId, linkedId, undefined, reader);
+  if (!access) fail(403, "Related record is unavailable");
+  const fields = await loadActiveFields(entityId, reader);
+  const key = field.relationConfigJson!.relatedFieldKey!;
+  await checkFieldAccess(req, access!, fields, [key]);
+  if (!fields.some(f => f.fieldKey === key && ["text","textarea","auto_number"].includes(f.fieldType)))
+    fail(422, "Related label must be a stored text field");
+  return (access!.record.valuesJson as Record<string, unknown>)[key];
+}
+
 async function mappedInput(tx: Tx, req: Request, source: typeof entityRecordsTable.$inferSelect,
-  sourceFields: EntityField[], mapping: Record<string, string>) {
+  sourceFields: EntityField[], mapping: Record<string, string>, targetFields?: EntityField[]) {
   const values: Record<string, unknown> = {};
   const selections: { fieldKey: string; linkedRecordIds: number[] }[] = [];
   for (const [to, from] of Object.entries(mapping)) {
     const field = sourceFields.find(f => f.fieldKey === from)!;
+    if (field.fieldType === "relation" && targetFields?.some(f => f.fieldKey === to && ["text","textarea"].includes(f.fieldType))) {
+      values[to] = await relationLabel(tx, req, source, field);
+      continue;
+    }
     if (field.fieldType !== "relation") {
       const value = (source.valuesJson as Record<string, unknown>)[from];
       if (value !== undefined) values[to] = value;
@@ -250,7 +308,14 @@ export async function performTransfer(req: Request, recordId: number, body: {
       }
     }
     const orderInput = await mappedInput(tx, req, record, definition.sourceFields,
-      Object.fromEntries(Object.entries(config.headerMappings).filter(([key]) => definition.headerFields.find(f => f.fieldKey === key)?.fieldType !== "auto_number")));
+      Object.fromEntries(Object.entries(config.headerMappings).filter(([key]) => definition.headerFields.find(f => f.fieldKey === key)?.fieldType !== "auto_number")), definition.headerFields);
+    let intermediate: typeof entityRecordsTable.$inferSelect | undefined;
+    if (config.intermediateEntityId) {
+      const input = await mappedInput(tx, req, record, definition.sourceFields, config.intermediateMappings ?? {}, definition.intermediateFields);
+      input.selections.push({ fieldKey: config.intermediateSourceFieldKey!, linkedRecordIds: [record.id] });
+      intermediate = await createTarget(tx, req, config.intermediateEntityId, definition.intermediateFields, input, access.perms, drive);
+      orderInput.values[config.targetNumberFieldKey!] = (intermediate.valuesJson as Record<string, unknown>)[config.intermediateNumberFieldKey!];
+    }
     const selectedFiles = await selectedProjectFiles(req, record.id, body.documentSelections, tx);
     for (const [key, file] of Object.entries(selectedFiles)) {
       if (!definition.headerFields.some(f => f.fieldKey === key && f.fieldType === "file"))
@@ -259,13 +324,17 @@ export async function performTransfer(req: Request, recordId: number, body: {
     }
     const order = await createTarget(tx, req, config.targetEntityId, definition.headerFields, orderInput, access.perms, drive);
     const [receipt] = await tx.insert(recordTransfersTable).values({
-      requestKey: body.requestKey, documentSelections: body.documentSelections ?? {}, sourceRecordId: recordId, targetRecordId: order.id, actorId: req.user!.userId,
+      requestKey: body.requestKey, documentSelections: body.documentSelections ?? {}, sourceRecordId: recordId, targetRecordId: order.id, intermediateRecordId: intermediate?.id, actorId: req.user!.userId,
     }).returning();
-    const created = [order];
+    const created = intermediate ? [intermediate, order] : [order];
+    const changedLines: { id: number; entityId: number; from: number | null; to: number }[] = [];
     for (const line of allocation!.rows) {
       const sourceLine = context.records.find(r => r.id === line.id)!;
       const input = await mappedInput(tx, req, sourceLine, definition.lineFields,
-        Object.fromEntries(Object.entries(config.lineMappings).filter(([key]) => definition.itemFields.find(f => f.fieldKey === key)?.fieldType !== "auto_number")));
+        Object.fromEntries(Object.entries(config.lineMappings).filter(([key]) => definition.itemFields.find(f => f.fieldKey === key)?.fieldType !== "auto_number")), definition.itemFields);
+      const headerInput = await mappedInput(tx, req, record, definition.sourceFields, config.headerToLineMappings ?? {}, definition.itemFields);
+      Object.assign(input.values, headerInput.values);
+      input.selections.push(...headerInput.selections);
       input.values[config.targetQuantityFieldKey] = Number(line.quantity);
       input.selections.push({ fieldKey: config.targetParentFieldKey, linkedRecordIds: [order.id] });
       const item = await createTarget(tx, req, config.targetLineEntityId, definition.itemFields, input, access.perms, drive);
@@ -274,10 +343,36 @@ export async function performTransfer(req: Request, recordId: number, body: {
         transferId: receipt.id, sourceLineId: line.id, targetLineId: item.id,
         quantityFieldKey: config.quantityFieldKey, quantity: line.quantity,
       });
+      if (config.linePartialStatusId && config.lineFullStatusId) {
+        const previous = context.lines.find(l => l.id === line.id)!;
+        const full = quantityUnits(previous.allocated) + quantityUnits(line.quantity) === quantityUnits(previous.quantity);
+        const next = full ? config.lineFullStatusId : config.linePartialStatusId;
+        const lineAccess = await activityAccess(req, sourceLine.entityId, sourceLine.id, undefined, tx);
+        if (!lineAccess?.canWrite || effectiveStatusVisibility(access.perms, sourceLine.entityId).hiddenStatusIds.includes(next))
+          fail(403, "Position status is not editable");
+        if (isManualStatusEditDisabled(lineAccess!.entity.statusManualEditPolicy, lineAccess!.entity.statusManualEditUserIds, req.user!.userId))
+          fail(403, "Position status changes are disabled");
+        const edges = await tx.select().from(entityTransitionsTable).where(eq(entityTransitionsTable.entityId, sourceLine.entityId));
+        const edge = edges.find(e => e.fromStatusId === sourceLine.statusId && e.toStatusId === next)
+          ?? edges.find(e => e.fromStatusId === null && e.toStatusId === next);
+        if (!access.perms.superAdmin && edges.length && sourceLine.statusId !== next &&
+          (!edge || ((edge.allowedRoleIds as number[]).length && !(edge.allowedRoleIds as number[]).some(id => roles.includes(id)))))
+          fail(403, "Position workflow transition is not permitted");
+        await applyMappedStatusTransition({ tx, record: sourceLine, targetStatusId: next, fields: definition.lineFields,
+          permissions: access.perms, gdriveModuleEnabled: drive });
+        if (sourceLine.statusId !== next) {
+          await tx.insert(auditLogTable).values({ entityId: sourceLine.entityId, recordId: sourceLine.id, fieldKey: "__status__",
+            oldValue: sourceLine.statusId == null ? null : String(sourceLine.statusId), newValue: String(next), userId: req.user!.userId });
+          changedLines.push({ id: sourceLine.id, entityId: sourceLine.entityId, from: sourceLine.statusId, to: next });
+        }
+      }
     }
     await tx.execute(sql`SELECT set_config('erp.transfer_write', 'yes', true)`);
     // Never let this flag authorize subsequent writes on a reused connection.
-    await applyMappedStatusTransition({ tx, record, targetStatusId, fields: definition.sourceFields,
+    // Creating an intermediate source link touches the source version in this
+    // transaction. The original version was already checked under FOR UPDATE.
+    const [currentSource] = await tx.select().from(entityRecordsTable).where(eq(entityRecordsTable.id, recordId));
+    await applyMappedStatusTransition({ tx, record: currentSource, targetStatusId, fields: definition.sourceFields,
       permissions: access.perms, gdriveModuleEnabled: drive });
     if (record.statusId === targetStatusId) await tx.update(entityRecordsTable)
       .set({ version: record.version + 1, updatedAt: new Date() }).where(eq(entityRecordsTable.id, recordId));
@@ -286,6 +381,6 @@ export async function performTransfer(req: Request, recordId: number, body: {
       oldValue: record.statusId == null ? null : String(record.statusId), newValue: String(targetStatusId), userId: req.user!.userId });
     const [source] = await tx.select().from(entityRecordsTable).where(eq(entityRecordsTable.id, recordId));
     return { transferId: receipt.id, targetRecordId: order.id, targetEntityId: config.targetEntityId,
-      partial: allocation!.partial, created, previousStatusId: record.statusId, source, replay: false };
+      partial: allocation!.partial, created, changedLines, previousStatusId: record.statusId, source, replay: false };
   });
 }

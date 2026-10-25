@@ -136,6 +136,9 @@ export function RecordTransferDialog({
         queryClient.invalidateQueries({ queryKey: [`/api/entities/${result.targetEntityId}/records`] });
         queryClient.invalidateQueries({ queryKey: [`/api/records/${recordId}`] });
         queryClient.invalidateQueries({ queryKey: [`/api/records/${recordId}/transfer-preview`] });
+        // Source positions changed status (partial/full): reload embedded related tables and child lists.
+        queryClient.invalidateQueries({ queryKey: ["card-related-table"] });
+        queryClient.invalidateQueries({ predicate: q => typeof q.queryKey[0] === "string" && (q.queryKey[0] as string).startsWith("/api/records/") });
         void invalidateEntityActivity(queryClient, entityId);
         toast({ title: result.partial ? s.successPartial : s.successFull, description: `#${result.targetRecordId}` });
         onTransferred?.(result);

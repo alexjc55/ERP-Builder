@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 
 const textTypes = new Set(["text", "textarea", "email", "url", "phone"]);
 const numberTypes = new Set(["number", "percent"]);
-const scalarTypes = new Set([...textTypes, ...numberTypes, "date", "datetime", "boolean"]);
+const scalarTypes = new Set([...textTypes, ...numberTypes, "date", "datetime", "boolean", "select"]);
 
 export function compatibleCopyTypes(destination: string, source: string): boolean {
   return scalarTypes.has(destination) && scalarTypes.has(source) &&

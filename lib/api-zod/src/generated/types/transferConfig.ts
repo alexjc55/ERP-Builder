@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { TransferConfigHeaderMappings } from './transferConfigHeaderMappings';
+import type { TransferConfigHeaderToLineMappings } from './transferConfigHeaderToLineMappings';
+import type { TransferConfigIntermediateMappings } from './transferConfigIntermediateMappings';
 import type { TransferConfigLineMappings } from './transferConfigLineMappings';
 
 export interface TransferConfig {
@@ -21,4 +23,12 @@ export interface TransferConfig {
   partialStatusId: number;
   headerMappings: TransferConfigHeaderMappings;
   lineMappings: TransferConfigLineMappings;
+  headerToLineMappings?: TransferConfigHeaderToLineMappings;
+  linePartialStatusId?: number;
+  lineFullStatusId?: number;
+  intermediateEntityId?: number;
+  intermediateSourceFieldKey?: string;
+  intermediateNumberFieldKey?: string;
+  targetNumberFieldKey?: string;
+  intermediateMappings?: TransferConfigIntermediateMappings;
 }

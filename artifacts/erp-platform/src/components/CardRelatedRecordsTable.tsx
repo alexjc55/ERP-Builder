@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode, type KeyboardEvent } from "react";
+import { Fragment, useMemo, useRef, useState, type ReactNode, type KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   getRecord,
@@ -6,6 +6,10 @@ import {
   getEntityRelatedValues,
   useListEntityFields,
   useListEntityRelations,
+  useGetRelation,
+  getGetRelationQueryKey,
+  useListEntityStatuses,
+  getListEntityStatusesQueryKey,
   useCreateEntityRecord,
   useUpdateRecord,
   getListEntityFieldsQueryKey,
@@ -22,11 +26,14 @@ import { useML, useT } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { isAutoNumberField } from "@/lib/numberingVat";
 import { useRelationValueCopy } from "./RelationValueCopy";
+import { CompactStatus } from "./CompactStatus";
 import { copiedValuesToStored, isFilledValue, type CopiedFormValue } from "@/lib/copyValue";
 
 /** Scalar types the inline grid edits with a plain input. Everything else stays read-only here. */
 const TEXT_TYPES = new Set(["text", "textarea", "email", "url", "phone"]);
 const NUMBER_TYPES = new Set(["number", "percent"]);
+/** System sentinel column (same key as list views): the record's own entity status. */
+export const RELATED_STATUS_COLUMN = "__status__";
 
 export type RelationDraftInputArgs = {
   /** The related (child) entity that owns the relation field. */
@@ -121,7 +128,13 @@ export function CardRelatedRecordsTable({
   const { fieldAccess, canRecord } = useAuth();
   const { data: relations = [] } = useListEntityRelations(entityId);
   const relationId = field.relationConfigJson?.relationId;
-  const relation = relations.find(r => r.id === relationId);
+  const listed = relations.find(r => r.id === relationId);
+  // Inverse relations (this entity is the target) may be missing from the entity's
+  // relation list; fetch the relation by id. The server still authorizes the read.
+  const { data: fetchedRelation } = useGetRelation(relationId ?? 0, {
+    query: { enabled: relationId != null && !listed && relatedEntityIdHint == null, queryKey: getGetRelationQueryKey(relationId ?? 0), retry: false },
+  });
+  const relation = listed ?? fetchedRelation;
   const relatedEntityId = relatedEntityIdHint
     ?? (relation ? (relation.sourceEntityId === entityId ? relation.targetEntityId : relation.sourceEntityId) : undefined);
   const { data: relFields = [], isLoading: fieldsLoading } = useListEntityFields(relatedEntityId ?? 0, {
@@ -131,6 +144,14 @@ export function CardRelatedRecordsTable({
   const cols: Field[] = (columns.length
     ? columns.map(k => visible.find(f => f.fieldKey === k)).filter((f): f is Field => !!f)
     : [...visible].sort((a, b) => a.sortOrder - b.sortOrder).slice(0, 4));
+  const { data: relStatuses = [] } = useListEntityStatuses(relatedEntityId ?? 0, {
+    query: { enabled: relatedEntityId != null, queryKey: getListEntityStatusesQueryKey(relatedEntityId ?? 0) },
+  });
+  const statusById = new Map(relStatuses.map(st => [st.id, st]));
+  // Explicit sentinel keeps its configured position; default columns append it when the entity has statuses.
+  const statusIndex = columns.length ? columns.filter(k => k === RELATED_STATUS_COLUMN || visible.some(f => f.fieldKey === k)).indexOf(RELATED_STATUS_COLUMN)
+    : (relStatuses.length ? cols.length : -1);
+  const showStatus = statusIndex >= 0;
   const needsProjection = cols.some(c => c.fieldType === "relation" || c.fieldType === "lookup");
   const idsKey = [...ids].sort((a, b) => a - b).join(",");
 
@@ -396,7 +417,27 @@ export function CardRelatedRecordsTable({
     if (drafts[drafts.length - 1]?.key === d.key) addDraft();
   };
 
-  const colCount = Math.max(1, cols.length) + (drafts.length ? 1 : 0);
+  const colCount = Math.max(1, cols.length + (showStatus ? 1 : 0)) + (drafts.length ? 1 : 0);
+  const statusTh = (
+    <th key="__status__" className="whitespace-nowrap px-3 py-2 text-start text-xs font-semibold text-slate-500" data-testid={`header-related-status-${field.fieldKey}`}>
+      {t("records.auditStatus", "Статус")}
+    </th>
+  );
+  const withStatusSlot = (cells: ReactNode[], slot: ReactNode): ReactNode[] => {
+    if (!showStatus) return cells;
+    const out = [...cells];
+    out.splice(Math.min(statusIndex, out.length), 0, slot);
+    return out;
+  };
+  const statusTd = (rec: EntityRecord) => {
+    const st = rec.statusId != null ? statusById.get(rec.statusId) : undefined;
+    return (
+      <td key="__status__" className="max-w-[200px] px-3 py-2 align-top" data-testid={`status-related-${field.fieldKey}-${rec.id}`}>
+        {st ? <CompactStatus name={ml(st.nameJson)} nameJson={st.nameJson} color={st.color} displayTags={st.displayTags} ml={ml} className="text-xs font-medium" />
+          : <span className="text-slate-300">—</span>}
+      </td>
+    );
+  };
   const showEmpty = !loading && !query.isError && (query.data?.records.length ?? 0) === 0 && drafts.length === 0;
 
   return (
@@ -406,12 +447,14 @@ export function CardRelatedRecordsTable({
         <table className="w-full text-sm">
           <thead className="bg-slate-50">
             <tr>
-              {cols.map(c => (
-                <th key={c.id} className={`whitespace-nowrap px-3 py-2 text-start text-xs font-semibold text-slate-500 ${NUMBER_TYPES.has(c.fieldType) ? "text-end" : ""}`}>
+              {cols.map((c, ci) => (<Fragment key={c.id}>
+                {showStatus && statusIndex === ci && statusTh}
+                <th className={`whitespace-nowrap px-3 py-2 text-start text-xs font-semibold text-slate-500 ${NUMBER_TYPES.has(c.fieldType) ? "text-end" : ""}`}>
                   {ml(c.nameJson)}
                   {parentReady && c.isRequired && draftCols.includes(c) && <span className="ms-0.5 text-red-500">*</span>}
                 </th>
-              ))}
+              </Fragment>))}
+              {showStatus && statusIndex >= cols.length && statusTh}
               {drafts.length > 0 && <th className="w-8" />}
             </tr>
           </thead>
@@ -420,6 +463,7 @@ export function CardRelatedRecordsTable({
               [0, 1].map(i => (
                 <tr key={i} className="border-t border-slate-100">
                   {cols.map(c => <td key={c.id} className="px-3 py-2"><Skeleton className="h-4 w-full" /></td>)}
+                  {showStatus && <td className="px-3 py-2"><Skeleton className="h-4 w-16" /></td>}
                 </tr>
               ))
             ) : query.isError ? (
@@ -437,18 +481,20 @@ export function CardRelatedRecordsTable({
             ) : (
               (query.data?.records ?? []).map(rec => (
                 <tr key={rec.id} className="border-t border-slate-100" data-testid={`row-related-${field.fieldKey}-${rec.id}`}>
-                  {cols.map(c => (
-                    <td key={c.id} className={`max-w-[260px] px-3 py-2 align-top break-words ${NUMBER_TYPES.has(c.fieldType) ? "text-end tabular-nums" : ""}`}>
+                  {cols.map((c, ci) => (<Fragment key={c.id}>
+                    {showStatus && statusIndex === ci && statusTd(rec)}
+                    <td className={`max-w-[260px] px-3 py-2 align-top break-words ${NUMBER_TYPES.has(c.fieldType) ? "text-end tabular-nums" : ""}`}>
                       {editableCell(rec, c)}
                     </td>
-                  ))}
+                  </Fragment>))}
+                  {showStatus && statusIndex >= cols.length && statusTd(rec)}
                   {drafts.length > 0 && <td />}
                 </tr>
               ))
             )}
             {drafts.map(d => (
               <tr key={d.key} className="border-t border-dashed border-blue-200 bg-blue-50/40" data-testid={`row-related-draft-${field.fieldKey}-${d.key}`}>
-                {cols.map(c => {
+                {withStatusSlot(cols.map(c => {
                   const inDraft = draftCols.includes(c);
                   if (!inDraft) return <td key={c.id} className="px-3 py-1.5 text-xs text-slate-300">—</td>;
                   if (c.fieldType === "relation") {
@@ -477,7 +523,7 @@ export function CardRelatedRecordsTable({
                       />
                     </td>
                   );
-                })}
+                }), <td key="__status__" className="px-3 py-1.5 text-xs text-slate-300">—</td>)}
                 <td className="px-1 py-1.5 align-top">
                   <button type="button" className="rounded p-1.5 text-slate-400 hover:bg-white hover:text-red-500"
                     aria-label={t("cards.inlineRemoveRow", "Убрать строку")} data-testid={`button-remove-draft-${field.fieldKey}-${d.key}`}

@@ -46,7 +46,8 @@ router.put("/entities/:entityId/transfer-policy", requireAuth, requireAdmin("ent
         .innerJoin(entityRecordsTable, eq(entityRecordsTable.id, recordTransfersTable.sourceRecordId))
         .where(eq(entityRecordsTable.entityId, entityId)).limit(1);
       const previous = old.config as Record<string, unknown>;
-      if (used && ["lineRelationFieldKey", "quantityFieldKey", "targetEntityId", "targetLineEntityId", "targetParentFieldKey", "targetQuantityFieldKey"]
+      if (used && ["lineRelationFieldKey", "quantityFieldKey", "targetEntityId", "targetLineEntityId", "targetParentFieldKey", "targetQuantityFieldKey",
+        "intermediateEntityId", "intermediateSourceFieldKey", "intermediateNumberFieldKey", "targetNumberFieldKey"]
         .some(k => previous[k] !== (config as unknown as Record<string, unknown>)[k])) {
         throw new TransferError(409, "Cannot change quantity accounting or target entities after transfers exist");
       }
@@ -74,6 +75,11 @@ router.post("/records/:id/transfers", requireAuth, async (req, res) => {
   if (!body.success) { res.status(400).json({ error: body.error.message }); return; }
   const result = await performTransfer(req, numericId(req.params.id), body.data);
   if (!result.replay) {
+    for (const line of result.changedLines ?? []) {
+      await emitEvent({ eventName: EVENT_STATUS_CHANGED, entityId: line.entityId, recordId: line.id,
+        payload: { actorUserId: req.user!.userId, from: line.from, to: line.to, transferId: result.transferId } }, req.log);
+      await invalidateEntityTables(line.entityId);
+    }
     // Link-complete records are committed before automation/document generation.
     for (const record of result.created) {
       await applyPageFieldDefaults(record.entityId, record.id, req.log);

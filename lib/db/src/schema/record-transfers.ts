@@ -14,6 +14,7 @@ export const recordTransfersTable = pgTable("record_transfers", {
   documentSelections: jsonb("document_selections").$type<Record<string, number>>().notNull().default({}),
   sourceRecordId: integer("source_record_id").notNull().references(() => entityRecordsTable.id, { onDelete: "restrict" }),
   targetRecordId: integer("target_record_id").notNull().references(() => entityRecordsTable.id, { onDelete: "restrict" }),
+  intermediateRecordId: integer("intermediate_record_id").references(() => entityRecordsTable.id, { onDelete: "restrict" }),
   actorId: integer("actor_id").references(() => usersTable.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

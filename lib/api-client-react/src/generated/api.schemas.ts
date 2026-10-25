@@ -73,6 +73,10 @@ export type TransferConfigHeaderMappings = {[key: string]: string};
 
 export type TransferConfigLineMappings = {[key: string]: string};
 
+export type TransferConfigHeaderToLineMappings = {[key: string]: string};
+
+export type TransferConfigIntermediateMappings = {[key: string]: string};
+
 export interface TransferConfig {
   enabled: boolean;
   lineRelationFieldKey: string;
@@ -86,6 +90,14 @@ export interface TransferConfig {
   partialStatusId: number;
   headerMappings: TransferConfigHeaderMappings;
   lineMappings: TransferConfigLineMappings;
+  headerToLineMappings?: TransferConfigHeaderToLineMappings;
+  linePartialStatusId?: number;
+  lineFullStatusId?: number;
+  intermediateEntityId?: number;
+  intermediateSourceFieldKey?: string;
+  intermediateNumberFieldKey?: string;
+  targetNumberFieldKey?: string;
+  intermediateMappings?: TransferConfigIntermediateMappings;
 }
 
 export interface TransferPolicy {

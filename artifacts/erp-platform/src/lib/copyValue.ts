@@ -20,7 +20,7 @@ type FieldLike = {
 export const COPY_TEXT_TYPES = new Set(["text", "textarea", "email", "url", "phone"]);
 export const COPY_NUMBER_TYPES = new Set(["number", "percent"]);
 export const COPY_DEST_TYPES = new Set([
-  ...COPY_TEXT_TYPES, ...COPY_NUMBER_TYPES, "date", "datetime", "boolean",
+  ...COPY_TEXT_TYPES, ...COPY_NUMBER_TYPES, "date", "datetime", "boolean", "select",
 ]);
 
 export function readCopyConfig(field: FieldLike): CopyValueConfig | null {

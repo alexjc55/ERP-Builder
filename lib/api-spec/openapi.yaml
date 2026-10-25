@@ -5340,6 +5340,14 @@ components:
         partialStatusId: { type: integer }
         headerMappings: { type: object, additionalProperties: { type: string } }
         lineMappings: { type: object, additionalProperties: { type: string } }
+        headerToLineMappings: { type: object, additionalProperties: { type: string } }
+        linePartialStatusId: { type: integer }
+        lineFullStatusId: { type: integer }
+        intermediateEntityId: { type: integer }
+        intermediateSourceFieldKey: { type: string }
+        intermediateNumberFieldKey: { type: string }
+        targetNumberFieldKey: { type: string }
+        intermediateMappings: { type: object, additionalProperties: { type: string } }
     TransferPolicy:
       type: object
       required: [revision, config]

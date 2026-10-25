@@ -197,7 +197,15 @@ export const GetTransferPolicyResponse = zod.object({
   "transferStatusId": zod.number(),
   "partialStatusId": zod.number(),
   "headerMappings": zod.record(zod.string(), zod.string()),
-  "lineMappings": zod.record(zod.string(), zod.string())
+  "lineMappings": zod.record(zod.string(), zod.string()),
+  "headerToLineMappings": zod.record(zod.string(), zod.string()).optional(),
+  "linePartialStatusId": zod.number().optional(),
+  "lineFullStatusId": zod.number().optional(),
+  "intermediateEntityId": zod.number().optional(),
+  "intermediateSourceFieldKey": zod.string().optional(),
+  "intermediateNumberFieldKey": zod.string().optional(),
+  "targetNumberFieldKey": zod.string().optional(),
+  "intermediateMappings": zod.record(zod.string(), zod.string()).optional()
 }),zod.null()])
 })
 
@@ -224,7 +232,15 @@ export const UpdateTransferPolicyBody = zod.object({
   "transferStatusId": zod.number(),
   "partialStatusId": zod.number(),
   "headerMappings": zod.record(zod.string(), zod.string()),
-  "lineMappings": zod.record(zod.string(), zod.string())
+  "lineMappings": zod.record(zod.string(), zod.string()),
+  "headerToLineMappings": zod.record(zod.string(), zod.string()).optional(),
+  "linePartialStatusId": zod.number().optional(),
+  "lineFullStatusId": zod.number().optional(),
+  "intermediateEntityId": zod.number().optional(),
+  "intermediateSourceFieldKey": zod.string().optional(),
+  "intermediateNumberFieldKey": zod.string().optional(),
+  "targetNumberFieldKey": zod.string().optional(),
+  "intermediateMappings": zod.record(zod.string(), zod.string()).optional()
 }),zod.null()])
 })
 
@@ -246,7 +262,15 @@ export const UpdateTransferPolicyResponse = zod.object({
   "transferStatusId": zod.number(),
   "partialStatusId": zod.number(),
   "headerMappings": zod.record(zod.string(), zod.string()),
-  "lineMappings": zod.record(zod.string(), zod.string())
+  "lineMappings": zod.record(zod.string(), zod.string()),
+  "headerToLineMappings": zod.record(zod.string(), zod.string()).optional(),
+  "linePartialStatusId": zod.number().optional(),
+  "lineFullStatusId": zod.number().optional(),
+  "intermediateEntityId": zod.number().optional(),
+  "intermediateSourceFieldKey": zod.string().optional(),
+  "intermediateNumberFieldKey": zod.string().optional(),
+  "targetNumberFieldKey": zod.string().optional(),
+  "intermediateMappings": zod.record(zod.string(), zod.string()).optional()
 }),zod.null()])
 })
 

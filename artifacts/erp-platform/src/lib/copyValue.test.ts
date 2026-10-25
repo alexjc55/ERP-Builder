@@ -13,7 +13,8 @@ test("compatibility: same type, text family, number/percent only", () => {
   assert.ok(copySourceCompatible("date", "date"));
   assert.ok(!copySourceCompatible("number", "text"));
   assert.ok(!copySourceCompatible("date", "datetime"));
-  assert.ok(!copySourceCompatible("select", "select"));
+  assert.ok(copySourceCompatible("select", "select"));
+  assert.ok(!copySourceCompatible("select", "text"));
 });
 
 test("relation eligibility: single, entity-sourced only", () => {
