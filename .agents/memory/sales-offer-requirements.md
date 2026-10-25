@@ -1,3 +1,10 @@
+## Client and project selection
+
+CRM creation follows Client → Project: choose or create a client first, then choose only that client's projects or create a project for that client.
+
+**Why:** The user explicitly disallows an offer combining a client with somebody else's project.
+
+**How to apply:** Use the shared dependent-relation mechanism and its contextual quick-create and server validation, not CRM-specific picker code. Preserve this dependency in future CRM seeds and migrations.
 ---
 name: Sales offers and inline product entry
 description: User requirements for sales Kanban, client contacts, and catalog-based quote lines; architecture not yet approved.

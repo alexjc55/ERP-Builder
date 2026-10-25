@@ -28,7 +28,7 @@ try {
    await page.getByRole("menuitem").filter({hasText:"Передано в производство"}).click();
    const dialog=page.getByTestId("record-transfer-dialog");
    await dialog.waitFor();
-   await page.waitForFunction(()=>{const b=document.querySelector('[data-testid="button-transfer-submit"]') as HTMLButtonElement;return b&&!b.disabled;});
+   await page.locator('[data-testid="button-transfer-submit"]:enabled').waitFor();
    assert.equal(await page.getByTestId("transfer-file-choices").count(),0);
    assert.match(await page.getByTestId("button-transfer-submit").innerText(),/Вернуть|Restore|שחזור/);
    await page.screenshot({path:"/tmp/crm-restore-status.png",fullPage:true});

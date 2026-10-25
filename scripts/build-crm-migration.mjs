@@ -23,6 +23,7 @@ const migrations = [
   "configure-crm-supplementary.sql",
   "migrate-record-global-tags.sql",
   "migrate-crm-transfer-obsolete-flags.sql",
+  "migrate-crm-client-project-dependency.sql",
 ];
 const body = migrations.map(name => {
   const sql = readFileSync(resolve(root, "scripts", name), "utf8")
