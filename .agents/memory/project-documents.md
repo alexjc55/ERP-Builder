@@ -14,3 +14,9 @@ Shared documents belong to projects, never clients. Private documents belong to 
 Never silently widen a requested document scope. A project-root card offers shared creation only; the API rejects a private request instead of converting it to shared.
 
 **Why:** Treating the project itself as an implicit shared owner exposed documents despite the caller selecting private.
+
+CRM must have one document area for both uploaded and generated files, categorized by document type/tags. Do not duplicate ERP single-file inputs in CRM's production-preparation section.
+
+**Why:** The user reiterated that quotes, orders, production/painting orders, measurements, drawings, DWG and client project documentation all belong in the document area. Copying ERP input fields into CRM defeats the purpose of the agreed multi-file field.
+
+**How to apply:** Keep existing ERP file fields unchanged. Configure transfer-time selection from the permitted project/offer/order documents by type into those ERP fields, with explicit missing/ambiguous-file handling. Hiding duplicate CRM inputs alone is not a functional fix.
