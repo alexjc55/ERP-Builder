@@ -3,7 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, transferPoliciesTable as policies, recordTransfersTable, entityRecordsTable, entitiesTable } from "@workspace/db";
 import { CreateRecordTransferBody, UpdateTransferPolicyBody } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/auth";
-import { requireAdmin } from "../middlewares/permissions";
+import { requireAdmin, effectiveRecordPerm, getUserRoleIds, resolveFieldAccess } from "../middlewares/permissions";
 import { transferContext, transferDefinition, performTransfer, TransferError } from "../lib/record-transfers";
 import { activityAccess, ActivityError } from "../lib/activity-access";
 import { emitEvent, EVENT_RECORD_CREATED, EVENT_RECORD_UPDATED, EVENT_STATUS_CHANGED } from "../lib/events";
@@ -31,14 +31,27 @@ router.get("/records/:id/transfer-preview", requireAuth, async (req, res) => {
   const recordId = numericId(req.params.id);
   const context = await transferContext(req, recordId, req.query.pageId == null ? undefined : numericId(req.query.pageId));
   const receipts = await db.select().from(recordTransfersTable).where(eq(recordTransfersTable.sourceRecordId, recordId));
+  // Use actual business-number fields, never substitute internal record IDs.
+  const roles = await getUserRoleIds(req);
+  async function visibleNumber(access: NonNullable<Awaited<ReturnType<typeof activityAccess>>>, key?: string) {
+    const field = key ? access.fields.find(f => f.fieldKey === key)
+      : access.fields.find(f => f.fieldType === "auto_number");
+    if (!field) return null;
+    const rp = await effectiveRecordPerm(req, access.perms, access.entity.id, access.pageId ?? undefined);
+    if (resolveFieldAccess(field, access.perms, roles, access.entity.id, rp, access.pageId ?? undefined) === "hidden") return null;
+    const value = (access.record.valuesJson as Record<string, unknown>)[field.fieldKey];
+    return typeof value === "string" || typeof value === "number" ? String(value) : null;
+  }
+  const sourceNumber = await visibleNumber(context.access);
   const transfers = [];
   for (const receipt of receipts) {
     const target = await activityAccess(req, context.config.targetEntityId, receipt.targetRecordId);
     if (target) transfers.push({ id: receipt.id, targetRecordId: target.record.id,
+      targetNumber: await visibleNumber(target, context.config.targetNumberFieldKey),
       targetEntityId: target.entity.id, createdAt: receipt.createdAt.toISOString() });
   }
   const fileChoices=(await transferFiles(req,recordId,context.config,db,false,context.access.pageId??undefined)).map(g=>({...g,choices:g.choices.map(({key,name})=>({key,name}))}));
-  res.json({ recordId, version: context.record.version, policyRevision: context.policy.revision, lines: context.lines, transfers, fileChoices });
+  res.json({ recordId, sourceNumber, version: context.record.version, policyRevision: context.policy.revision, lines: context.lines, transfers, fileChoices });
 });
 router.post("/records/:id/transfers", requireAuth, async (req, res) => {
   const body = CreateRecordTransferBody.safeParse(req.body);

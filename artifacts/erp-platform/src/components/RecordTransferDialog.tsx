@@ -174,7 +174,7 @@ export function RecordTransferDialog({
         queryClient.invalidateQueries({ queryKey: ["card-related-table"] });
         queryClient.invalidateQueries({ predicate: q => typeof q.queryKey[0] === "string" && (q.queryKey[0] as string).startsWith("/api/records/") });
         void invalidateEntityActivity(queryClient, entityId);
-        toast({ title: restoreOnly ? restoreText : result.partial ? s.successPartial : s.successFull, description: `#${result.targetRecordId}` });
+        toast({ title: restoreOnly ? restoreText : result.partial ? s.successPartial : s.successFull });
         onTransferred?.(result);
         onClose();
       },
@@ -195,10 +195,10 @@ export function RecordTransferDialog({
 
   const busy = create.isPending;
   const ids = lang === "he"
-    ? { source: "מזהה רשומת מקור", operation: "מזהה העברה", target: "מזהה רשומה שנוצרה" }
+    ? { source: "מסמך מקור", target: "מסמך שנוצר", unavailable: "המספר אינו זמין" }
     : lang === "en"
-    ? { source: "Source record ID", operation: "Transfer ID", target: "Created record ID" }
-    : { source: "ID исходной записи", operation: "ID переноса", target: "ID созданной записи" };
+    ? { source: "Source document", target: "Created document", unavailable: "Number unavailable" }
+    : { source: "Исходный документ", target: "Созданный документ", unavailable: "Номер недоступен" };
   const fileStr = lang === "en"
     ? { title: "Files to carry over", missing: "Choose a file for required fields", choose: "Choose a file or explicitly skip", none: "Do not transfer", pick: "Choose a file", required: "required", empty: "No files available" }
     : lang === "he"
@@ -217,11 +217,8 @@ export function RecordTransferDialog({
             <DialogDescription>{s.dialogDesc}</DialogDescription>
           </DialogHeader>
           {data && (
-            <div className="mt-3 flex flex-wrap gap-2 text-xs" data-testid="transfer-preview-meta">
-              <span className="rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-600">{ids.source}: <b className="font-mono text-slate-800">{recordId}</b></span>
-              <span className="rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-600">{s.version} <b className="font-mono text-slate-800" data-testid="text-transfer-version">{data.version}</b></span>
-              <span className="rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-600">{s.policyRevision} <b className="font-mono text-slate-800" data-testid="text-transfer-policy-revision">{data.policyRevision}</b></span>
-              <span className="rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-600">{s.previousTransfers} <b className="font-mono text-slate-800">{data.transfers.length}</b></span>
+            <div className="mt-3 text-sm text-slate-700" data-testid="transfer-source-number">
+              {ids.source}: <b>{data.sourceNumber || ids.unavailable}</b>
             </div>
           )}
         </div>
@@ -312,7 +309,7 @@ export function RecordTransferDialog({
                 <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-xs" data-testid="list-previous-transfers">
                   {data.transfers.map(tr => (
                     <li key={tr.id} className="flex items-center justify-between px-3 py-1.5">
-                      <span className="text-slate-700">{ids.operation}: {tr.id} → {ids.target}: {tr.targetRecordId}</span>
+                      <span className="text-slate-700">{data.sourceNumber || ids.unavailable} → {ids.target}: <b>{tr.targetNumber || ids.unavailable}</b></span>
                       <span className="text-slate-400">{new Date(tr.createdAt).toLocaleString(lang === "he" ? "he-IL" : lang === "en" ? "en-GB" : "ru-RU")}</span>
                     </li>
                   ))}

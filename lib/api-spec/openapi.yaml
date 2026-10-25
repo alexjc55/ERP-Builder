@@ -5382,6 +5382,7 @@ components:
       type: object
       required: [recordId, version, policyRevision, lines, transfers]
       properties:
+        sourceNumber: { type: string, nullable: true }
         recordId: { type: integer }
         version: { type: integer }
         policyRevision: { type: integer }
@@ -5409,6 +5410,7 @@ components:
             type: object
             required: [id, targetRecordId, targetEntityId, createdAt]
             properties:
+              targetNumber: { type: string, nullable: true }
               id: { type: integer }
               targetRecordId: { type: integer }
               targetEntityId: { type: integer }

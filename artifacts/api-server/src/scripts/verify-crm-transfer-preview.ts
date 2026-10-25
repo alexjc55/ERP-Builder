@@ -12,10 +12,17 @@ try {
  const token=signToken({userId:admin.id,roleId:admin.roleId,sessionVersion:admin.sessionVersion});
  const records=await db.select({id:entityRecordsTable.id}).from(entityRecordsTable).where(eq(entityRecordsTable.entityId,entity.id));
  assert.ok(records.length);
+ let expectedSource="", expectedTarget="";
  for(const record of records) {
    const response=await fetch(`http://localhost:8080/api/records/${record.id}/transfer-preview`,{headers:{authorization:`Bearer ${token}`}});
    const body=await response.json();
    assert.equal(response.status,200,`Record ${record.id}: ${JSON.stringify(body)}`);
+   if(record.id===9476){
+     assert.ok(body.sourceNumber);
+     assert.ok(body.transfers[0]?.targetNumber);
+     expectedSource=body.sourceNumber;
+     expectedTarget=body.transfers[0].targetNumber;
+   }
    console.log(`Transfer preview ${record.id}: OK`);
  }
  // Existing development fixture: open the dialog but never submit a business mutation.
@@ -39,7 +46,10 @@ try {
    assert.ok(await scroller.evaluate(el=>el.scrollHeight>el.clientHeight),"Content must scroll on short viewport");
    await scroller.evaluate(el=>{el.scrollTop=el.scrollHeight;});
    assert.ok(await scroller.evaluate(el=>el.scrollTop>0));
-   assert.match(await page.getByTestId("list-previous-transfers").innerText(),/ID|מזהה/);
+   assert.ok((await page.getByTestId("list-previous-transfers").innerText()).includes(expectedSource));
+   assert.ok((await page.getByTestId("list-previous-transfers").innerText()).includes(expectedTarget));
+   assert.equal(await page.getByTestId("transfer-preview-meta").count(),0);
+   assert.ok((await page.getByTestId("transfer-source-number").innerText()).includes(expectedSource));
    await page.screenshot({path:"/tmp/crm-transfer-scroll.png"});
    await page.getByTestId("button-transfer-cancel").click();
    console.log("Partial transfer: short-screen scrolling and visible footer verified without mutations.");

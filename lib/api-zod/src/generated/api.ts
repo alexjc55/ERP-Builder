@@ -305,6 +305,7 @@ export const GetTransferPreviewQueryParams = zod.object({
 })
 
 export const GetTransferPreviewResponse = zod.object({
+  "sourceNumber": zod.string().nullish(),
   "recordId": zod.number(),
   "version": zod.number(),
   "policyRevision": zod.number(),
@@ -325,6 +326,7 @@ export const GetTransferPreviewResponse = zod.object({
   "remaining": zod.number()
 })),
   "transfers": zod.array(zod.object({
+  "targetNumber": zod.string().nullish(),
   "id": zod.number(),
   "targetRecordId": zod.number(),
   "targetEntityId": zod.number(),

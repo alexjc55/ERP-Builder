@@ -135,6 +135,7 @@ export type TransferPreviewFileChoicesItem = {
 };
 
 export type TransferPreviewTransfersItem = {
+  targetNumber?: string | null;
   id: number;
   targetRecordId: number;
   targetEntityId: number;
@@ -142,6 +143,7 @@ export type TransferPreviewTransfersItem = {
 };
 
 export interface TransferPreview {
+  sourceNumber?: string | null;
   recordId: number;
   version: number;
   policyRevision: number;

@@ -10,6 +10,7 @@ import type { TransferPreviewFileChoicesItem } from './transferPreviewFileChoice
 import type { TransferPreviewTransfersItem } from './transferPreviewTransfersItem';
 
 export interface TransferPreview {
+  sourceNumber?: string | null;
   recordId: number;
   version: number;
   policyRevision: number;

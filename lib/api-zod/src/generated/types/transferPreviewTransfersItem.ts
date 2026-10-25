@@ -7,6 +7,7 @@
  */
 
 export type TransferPreviewTransfersItem = {
+  targetNumber?: string | null;
   id: number;
   targetRecordId: number;
   targetEntityId: number;

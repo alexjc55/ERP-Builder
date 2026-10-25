@@ -29,6 +29,12 @@ Automatic numbering and VAT defaults need database guards as well as UI settings
 
 **How to apply:** Project stored values onto current field definitions before applying and validating workflow actions; retain historical values when persisting the transition. Do not weaken input validation globally.
 
+**Rule:** The transfer dialog and history show business quote/order numbers, not record IDs, receipt IDs, record versions or policy revisions.
+
+**Why:** The user explicitly rejected explanatory labels for internal IDs: operators need to identify which quote produced which order, not troubleshoot internal identifiers.
+
+**How to apply:** Resolve numbers from configured fields under field/record permissions. Keep concurrency tokens internal; never substitute an internal ID when a business number is unavailable.
+
 **Why:** Automations and imports are independent write surfaces; new tax defaults must never rewrite historical VAT.
 
 **How to apply:** Deploy the SQL trigger migrations alongside schema changes. The generic operations are opt-in: do not enable them on imported production entities without configuring compatible relations, fields, permissions and transitions.
