@@ -24,15 +24,24 @@ try {
    const page=await browser.newPage({viewport:{width:1440,height:1000}});
    await page.addInitScript(t=>localStorage.setItem("erp_token",t),token);
    await page.goto("http://localhost:80/crm-design");
-   await page.getByTestId("button-actions-kanban-9479").click();
-   await page.getByRole("menuitem").filter({hasText:"Передано в производство"}).click();
    const dialog=page.getByTestId("record-transfer-dialog");
+   await page.setViewportSize({width:1000,height:650});
+   await page.getByTestId("button-actions-kanban-9476").click();
+   await page.getByRole("menuitem").filter({hasText:"Передано в производство"}).click();
    await dialog.waitFor();
-   await page.locator('[data-testid="button-transfer-submit"]:enabled').waitFor();
-   assert.equal(await page.getByTestId("transfer-file-choices").count(),0);
-   assert.match(await page.getByTestId("button-transfer-submit").innerText(),/Вернуть|Restore|שחזור/);
-   await page.screenshot({path:"/tmp/crm-restore-status.png",fullPage:true});
+   await page.getByTestId("transfer-file-choices").waitFor();
+   await page.waitForTimeout(350);
+   const bounds=await dialog.boundingBox();
+   const submitBounds=await page.getByTestId("button-transfer-submit").boundingBox();
+   assert.ok(bounds && bounds.y>=0 && bounds.y+bounds.height<=650);
+   assert.ok(submitBounds && submitBounds.y>=0 && submitBounds.y+submitBounds.height<=650);
+   const scroller=page.getByTestId("transfer-scroll-content");
+   assert.ok(await scroller.evaluate(el=>el.scrollHeight>el.clientHeight),"Content must scroll on short viewport");
+   await scroller.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+   assert.ok(await scroller.evaluate(el=>el.scrollTop>0));
+   assert.match(await page.getByTestId("list-previous-transfers").innerText(),/ID|מזהה/);
+   await page.screenshot({path:"/tmp/crm-transfer-scroll.png"});
    await page.getByTestId("button-transfer-cancel").click();
-   console.log("Fully transferred card: restoration button enabled, file inputs hidden; cancelled without modifying data.");
+   console.log("Partial transfer: short-screen scrolling and visible footer verified without mutations.");
  } finally {await browser.close();}
 } finally {await pool.end();}

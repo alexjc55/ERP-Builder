@@ -194,6 +194,11 @@ export function RecordTransferDialog({
   };
 
   const busy = create.isPending;
+  const ids = lang === "he"
+    ? { source: "מזהה רשומת מקור", operation: "מזהה העברה", target: "מזהה רשומה שנוצרה" }
+    : lang === "en"
+    ? { source: "Source record ID", operation: "Transfer ID", target: "Created record ID" }
+    : { source: "ID исходной записи", operation: "ID переноса", target: "ID созданной записи" };
   const fileStr = lang === "en"
     ? { title: "Files to carry over", missing: "Choose a file for required fields", choose: "Choose a file or explicitly skip", none: "Do not transfer", pick: "Choose a file", required: "required", empty: "No files available" }
     : lang === "he"
@@ -201,18 +206,19 @@ export function RecordTransferDialog({
     : { title: "Файлы для переноса", missing: "Выберите файл для обязательных полей", choose: "Выберите файл или явно пропустите", none: "Не переносить", pick: "Выберите файл", required: "обязательно", empty: "Нет доступных файлов" };
   return (
     <Dialog open={open} onOpenChange={o => { if (!o && !busy) onClose(); }}>
-      <DialogContent className="max-w-3xl p-0 gap-0 overflow-hidden" data-testid="record-transfer-dialog">
-        <div className="px-6 pt-6 pb-4 border-b border-slate-100 bg-gradient-to-b from-sky-50/70 to-transparent">
+      <DialogContent className="flex flex-col w-[calc(100vw-2rem)] max-w-3xl max-h-[calc(100dvh-2rem)] p-0 gap-0 overflow-hidden" data-testid="record-transfer-dialog">
+        <div className="shrink-0 px-6 pt-6 pb-4 border-b border-slate-100 bg-gradient-to-b from-sky-50/70 to-transparent">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-slate-800">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-sky-600 text-white"><ArrowRightLeft className="h-4 w-4" /></span>
               {s.dialogTitle}
-              {recordLabel && <span className="text-slate-400 font-normal truncate">· {recordLabel}</span>}
+              {recordLabel && !/^#\d+$/.test(recordLabel.trim()) && <span className="text-slate-400 font-normal truncate">· {recordLabel}</span>}
             </DialogTitle>
             <DialogDescription>{s.dialogDesc}</DialogDescription>
           </DialogHeader>
           {data && (
             <div className="mt-3 flex flex-wrap gap-2 text-xs" data-testid="transfer-preview-meta">
+              <span className="rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-600">{ids.source}: <b className="font-mono text-slate-800">{recordId}</b></span>
               <span className="rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-600">{s.version} <b className="font-mono text-slate-800" data-testid="text-transfer-version">{data.version}</b></span>
               <span className="rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-600">{s.policyRevision} <b className="font-mono text-slate-800" data-testid="text-transfer-policy-revision">{data.policyRevision}</b></span>
               <span className="rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-600">{s.previousTransfers} <b className="font-mono text-slate-800">{data.transfers.length}</b></span>
@@ -220,7 +226,7 @@ export function RecordTransferDialog({
           )}
         </div>
 
-        <div className="max-h-[60vh] overflow-y-auto px-6 py-4 space-y-4">
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-6 py-4 space-y-4" data-testid="transfer-scroll-content">
           {banner && (
             <div role="alert" data-testid={`transfer-banner-${banner.kind}`} className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-sm ${banner.kind === "network" ? "border-amber-200 bg-amber-50 text-amber-800" : banner.kind === "conflict" ? "border-orange-200 bg-orange-50 text-orange-800" : "border-red-200 bg-red-50 text-red-700"}`}>
               {banner.kind === "network" ? <WifiOff className="h-4 w-4 mt-0.5 shrink-0" /> : <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />}
@@ -306,7 +312,7 @@ export function RecordTransferDialog({
                 <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-xs" data-testid="list-previous-transfers">
                   {data.transfers.map(tr => (
                     <li key={tr.id} className="flex items-center justify-between px-3 py-1.5">
-                      <span className="font-mono text-slate-700">#{tr.id} → {s.record} #{tr.targetRecordId}</span>
+                      <span className="text-slate-700">{ids.operation}: {tr.id} → {ids.target}: {tr.targetRecordId}</span>
                       <span className="text-slate-400">{new Date(tr.createdAt).toLocaleString(lang === "he" ? "he-IL" : lang === "en" ? "en-GB" : "ru-RU")}</span>
                     </li>
                   ))}
@@ -379,7 +385,7 @@ export function RecordTransferDialog({
           </div>
         )}
 
-        <DialogFooter className="px-6 py-4 border-t border-slate-100 bg-slate-50/60">
+        <DialogFooter className="shrink-0 px-6 py-4 border-t border-slate-100 bg-slate-50/60">
           <Button variant="outline" onClick={onClose} disabled={busy} data-testid="button-transfer-cancel">{s.cancel}</Button>
           <Button
             className="bg-sky-600 hover:bg-sky-700 min-w-[120px]"
