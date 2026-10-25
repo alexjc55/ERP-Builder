@@ -11664,6 +11664,10 @@ function RecordFormBody({
     if (block.kind === "field" || field.fieldType !== "relation") return renderField(field, { label });
     const relVal = relByField.get(field.fieldKey);
     const multiple = field.relationConfigJson?.selectionMode === "multiple";
+    const sectionTitle = cardLayout?.tabs.flatMap(tab => tab.sections)
+      .find(section => section.blocks.some(b => b.id === block.id))?.title;
+    const duplicateSectionLabel = !!sectionTitle &&
+      ml(sectionTitle).trim() === (label ?? ml(field.nameJson)).trim();
     const ids = mode === "edit"
       ? relVal?.linkedRecordIds ?? (relVal?.linkedRecordId != null ? [relVal.linkedRecordId] : [])
       : multiple ? relationDraftIds(form[field.fieldKey])
@@ -11673,11 +11677,11 @@ function RecordFormBody({
         {/* Existing record: the table below is the relation's editor (rows carry
             the back-reference), so the parent-side Add/link picker is redundant.
             Create mode keeps it: linking existing rows before the first save. */}
-        {mode === "edit" ? (
+        {mode === "edit" ? (duplicateSectionLabel ? null : (
           <div className="text-sm font-medium text-slate-700" data-testid={`label-related-${field.fieldKey}`}>
             {label ?? ml(field.nameJson)}
           </div>
-        ) : renderField(field, {
+        )) : renderField(field, {
           label,
           suppressQuickCreate: mode === "create",
           pickerTrigger: multiple ? (
