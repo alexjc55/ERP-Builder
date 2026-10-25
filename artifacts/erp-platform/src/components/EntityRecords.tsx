@@ -1,5 +1,6 @@
 import { memo, useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, useId, useContext, createContext, Fragment, cloneElement, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { resolveDataDirection, type DataDirection } from "@/lib/dataDirection";
+import { DataDirectionContext, DataDirectionContent } from "./DataDirectionContent";
 import { LatestActivityValue } from "./activity/LatestActivityValue";
 import { CellCollabTooltip } from "./CellCollabTooltip";
 import { sameAggregateTopology } from "@/lib/aggregateSnapshot";
@@ -274,20 +275,6 @@ const EMPTY_USER_OPTIONS: UserOption[] = [];
 
 // Context survives React portals, unlike inherited DOM direction. The direction
 // belongs to content only: never place it on td/th (logical sticky offsets).
-const DataDirectionContext = createContext<DataDirection | undefined>(undefined);
-function DataDirectionContent({ direction, children, className }: {
-  direction: DataDirection;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <DataDirectionContext.Provider value={direction}>
-      <div dir={direction} style={{ textAlign: "start" }} className={cn("min-w-0", className)}>
-        {children}
-      </div>
-    </DataDirectionContext.Provider>
-  );
-}
 
 // Only commands may use the latest committed closure. Render inputs (including
 // permissions, projections and translations) are ordinary compared props below.
@@ -11703,6 +11690,7 @@ function RecordFormBody({
         )}
         <CardRelatedRecordsTable
           entityId={entityId}
+          pageId={pageId}
           field={field}
           relatedEntityIdHint={relColMetaMap.get(field.fieldKey)?.relatedEntityId}
           ids={ids}

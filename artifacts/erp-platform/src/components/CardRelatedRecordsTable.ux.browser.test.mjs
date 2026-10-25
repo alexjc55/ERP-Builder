@@ -18,7 +18,7 @@ test("related table UX: select inline edit, resizable persisted widths, wrapping
     f(2, "line_no", "auto_number", { configJson: { numbering: { prefix: "L" } } }),
     f(3, "description", "text"),
     f(4, "qty", "number", { isRequired: true }),
-    f(5, "product", "relation", { relationConfigJson: { relationId: 9 } }),
+    f(5, "product", "relation", { textDirection: "rtl", relationConfigJson: { relationId: 9 } }),
     f(6, "unit", "select", { nameJson: { ru: "Единица измерения товара" }, optionsJson: [{ value: "pcs", labelJson: { ru: "шт" } }, { value: "m", labelJson: { ru: "метр" } }] }),
     f(7, "location", "text"),
   ];
@@ -88,6 +88,8 @@ test("related table UX: select inline edit, resizable persisted widths, wrapping
     await page.evaluate(() => { localStorage.removeItem("erp:related-colwidths:1:1:lines"); window.renderTable(); });
     await page.getByTestId("row-related-lines-101").waitFor({ timeout: 15000 });
     // Select: localized label shown, stable value stored, CAS kept.
+    assert.equal(await page.getByTestId("cell-related-lines-101-product").locator("[dir]").first().getAttribute("dir"), "rtl");
+    assert.equal(await page.getByTestId("cell-related-lines-101-location").locator("[dir]").first().getAttribute("dir"), "ltr");
     assert.equal(await page.getByTestId("button-edit-related-cell-lines-101-unit").innerText(), "шт");
     await page.getByTestId("button-edit-related-cell-lines-101-unit").click();
     const sel = page.getByTestId("select-related-cell-lines-101-unit");

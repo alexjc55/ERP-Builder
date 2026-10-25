@@ -1,8 +1,14 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { normalizeSelectOptions } from "@/lib/selectOptions";
+import { DataDirectionContent } from "./DataDirectionContent";
+import { resolveDataDirection, type DataDirection } from "@/lib/dataDirection";
+import type { ComponentProps } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getRecord,
+  useGetSettings,
+  useGetPage,
+  getGetPageQueryKey,
   updateRecord,
   getEntityRelatedValues,
   useListEntityFields,
@@ -23,7 +29,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
-import { useML, useT } from "@/lib/i18n";
+import { useML, useT, useLang } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { isAutoNumberField } from "@/lib/numberingVat";
 import { useRelationValueCopy } from "./RelationValueCopy";
@@ -32,6 +38,9 @@ import { copiedValuesToStored, isFilledValue, type CopiedFormValue } from "@/lib
 
 /** Scalar types the inline grid edits with a plain input. Everything else stays read-only here. */
 const TEXT_TYPES = new Set(["text", "textarea", "email", "url", "phone"]);
+function FieldCell({ direction, children, ...props }: ComponentProps<"td"> & { direction: DataDirection }) {
+  return <td {...props}><DataDirectionContent direction={direction}>{children}</DataDirectionContent></td>;
+}
 const NUMBER_TYPES = new Set(["number", "percent"]);
 /** Single-choice option fields: stored value is the option's stable `value`, never its label. */
 const SELECT_TYPES = new Set(["select"]);
@@ -131,10 +140,11 @@ function errText(e: unknown): string | undefined {
  * required unsupported field disables inline adding (use the full form).
  */
 export function CardRelatedRecordsTable({
-  entityId, field, relatedEntityIdHint, ids, columns, renderValue, refreshKey = 0,
+  entityId, pageId, field, relatedEntityIdHint, ids, columns, renderValue, refreshKey = 0,
   editable = false, parentRecordId = null, onChanged, renderRelationDraftInput, renderRelationRowEditor,
 }: {
   entityId: number;
+  pageId?: number;
   field: Field;
   relatedEntityIdHint?: number;
   ids: number[];
@@ -153,6 +163,10 @@ export function CardRelatedRecordsTable({
 }) {
   const t = useT();
   const ml = useML();
+  const { lang } = useLang();
+  const { data: settings } = useGetSettings();
+  const { data: page } = useGetPage(pageId ?? 0, { query: { queryKey: getGetPageQueryKey(pageId ?? 0), enabled: pageId != null } });
+  const contentDirection = (c: Field) => resolveDataDirection(c.textDirection, page?.textDirection, settings?.textDirection, lang);
   const { toast } = useToast();
   const { fieldAccess, canRecord, user } = useAuth();
   const { data: relations = [] } = useListEntityRelations(entityId);
@@ -638,10 +652,10 @@ export function CardRelatedRecordsTable({
                 <tr key={rec.id} className="border-t border-slate-100" data-testid={`row-related-${field.fieldKey}-${rec.id}`}>
                   {cols.map((c, ci) => (<Fragment key={c.id}>
                     {showStatus && statusIndex === ci && statusTd(rec)}
-                    <td className={`px-3 py-2 align-top ${WRAP} ${NUMBER_TYPES.has(c.fieldType) ? "text-end tabular-nums" : ""}`}
+                    <FieldCell direction={contentDirection(c)} className={`px-3 py-2 align-top ${WRAP} ${NUMBER_TYPES.has(c.fieldType) ? "text-end tabular-nums" : ""}`}
                       style={colStyle(c.fieldKey)} data-testid={`cell-related-${field.fieldKey}-${rec.id}-${c.fieldKey}`}>
                       {editableCell(rec, c)}
-                    </td>
+                    </FieldCell>
                   </Fragment>))}
                   {showStatus && statusIndex >= cols.length && statusTd(rec)}
                   {drafts.length > 0 && <td />}
@@ -656,26 +670,26 @@ export function CardRelatedRecordsTable({
                   if (c.fieldType === "relation") {
                     const v = d.values[c.fieldKey];
                     return (
-                      <td key={c.id} className="min-w-[140px] px-2 py-1.5 align-top" style={colStyle(c.fieldKey)} data-testid={`cell-related-draft-${field.fieldKey}-${d.key}-${c.fieldKey}`}>
+                      <FieldCell direction={contentDirection(c)} key={c.id} className="min-w-[140px] px-2 py-1.5 align-top" style={colStyle(c.fieldKey)} data-testid={`cell-related-draft-${field.fieldKey}-${d.key}-${c.fieldKey}`}>
                         {renderRelationDraftInput?.({ entityId: relatedEntityId, field: c, value: typeof v === "number" ? v : null,
                           onChange: id => selectDraftRelation(d.key, c, id) })}
-                      </td>
+                      </FieldCell>
                     );
                   }
                   if (SELECT_TYPES.has(c.fieldType)) {
                     const v = d.values[c.fieldKey];
                     return (
-                      <td key={c.id} className="px-2 py-1.5 align-top" style={colStyle(c.fieldKey)}>
+                      <FieldCell direction={contentDirection(c)} key={c.id} className="px-2 py-1.5 align-top" style={colStyle(c.fieldKey)}>
                         {renderOptionSelect(c, v == null ? "" : String(v), nv => setDraftValue(d.key, c.fieldKey, nv), {
                           autoFocus: focusKey === `${d.key}:${c.fieldKey}`,
                           testId: `select-related-draft-${field.fieldKey}-${d.key}-${c.fieldKey}`,
                         })}
-                      </td>
+                      </FieldCell>
                     );
                   }
                   const numeric = NUMBER_TYPES.has(c.fieldType);
                   return (
-                    <td key={c.id} className="min-w-[90px] px-2 py-1.5 align-top" style={colStyle(c.fieldKey)}>
+                    <FieldCell direction={contentDirection(c)} key={c.id} className="min-w-[90px] px-2 py-1.5 align-top" style={colStyle(c.fieldKey)}>
                       <Input
                         autoFocus={focusKey === `${d.key}:${c.fieldKey}`}
                         value={d.values[c.fieldKey] == null ? "" : String(d.values[c.fieldKey])}
@@ -688,7 +702,7 @@ export function CardRelatedRecordsTable({
                         onChange={e => setDraftValue(d.key, c.fieldKey, e.target.value)}
                         onKeyDown={e => onDraftKey(e, d)}
                       />
-                    </td>
+                    </FieldCell>
                   );
                 }), <td key="__status__" className="px-3 py-1.5 text-xs text-slate-300">—</td>)}
                 <td className="px-1 py-1.5 align-top">
