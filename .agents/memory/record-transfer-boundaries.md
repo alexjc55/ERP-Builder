@@ -23,6 +23,12 @@ Automatic numbering and VAT defaults need database guards as well as UI settings
 
 **How to apply:** Recheck quantities and permissions under the same transfer locks; preserve history and realtime updates, but do not rerun status-change business automations for this corrective restoration. Actual cancellation needs an explicit reversal process.
 
+**Rule:** Status-only transitions tolerate and preserve historical JSON values whose field definitions were removed. Unknown keys newly introduced by workflow actions must still fail validation.
+
+**Why:** Removing a CRM field definition does not necessarily erase its stored values; treating those values as new input blocks otherwise valid transfers and status restoration.
+
+**How to apply:** Project stored values onto current field definitions before applying and validating workflow actions; retain historical values when persisting the transition. Do not weaken input validation globally.
+
 **Why:** Automations and imports are independent write surfaces; new tax defaults must never rewrite historical VAT.
 
 **How to apply:** Deploy the SQL trigger migrations alongside schema changes. The generic operations are opt-in: do not enable them on imported production entities without configuring compatible relations, fields, permissions and transitions.

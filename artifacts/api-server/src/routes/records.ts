@@ -1462,7 +1462,11 @@ export async function applyMappedStatusTransition(args: {
     .limit(1);
   if (!target) throw new MappedStatusTransitionError(400, "Mapped status does not belong to this entity");
   const beforeValues = (record.valuesJson as Record<string, unknown>) ?? {};
-  let afterValues = { ...beforeValues };
+  // Deleted field definitions can leave historical values in stored JSON.
+  // Validate current fields only, before applying workflow actions so actions
+  // targeting unknown fields still fail rather than being silently discarded.
+  const currentKeys = new Set(fields.map(field => field.fieldKey));
+  let afterValues = Object.fromEntries(Object.entries(beforeValues).filter(([key]) => currentKeys.has(key)));
   if (record.statusId != null && !permissions.superAdmin) {
     const transitions = await tx
       .select()
@@ -1529,7 +1533,8 @@ export async function applyMappedStatusTransition(args: {
   const [updated] = await tx
     .update(entityRecordsTable)
     .set({
-      valuesJson: afterValues,
+      // A status transition must not erase historical values of removed fields.
+      valuesJson: { ...beforeValues, ...afterValues },
       statusId: targetStatusId,
       statusChangedAt: now,
       archiveExempt: false,

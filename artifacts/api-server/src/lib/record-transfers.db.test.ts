@@ -46,8 +46,8 @@ test("transfer creates linked order/items atomically, preserves original quantit
     const [initial, partial, done] = await db.insert(entityStatusesTable).values(["initial", "partial", "done"].map((statusKey, sortOrder) =>
       ({ entityId: offer.id, statusKey, nameJson: {}, sortOrder }))).returning();
     const [source, sourceLine] = await db.insert(entityRecordsTable).values([
-      { entityId: offer.id, valuesJson: { title: "Offer" }, statusId: initial.id },
-      { entityId: line.id, valuesJson: { title: "Railing", qty: 10 } },
+      { entityId: offer.id, valuesJson: { title: "Offer", supplementary: true }, statusId: initial.id },
+      { entityId: line.id, valuesJson: { title: "Railing", qty: 10, removed_field: "historical" } },
     ]).returning();
     await db.insert(recordLinksTable).values({ relationId: lineRelation.id, relationType: "one_to_many", sourceRecordId: source.id, targetRecordId: sourceLine.id });
     const config = {
@@ -92,6 +92,8 @@ test("transfer creates linked order/items atomically, preserves original quantit
     const beforeRestore=(await db.select().from(entityRecordsTable)).length;
     const restored=await performTransfer(req,source.id,{...input,requestKey:"restore-complete-fixture",expectedVersion:movedBack.record.version,restoreStatusOnly:true,lines:[]});
     assert.equal(restored.source.statusId,done.id);
+    assert.equal((restored.source.valuesJson as Record<string,unknown>).supplementary,true,
+      "Restoring status must tolerate and preserve stored values of deleted fields");
     assert.equal(restored.created.length,0);
     assert.equal((await db.select().from(recordTransfersTable)).length,3);
     assert.equal((await db.select().from(entityRecordsTable)).length,beforeRestore);
