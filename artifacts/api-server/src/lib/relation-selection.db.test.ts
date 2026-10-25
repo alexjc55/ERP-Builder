@@ -33,9 +33,21 @@ test("dependent selection persists >50 members; invalid/unauthorized/stale write
     // Deliberately identical labels: identity is exclusively the normalized ID.
     const parents = await db.insert(entityRecordsTable).values([1, 2].map(() => ({ entityId: parent!.id, valuesJson: { name: "same label" } }))).returning();
     const [record] = await db.insert(entityRecordsTable).values({ entityId: base!.id }).returning();
-    const members = await db.insert(entityRecordsTable).values(Array.from({ length: 62 }, () => ({ entityId: member!.id }))).returning();
+    const members = await db.insert(entityRecordsTable).values(Array.from({ length: 62 }, (_, i) => ({
+      entityId: member!.id, valuesJson: { name: `Product ${String(i).padStart(3, "0")}` },
+    }))).returning();
     assert.equal((await loadCandidateRows(member!.id, "name", null, [eq(entityRecordsTable.entityId, member!.id)], undefined)).length, 50);
     assert.equal((await loadCandidateRows(member!.id, "name", null, [eq(entityRecordsTable.entityId, member!.id)], undefined, true)).length, 62);
+    await db.update(entitiesTable).set({ defaultSortJson: [{ field: "name", direction: "asc" }] }).where(eq(entitiesTable.id, member!.id));
+    const ordered = await loadCandidateRows(member!.id, "name", null, [eq(entityRecordsTable.entityId, member!.id)], undefined);
+    assert.equal(ordered[0]!.label, "Product 000");
+    assert.equal(ordered[49]!.label, "Product 049", "Sorting must happen before limiting to 50");
+    const hiddenSort = await loadCandidateRows(member!.id, "name", null, [eq(entityRecordsTable.entityId, member!.id)], undefined, false, () => false);
+    assert.equal(hiddenSort[0]!.id, members[61]!.id, "Hidden fields must not influence candidate ordering");
+    await db.update(entitiesTable).set({ defaultSortJson: [{ field: "name", direction: "desc" }] }).where(eq(entitiesTable.id, member!.id));
+    const searched = await loadCandidateRows(member!.id, "name", null, [eq(entityRecordsTable.entityId, member!.id)], "Product 00");
+    assert.equal(searched[0]!.label, "Product 009");
+    assert.equal(searched.at(-1)!.label, "Product 000");
     await db.insert(recordLinksTable).values(members.map((m, i) => ({ relationId: memberParent!.id, relationType: memberParent!.relationType, sourceRecordId: m.id, targetRecordId: parents[i === 61 ? 1 : 0]!.id })));
     const parentWrite = await replaceSingleRelationLink({ entityId: base!.id, baseRecordId: record!.id, relationId: baseParent!.id, direction: "source", linkedRecordId: parents[0]!.id });
     assert.equal(parentWrite.ok, true);

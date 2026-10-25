@@ -47,7 +47,7 @@ import {
 } from "../middlewares/permissions";
 import { ownScopeWhere, isRecordOwned } from "./own-scope";
 import { pageStatusChangeAllowed } from "../lib/page-status-scope";
-import { PAGE_REF_SOURCE_TYPES, loadPageRefSource } from "./record-query";
+import { PAGE_REF_SOURCE_TYPES, loadPageRefSource, buildRecordQuery } from "./record-query";
 import {
   applyMappedStatusTransition,
   validateFileValue,
@@ -3506,7 +3506,21 @@ export async function loadCandidateRows(
   conds: SQL[],
   q: string | undefined,
   all = false,
+  canSortField: (field: EntityField) => boolean = () => true,
 ): Promise<{ id: number; label: string }[]> {
+  const [entity] = await db.select({ sorts: entitiesTable.defaultSortJson }).from(entitiesTable)
+    .where(eq(entitiesTable.id, relatedEntityId));
+  const fields = (await loadActiveEntityFields(relatedEntityId)).filter(canSortField);
+  const known = new Set(fields.map(f => f.fieldKey));
+  const sorts = (Array.isArray(entity?.sorts) ? entity.sorts : []).filter(
+    (s): s is { field: string; direction: "asc" | "desc" } => !!s && typeof s === "object" &&
+      typeof s.field === "string" && (known.has(s.field) || s.field === "__record_id__" || s.field === "__created_at__") &&
+      (s.direction === "asc" || s.direction === "desc"),
+  );
+  // Apply the same type-aware ordering as record tables BEFORE the picker limit.
+  // Filtering/row visibility stays in the original caller-provided conditions.
+  const order = sorts.length ? buildRecordQuery(fields, { sorts }) : null;
+  const ordering = order && !("error" in order) ? order.orderBy : [desc(entityRecordsTable.id)];
   if (relatedPageId != null) {
     const searchConds = q
       ? [
@@ -3529,7 +3543,7 @@ export async function loadCandidateRows(
       .select({ id: entityRecordsTable.id })
       .from(entityRecordsTable)
       .where(and(...searchConds))
-      .orderBy(desc(entityRecordsTable.id))
+      .orderBy(...ordering)
       .limit(all ? 2147483647 : 50);
     const ids = rows.map((r) => r.id);
     const pvMap = new Map<number, Record<string, unknown>>();
@@ -3552,7 +3566,7 @@ export async function loadCandidateRows(
     .select({ id: entityRecordsTable.id, valuesJson: entityRecordsTable.valuesJson })
     .from(entityRecordsTable)
     .where(and(...searchConds))
-    .orderBy(desc(entityRecordsTable.id))
+    .orderBy(...ordering)
     .limit(all ? 2147483647 : 50);
   return rows.map((r) => {
     const v = ((r.valuesJson as Record<string, unknown>) ?? {})[relatedFieldKey];
@@ -3751,7 +3765,8 @@ router.post("/pages/:pageId/related-candidates", requireAuth, async (req, res): 
   );
   if (candHiddenRowWhere) conds.push(candHiddenRowWhere);
   const q = body.data.q?.trim();
-  const candidates = await loadCandidateRows(relatedEntityId, relatedFieldKey, relatedPageId, conds, q, body.data.all);
+  const candidates = await loadCandidateRows(relatedEntityId, relatedFieldKey, relatedPageId, conds, q, body.data.all,
+    f => resolveFieldAccess(f, perms, roleIds, relatedEntityId) !== "hidden");
   res.json({
     candidates: await withRelationMemberStatuses(candidates, relatedEntityId, pageField.relationConfigJson, perms),
     relatedEntityId, relatedFieldKey,
@@ -4887,7 +4902,8 @@ router.post("/entities/:entityId/related-candidates", requireAuth, async (req, r
       }))
       .filter((c) => (needle ? c.label.toLowerCase().includes(needle) : true));
   } else {
-    const candidates = await loadCandidateRows(relatedEntityId, relatedFieldKey, relatedPageId, conds, q, body.data.all);
+    const candidates = await loadCandidateRows(relatedEntityId, relatedFieldKey, relatedPageId, conds, q, body.data.all,
+      f => resolveFieldAccess(f, perms, roleIds, relatedEntityId) !== "hidden");
     if (userProjection) {
       const ids = [...new Set(candidates.map((c) => Number(c.label)).filter((n) => Number.isInteger(n)))];
       if (ids.length > 0) {
