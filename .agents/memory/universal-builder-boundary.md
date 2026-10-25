@@ -5,6 +5,12 @@ description: User requires reusable field types and automation configuration ins
 
 The user explicitly rejects project-specific entity settings as the primary configuration surface for files, numbering, VAT, and partial transfers.
 
+CRM must be configured against the imported real ERP structure, not a parallel demo set of clients, projects, catalog, orders and items.
+
+**Why:** The user rejected the isolated demonstration because its order/item schema did not prove compatibility with their working production process.
+
+**How to apply:** Preserve existing project-management fields, links, lookups, permissions and required values. Add only genuinely missing CRM concepts. Do not recreate demo entities or sample records without a new explicit request.
+
 The agreed modernization has three sequential stages: multiple-file fields; numbering fields plus global VAT defaults; interactive automation for partial transfers. Do not present these already agreed stages as new additional proposals or broaden the work to adjacent features.
 
 CRM changes are to be tested and refined in Replit before any external-server rollout. Maintain one cumulative, standalone SQL migration file covering the entire CRM development period, separate from optional demo data.
