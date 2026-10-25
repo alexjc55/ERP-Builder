@@ -6,6 +6,11 @@ import type { ComponentProps } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getRecord,
+  useGetEntity,
+  useListEntityTransitions,
+  getGetEntityQueryKey,
+  getListEntityTransitionsQueryKey,
+  deleteRecord,
   useGetSettings,
   useGetPage,
   getGetPageQueryKey,
@@ -24,7 +29,8 @@ import {
   type Field,
   type PageRelatedValue,
 } from "@workspace/api-client-react";
-import { Plus, Loader2, X, Check, Lock } from "lucide-react";
+import { Plus, Loader2, X, Check, Lock, Trash2 } from "lucide-react";
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -170,7 +176,7 @@ export function CardRelatedRecordsTable({
   const { data: page } = useGetPage(pageId ?? 0, { query: { queryKey: getGetPageQueryKey(pageId ?? 0), enabled: pageId != null } });
   const contentDirection = (c: Field) => resolveDataDirection(c.textDirection, page?.textDirection, settings?.textDirection, lang);
   const { toast } = useToast();
-  const { fieldAccess, canRecord, user } = useAuth();
+  const { fieldAccess, canRecord, user, isSuperAdmin } = useAuth();
   const { data: relations = [] } = useListEntityRelations(entityId);
   const relationId = field.relationConfigJson?.relationId;
   const listed = relations.find(r => r.id === relationId);
@@ -193,6 +199,10 @@ export function CardRelatedRecordsTable({
     query: { enabled: relatedEntityId != null, queryKey: getListEntityStatusesQueryKey(relatedEntityId ?? 0) },
   });
   const statusById = new Map(relStatuses.map(st => [st.id, st]));
+  const { data: relatedEntity } = useGetEntity(relatedEntityId ?? 0, { query: { queryKey: getGetEntityQueryKey(relatedEntityId ?? 0), enabled: relatedEntityId != null } });
+  const { data: transitions } = useListEntityTransitions(relatedEntityId ?? 0, { query: { queryKey: getListEntityTransitionsQueryKey(relatedEntityId ?? 0), enabled: relatedEntityId != null } });
+  const [statusEditing, setStatusEditing] = useState<number | null>(null);
+  const [statusPending, setStatusPending] = useState<number | null>(null);
   // Explicit sentinel keeps its configured position; default columns append it when the entity has statuses.
   const statusIndex = columns.length ? columns.filter(k => k === RELATED_STATUS_COLUMN || visible.some(f => f.fieldKey === k)).indexOf(RELATED_STATUS_COLUMN)
     : (relStatuses.length ? cols.length : -1);
@@ -258,6 +268,66 @@ export function CardRelatedRecordsTable({
   const canCreate = parentReady && !!backField && canRecord(relatedEntityId as number, "create");
   const canAdd = canCreate && draftCols.length > 0 && blockingRequired.length === 0;
   const canUpdate = parentReady && canRecord(relatedEntityId as number, "update");
+  const canEditStatus = canUpdate && !!relatedEntity && transitions != null
+    && relatedEntity.statusManualEditPolicy !== "disabled_all"
+    && !(relatedEntity.statusManualEditPolicy === "disabled_users" && relatedEntity.statusManualEditUserIds.includes(user?.id ?? -1));
+  const statusOptions = (rec: EntityRecord) => {
+    const permission = isSuperAdmin ? undefined : user?.permissions?.records?.[String(relatedEntityId)];
+    const hidden = new Set([...(permission?.hiddenStatusIds ?? []), ...(permission?.hiddenRowStatusIds ?? [])]);
+    const roleIds = user?.roleIds ?? (user?.roleId != null ? [user.roleId] : []);
+    const workflow = !!transitions?.length && rec.statusId != null && !isSuperAdmin;
+    return {
+      allowEmpty: !workflow && (relatedEntity?.allowNoStatus !== false || rec.statusId == null),
+      statuses: relStatuses.filter(s => s.id === rec.statusId || (!hidden.has(s.id) && (!workflow || transitions?.some(tr =>
+        tr.fromStatusId === rec.statusId && tr.toStatusId === s.id &&
+        (!tr.allowedRoleIds?.length || tr.allowedRoleIds.some(id => roleIds.includes(id))))))),
+    };
+  };
+  const commitStatus = async (rec: EntityRecord, value: string) => {
+    if (!canEditStatus || statusPending != null) return;
+    const statusId = value === "" ? null : Number(value);
+    const options = statusOptions(rec);
+    if (statusId == null ? !options.allowEmpty : !options.statuses.some(s => s.id === statusId)) return;
+    setStatusEditing(null);
+    if (statusId === rec.statusId) return;
+    setStatusPending(rec.id);
+    try {
+      const saved = await updateRecord(rec.id, { statusId, expectedVersion: rec.version });
+      await queryClient.cancelQueries({ queryKey: tableQueryKey, exact: true });
+      queryClient.setQueryData<typeof query.data>(tableQueryKey, old => old ? {
+        ...old, records: old.records.map(row => row.id === saved.id && row.version <= saved.version ? saved : row),
+      } : old);
+      onChanged?.();
+    } catch (err) {
+      toast({ variant: "destructive", title: errStatus(err) === 409
+        ? t("collaboration.conflict", "Данные изменились на сервере") : t("records.updateError", "Не удалось сохранить"),
+        description: errText(err) });
+    } finally {
+      setStatusPending(null);
+      void query.refetch();
+    }
+  };
+  const canDelete = parentReady && !!backField && canRecord(relatedEntityId as number, "delete");
+  const [toDelete, setToDelete] = useState<EntityRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const confirmDelete = async () => {
+    if (!toDelete || deleting || !canDelete) return;
+    setDeleting(true);
+    try {
+      await deleteRecord(toDelete.id, { expectedVersion: toDelete.version });
+      await queryClient.cancelQueries({ queryKey: tableQueryKey, exact: true });
+      queryClient.setQueryData<typeof query.data>(tableQueryKey, old => old
+        ? { ...old, records: old.records.filter(r => r.id !== toDelete.id) } : old);
+      setToDelete(null);
+      onChanged?.();
+      void query.refetch();
+    } catch (err) {
+      toast({ title: errStatus(err) === 409 ? t("collaboration.conflict", "Данные изменились на сервере") : t("records.deleteError", "Ошибка удаления записи"),
+        description: errText(err), variant: "destructive" });
+      void query.refetch();
+      setToDelete(null);
+    } finally { setDeleting(false); }
+  };
 
   const createMutation = useCreateEntityRecord();
   const updateMutation = useUpdateRecord();
@@ -602,7 +672,8 @@ export function CardRelatedRecordsTable({
     if (drafts[drafts.length - 1]?.key === d.key) addDraft();
   };
 
-  const colCount = Math.max(1, cols.length + (showStatus ? 1 : 0)) + (drafts.length ? 1 : 0);
+  const showActions = canDelete || drafts.length > 0;
+  const colCount = Math.max(1, cols.length + (showStatus ? 1 : 0)) + (showActions ? 1 : 0);
   const statusTh = (
     <th key="__status__" className="relative px-3 py-2 align-bottom text-start text-xs font-semibold text-slate-500 [overflow-wrap:anywhere]" style={colStyle(RELATED_STATUS_COLUMN)} data-testid={`header-related-status-${field.fieldKey}`}>
       {t("records.auditStatus", "Статус")}
@@ -617,17 +688,33 @@ export function CardRelatedRecordsTable({
   };
   const statusTd = (rec: EntityRecord) => {
     const st = rec.statusId != null ? statusById.get(rec.statusId) : undefined;
+    const options = statusOptions(rec);
+    const display = st ? <CompactStatus name={ml(st.nameJson)} nameJson={st.nameJson} color={st.color} displayTags={st.displayTags} ml={ml} className="text-xs font-medium" />
+      : <span className="text-slate-300">—</span>;
     return (
       <td key="__status__" className={`px-3 py-2 align-top ${WRAP}`} style={colStyle(RELATED_STATUS_COLUMN)} data-testid={`status-related-${field.fieldKey}-${rec.id}`}>
-        {st ? <CompactStatus name={ml(st.nameJson)} nameJson={st.nameJson} color={st.color} displayTags={st.displayTags} ml={ml} className="text-xs font-medium" />
-          : <span className="text-slate-300">—</span>}
+        {canEditStatus && statusEditing === rec.id ? (
+          <select autoFocus value={rec.statusId ?? ""} aria-label={t("records.status", "Статус")}
+            className="h-8 w-full min-w-0 rounded border bg-white text-sm" data-testid={`select-related-status-${field.fieldKey}-${rec.id}`}
+            onChange={e => void commitStatus(rec, e.target.value)} onBlur={() => setStatusEditing(null)}
+            onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); setStatusEditing(null); } }}>
+            {options.allowEmpty && <option value="">{t("records.noStatus", "Без статуса")}</option>}
+            {options.statuses.map(s => <option key={s.id} value={s.id}>{ml(s.nameJson)}</option>)}
+          </select>
+        ) : canEditStatus ? (
+          <button type="button" disabled={statusPending != null} className="w-full rounded px-1 text-start hover:bg-blue-50 disabled:opacity-50"
+            title={t("records.clickToEdit", "Нажмите, чтобы изменить")} data-testid={`button-edit-related-status-${field.fieldKey}-${rec.id}`}
+            onClick={() => setStatusEditing(rec.id)}>
+            {statusPending === rec.id && <Loader2 className="inline h-3 w-3 animate-spin" />} {display}
+          </button>
+        ) : display}
       </td>
     );
   };
   const showEmpty = !loading && !query.isError && (query.data?.records.length ?? 0) === 0 && drafts.length === 0;
   const tableColumns = cols.map(c => c.fieldKey);
   if (showStatus) tableColumns.splice(Math.min(statusIndex, cols.length), 0, RELATED_STATUS_COLUMN);
-  const tableWidth = tableColumns.reduce((sum, key) => sum + (widths[key] ?? 160), 0) + (drafts.length ? 32 : 0);
+  const tableWidth = tableColumns.reduce((sum, key) => sum + (widths[key] ?? 160), 0) + (showActions ? 40 : 0);
 
   return (
     <div className="w-full min-w-0 max-w-full overflow-hidden rounded-md border border-slate-200" data-testid={`table-related-${field.fieldKey}`}>
@@ -636,7 +723,7 @@ export function CardRelatedRecordsTable({
         <table className="table-fixed text-sm" style={{ width: tableWidth, minWidth: tableWidth }}>
           <colgroup>
             {tableColumns.map(key => <col key={key} style={{ width: widths[key] ?? 160 }} />)}
-            {drafts.length > 0 && <col style={{ width: 32 }} />}
+            {showActions && <col style={{ width: 40 }} />}
           </colgroup>
           <thead className="bg-slate-50">
             <tr>
@@ -650,7 +737,7 @@ export function CardRelatedRecordsTable({
                 </th>
               </Fragment>))}
               {showStatus && statusIndex >= cols.length && statusTh}
-              {drafts.length > 0 && <th className="w-8" />}
+              {showActions && <th className="w-10" />}
             </tr>
           </thead>
           <tbody>
@@ -684,7 +771,14 @@ export function CardRelatedRecordsTable({
                     </FieldCell>
                   </Fragment>))}
                   {showStatus && statusIndex >= cols.length && statusTd(rec)}
-                  {drafts.length > 0 && <td />}
+                  {showActions && <td className="px-1 py-2 align-top">
+                    {canDelete && <button type="button" disabled={deleting}
+                      className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                      title={t("records.delete", "Удалить")} aria-label={t("records.delete", "Удалить")}
+                      data-testid={`button-delete-related-${field.fieldKey}-${rec.id}`} onClick={() => setToDelete(rec)}>
+                      <Trash2 className="h-4 w-4" />
+                    </button>}
+                  </td>}
                 </tr>
               ))
             )}
@@ -777,6 +871,21 @@ export function CardRelatedRecordsTable({
           )}
         </div>
       )}
+      <AlertDialog open={!!toDelete} onOpenChange={open => { if (!open && !deleting) setToDelete(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("records.deleteTitle", "Удалить запись?")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("cards.inlineDeleteConfirm", "Эта строка будет удалена безвозвратно из связанной сущности. Выбранные в ней записи справочников не удаляются.")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>{t("records.cancel", "Отмена")}</AlertDialogCancel>
+            <AlertDialogAction disabled={deleting} className="bg-red-600 hover:bg-red-700" data-testid="confirm-delete-related"
+              onClick={e => { e.preventDefault(); void confirmDelete(); }}>
+              {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : t("records.delete", "Удалить")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {canCreate && !canAdd && blockingRequired.length > 0 && (
         <p className="flex items-center gap-1.5 border-t border-slate-100 px-3 py-1.5 text-xs text-slate-500" data-testid={`text-inline-limited-${field.fieldKey}`}>
           <Lock className="h-3 w-3" />

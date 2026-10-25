@@ -11,7 +11,7 @@ test("related table UX: select inline edit, resizable persisted widths, wrapping
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.addInitScript(() => localStorage.setItem("erp_token", "isolated-intercepted-test"));
-  const state = { me: { id: 1, language: "ru", permissions: { superAdmin: true }, roles: [] }, puts: [], posts: [], conflict: false };
+  const state = { me: { id: 1, language: "ru", permissions: { superAdmin: true }, roles: [] }, puts: [], posts: [], deletes: [], deleted: false, conflict: false };
   const f = (id, fieldKey, fieldType, extra = {}) => ({ id, entityId: 2, fieldKey, fieldType, nameJson: { ru: fieldKey }, isActive: true, isRequired: false, sortOrder: id, permissionsJson: null, ...extra });
   const childFields = [
     f(1, "offer", "relation", { relationConfigJson: { relationId: 5 } }),
@@ -34,9 +34,22 @@ test("related table UX: select inline edit, resizable persisted widths, wrapping
     if (url.includes("/translations")) return route.fulfill({ json: [] });
     if (url.endsWith("/entities/1/relations")) return route.fulfill({ json: [{ id: 5, sourceEntityId: 1, targetEntityId: 2 }] });
     if (url.endsWith("/entities/2/fields")) return route.fulfill({ json: childFields });
+    if (url.endsWith("/entities/2")) return route.fulfill({ json: { id: 2, allowNoStatus: true, statusManualEditPolicy: "allowed", statusManualEditUserIds: [] } });
+    if (url.endsWith("/entities/2/transitions")) return route.fulfill({ json: [] });
+    if (url.endsWith("/entities/2/statuses")) return route.fulfill({ json: [
+      { id: 11, nameJson: { ru: "В составе КП" }, color: "#22aa88" },
+      { id: 12, nameJson: { ru: "Доп. заказ" }, color: "#2288aa" },
+    ] });
     if (url.endsWith("/entities/2/related-values")) return route.fulfill({ json: { columns: [{ fieldKey: "product", relatedFieldType: "text" }],
       values: [{ recordId: 101, fieldKey: "product", linkedRecordId: 77, value: "Valve DN50 stainless flanged with very long descriptive name" }] } });
-    if (url.endsWith("/records/101") && method === "GET") return route.fulfill({ json: rec });
+    if (url.endsWith("/records/101") && method === "GET") return state.deleted
+      ? route.fulfill({ status: 404, json: { error: "Not found" } }) : route.fulfill({ json: rec });
+    if (url.endsWith("/records/101") && method === "DELETE") {
+      state.deletes.push(req.postDataJSON());
+      if (state.conflict) return route.fulfill({ status: 409, json: { error: "version conflict" } });
+      state.deleted = true;
+      return route.fulfill({ json: { success: true } });
+    }
     if (url.endsWith("/records/101") && method === "PUT") {
       state.puts.push(req.postDataJSON());
       return state.conflict ? route.fulfill({ status: 409, json: { error: "version conflict" } }) : route.fulfill({ json: { ...rec, version: 4 } });
@@ -181,6 +194,30 @@ test("related table UX: select inline edit, resizable persisted widths, wrapping
     });
     assert.ok(overflow.content > overflow.visible, "Table must overflow its own scrolling container");
     assert.ok(overflow.moved > 0, "Horizontal scrolling must be possible");
+    // Read-only blocks never offer destructive actions.
+    await page.evaluate(() => window.renderTable({ columns: ["description", "__status__"] }));
+    await page.getByTestId("button-edit-related-status-lines-101").click();
+    await page.getByTestId("select-related-status-lines-101").selectOption("12");
+    await page.waitForFunction(() => window.changed === 4);
+    assert.deepEqual(state.puts.at(-1), { statusId: 12, expectedVersion: 3 });
+    await page.evaluate(() => window.renderTable({ editable: false }));
+    await page.getByTestId("row-related-lines-101").waitFor();
+    assert.equal(await page.getByTestId("button-delete-related-lines-101").count(), 0);
+    assert.equal(await page.getByTestId("button-edit-related-status-lines-101").count(), 0);
+    await page.evaluate(() => window.renderTable());
+    await page.getByTestId("button-delete-related-lines-101").click();
+    await page.getByRole("button", { name: "Отмена", exact: true }).click();
+    assert.equal(state.deletes.length, 0);
+    state.conflict = true;
+    await page.getByTestId("button-delete-related-lines-101").click();
+    await page.getByTestId("confirm-delete-related").click();
+    await page.getByTestId("confirm-delete-related").waitFor({ state: "hidden" });
+    assert.equal(await page.getByTestId("row-related-lines-101").count(), 1);
+    state.conflict = false;
+    await page.getByTestId("button-delete-related-lines-101").click();
+    await page.getByTestId("confirm-delete-related").click();
+    await page.getByTestId("row-related-lines-101").waitFor({ state: "detached" });
+    assert.deepEqual(state.deletes, [{ expectedVersion: 3 }, { expectedVersion: 3 }]);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
