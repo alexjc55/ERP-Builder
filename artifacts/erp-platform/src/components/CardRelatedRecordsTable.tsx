@@ -1,4 +1,5 @@
-import { Fragment, useMemo, useRef, useState, type ReactNode, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { normalizeSelectOptions } from "@/lib/selectOptions";
 import { useQuery } from "@tanstack/react-query";
 import {
   getRecord,
@@ -32,6 +33,25 @@ import { copiedValuesToStored, isFilledValue, type CopiedFormValue } from "@/lib
 /** Scalar types the inline grid edits with a plain input. Everything else stays read-only here. */
 const TEXT_TYPES = new Set(["text", "textarea", "email", "url", "phone"]);
 const NUMBER_TYPES = new Set(["number", "percent"]);
+/** Single-choice option fields: stored value is the option's stable `value`, never its label. */
+const SELECT_TYPES = new Set(["select"]);
+const MIN_COL_W = 56;
+const KEY_STEP = 16;
+
+/** localStorage key for viewer-local column widths of one related table. */
+export function relatedWidthsKey(userId: number | string | undefined, entityId: number, fieldKey: string) {
+  return `erp:related-colwidths:${userId ?? "anon"}:${entityId}:${fieldKey}`;
+}
+function readWidths(key: string): Record<string, number> {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) ?? "{}");
+    return v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([, n]) => typeof n === "number" && n >= MIN_COL_W)) as Record<string, number> : {};
+  } catch { return {}; }
+}
+function writeWidths(key: string, w: Record<string, number>) {
+  try { localStorage.setItem(key, JSON.stringify(w)); } catch { /* storage unavailable */ }
+}
+function isRtlEl(el: Element | null) { return !!el && getComputedStyle(el).direction === "rtl"; }
 /** System sentinel column (same key as list views): the record's own entity status. */
 export const RELATED_STATUS_COLUMN = "__status__";
 
@@ -57,6 +77,9 @@ type DraftValue = string | number | null;
 /** `copied` holds copy-on-select values for fields without a draft input. */
 type Draft = { key: number; values: Record<string, DraftValue>; copied?: Record<string, CopiedFormValue>; error?: string };
 
+/** Cell wrapping: also defeats `truncate`/`nowrap` on nested spans (relation picker buttons, badges). */
+const WRAP = "whitespace-normal [overflow-wrap:anywhere] [&_*]:!whitespace-normal [&_*]:[overflow-wrap:anywhere] [&_.truncate]:!overflow-visible [&_.truncate]:![text-overflow:clip]";
+
 function isEmpty(v: unknown) { return v == null || v === ""; }
 
 /** Single-select catalog relation without dependency/page projection: the shared picker supports it as-is. */
@@ -66,7 +89,7 @@ function relationInlineSupported(f: Field) {
     && !(f.dependencyConfigJson?.dependsOnFieldKey);
 }
 function scalarInlineSupported(f: Field) {
-  return (TEXT_TYPES.has(f.fieldType) || NUMBER_TYPES.has(f.fieldType)) && !isAutoNumberField(f);
+  return (TEXT_TYPES.has(f.fieldType) || NUMBER_TYPES.has(f.fieldType) || SELECT_TYPES.has(f.fieldType)) && !isAutoNumberField(f);
 }
 
 /** Converts input text into the stored scalar; throws on an invalid number. */
@@ -76,6 +99,12 @@ function toStored(f: Field, raw: DraftValue): string | number | null {
     const n = typeof raw === "number" ? raw : Number(String(raw).trim().replace(/\s/g, "").replace(",", "."));
     if (!Number.isFinite(n)) throw new Error("NaN");
     return n;
+  }
+  if (SELECT_TYPES.has(f.fieldType)) {
+    const v = String(raw);
+    // Only a configured option value may be stored (labels are never persisted).
+    if (!normalizeSelectOptions(f.optionsJson).some(o => o.value === v)) throw new Error("option");
+    return v;
   }
   return String(raw);
 }
@@ -125,7 +154,7 @@ export function CardRelatedRecordsTable({
   const t = useT();
   const ml = useML();
   const { toast } = useToast();
-  const { fieldAccess, canRecord } = useAuth();
+  const { fieldAccess, canRecord, user } = useAuth();
   const { data: relations = [] } = useListEntityRelations(entityId);
   const relationId = field.relationConfigJson?.relationId;
   const listed = relations.find(r => r.id === relationId);
@@ -217,6 +246,73 @@ export function CardRelatedRecordsTable({
   const [cellEdit, setCellEdit] = useState<{ recordId: number; fieldKey: string; value: string } | null>(null);
   const [cellPending, setCellPending] = useState<string | null>(null);
 
+  // ---- Viewer-local column widths (per user / parent entity / block field) ----
+  const widthsKey = relatedWidthsKey(user?.id, entityId, field.fieldKey);
+  const [widths, setWidths] = useState<Record<string, number>>(() => readWidths(widthsKey));
+  useEffect(() => { setWidths(readWidths(widthsKey)); }, [widthsKey]);
+  const widthsRef = useRef(widths);
+  widthsRef.current = widths;
+  const dragCleanup = useRef<(() => void) | null>(null);
+  useEffect(() => () => dragCleanup.current?.(), []);
+  const setColWidth = (key: string, w: number | null, persist: boolean) => {
+    const next = { ...widthsRef.current };
+    if (w == null) delete next[key]; else next[key] = Math.max(MIN_COL_W, Math.round(w));
+    widthsRef.current = next;
+    setWidths(next);
+    if (persist) writeWidths(widthsKey, next);
+  };
+  const colStyle = (key: string): CSSProperties | undefined => {
+    const w = widths[key];
+    return w ? { width: w, minWidth: w, maxWidth: w } : undefined;
+  };
+  const startResize = (key: string) => (e: ReactPointerEvent<HTMLDivElement>) => {
+    e.preventDefault(); e.stopPropagation();
+    dragCleanup.current?.();
+    const th = e.currentTarget.closest("th");
+    const rtl = isRtlEl(th);
+    const startW = widthsRef.current[key] ?? th?.getBoundingClientRect().width ?? 160;
+    const startX = e.clientX;
+    const onMove = (ev: PointerEvent) => setColWidth(key, startW + (rtl ? startX - ev.clientX : ev.clientX - startX), false);
+    const cleanup = (persist: boolean) => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("blur", onUp);
+      document.body.style.userSelect = ""; document.body.style.cursor = "";
+      dragCleanup.current = null;
+      if (persist) writeWidths(widthsKey, widthsRef.current);
+    };
+    const onUp = () => cleanup(true);
+    dragCleanup.current = () => cleanup(false);
+    document.body.style.userSelect = "none"; document.body.style.cursor = "col-resize";
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("blur", onUp);
+  };
+  const resizeHandle = (key: string, label: string) => (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={`${t("cards.resizeColumn", "Ширина столбца")}: ${label}`}
+      aria-valuenow={widths[key]}
+      tabIndex={0}
+      className="absolute inset-y-0 end-0 z-10 w-2 cursor-col-resize touch-none select-none after:absolute after:inset-y-1 after:end-0 after:w-px after:bg-slate-300 hover:after:w-0.5 hover:after:bg-blue-500 focus-visible:outline-none focus-visible:after:w-0.5 focus-visible:after:bg-blue-600"
+      data-testid={`resize-related-${field.fieldKey}-${key}`}
+      onPointerDown={startResize(key)}
+      onDoubleClick={() => setColWidth(key, null, true)}
+      onKeyDown={e => {
+        const th = e.currentTarget.closest("th");
+        const cur = widthsRef.current[key] ?? th?.getBoundingClientRect().width ?? 160;
+        // Arrow keys follow visual direction: in RTL the column's end edge is on the left.
+        const grow = isRtlEl(th) ? "ArrowLeft" : "ArrowRight";
+        const shrink = isRtlEl(th) ? "ArrowRight" : "ArrowLeft";
+        const step = e.shiftKey ? KEY_STEP * 4 : KEY_STEP;
+        if (e.key === grow) { e.preventDefault(); setColWidth(key, cur + step, true); }
+        else if (e.key === shrink) { e.preventDefault(); setColWidth(key, cur - step, true); }
+        else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); setColWidth(key, null, true); }
+      }}
+    />
+  );
+
   const addDraft = () => {
     const key = ++draftSeq.current;
     setDrafts(d => [...d, { key, values: {} }]);
@@ -296,7 +392,7 @@ export function CardRelatedRecordsTable({
           if (c.fieldType === "relation") { if (typeof v === "number") relationSelections.push({ fieldKey: c.fieldKey, linkedRecordIds: [v] }); continue; }
           let stored: string | number | null;
           try { stored = toStored(c, v ?? null); } catch {
-            throw new Error(`${ml(c.nameJson)}: ${t("cards.inlineBadNumber", "введите число")}`);
+            throw new Error(`${ml(c.nameJson)}: ${SELECT_TYPES.has(c.fieldType) ? t("records.updateError", "Не удалось сохранить") : t("cards.inlineBadNumber", "введите число")}`);
           }
           if (stored != null) valuesJson[c.fieldKey] = stored;
         }
@@ -321,12 +417,13 @@ export function CardRelatedRecordsTable({
     }
   };
 
-  const commitCell = async (rec: EntityRecord, c: Field) => {
+  const commitCell = async (rec: EntityRecord, c: Field, override?: string) => {
     if (!cellEdit || cellEdit.recordId !== rec.id || cellEdit.fieldKey !== c.fieldKey) return;
     const prev = (rec.valuesJson as Record<string, unknown>)?.[c.fieldKey];
     let stored: string | number | null;
-    try { stored = toStored(c, cellEdit.value); } catch {
-      toast({ variant: "destructive", title: t("cards.inlineBadNumber", "введите число") });
+    try { stored = toStored(c, override ?? cellEdit.value); } catch {
+      toast({ variant: "destructive", title: SELECT_TYPES.has(c.fieldType) ? t("records.updateError", "Не удалось сохранить") : t("cards.inlineBadNumber", "введите число") });
+      setCellEdit(null);
       return;
     }
     setCellEdit(null);
@@ -364,6 +461,29 @@ export function CardRelatedRecordsTable({
     return renderValue(c, (rec.valuesJson as Record<string, unknown> | undefined)?.[c.fieldKey]);
   };
 
+  /** Native single-select over stable option values with localized labels. */
+  const renderOptionSelect = (c: Field, value: string, onPick: (v: string) => void,
+    o: { autoFocus?: boolean; testId: string; onBlur?: () => void; onEscape?: () => void }) => {
+    const opts = normalizeSelectOptions(c.optionsJson);
+    const known = value === "" || opts.some(x => x.value === value);
+    return (
+      <select
+        autoFocus={o.autoFocus}
+        value={value}
+        aria-label={ml(c.nameJson)}
+        data-testid={o.testId}
+        className={`h-8 w-full min-w-0 rounded-md border border-slate-300 bg-white px-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400`}
+        onChange={e => onPick(e.target.value)}
+        onBlur={o.onBlur}
+        onKeyDown={e => { if (e.key === "Escape" && o.onEscape) { e.preventDefault(); e.stopPropagation(); o.onEscape(); } }}
+      >
+        <option value="">{c.isRequired ? `— ${ml(c.nameJson)} —` : "—"}</option>
+        {!known && <option value={value} disabled>{value}</option>}
+        {opts.map(x => <option key={x.value} value={x.value}>{ml(x.labelJson) || x.value}</option>)}
+      </select>
+    );
+  };
+
   const editableCell = (rec: EntityRecord, c: Field): ReactNode => {
     const display = cell(rec, c);
     if (!canUpdate || !cellEditable(c)) return display;
@@ -379,6 +499,14 @@ export function CardRelatedRecordsTable({
     if (c.lockAfterCreate && !isEmpty(raw)) return display;
     const k = `${rec.id}:${c.fieldKey}`;
     if (cellPending === k) return <span className="inline-flex items-center gap-1.5 text-slate-400"><Loader2 className="h-3 w-3 animate-spin" />{display}</span>;
+    if (cellEdit?.recordId === rec.id && cellEdit.fieldKey === c.fieldKey && SELECT_TYPES.has(c.fieldType)) {
+      return renderOptionSelect(c, cellEdit.value, v => void commitCell(rec, c, v), {
+        autoFocus: true,
+        testId: `select-related-cell-${field.fieldKey}-${rec.id}-${c.fieldKey}`,
+        onBlur: () => setCellEdit(cur => (cur?.recordId === rec.id && cur.fieldKey === c.fieldKey ? null : cur)),
+        onEscape: () => setCellEdit(null),
+      });
+    }
     if (cellEdit?.recordId === rec.id && cellEdit.fieldKey === c.fieldKey) {
       return (
         <Input
@@ -400,7 +528,7 @@ export function CardRelatedRecordsTable({
     return (
       <button
         type="button"
-        className="-mx-1 block w-[calc(100%+0.5rem)] min-h-[1.5rem] rounded px-1 text-start hover:bg-blue-50/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
+        className="-mx-1 block w-[calc(100%+0.5rem)] min-h-[1.5rem] whitespace-normal rounded px-1 text-start [overflow-wrap:anywhere] hover:bg-blue-50/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
         title={t("records.clickToEdit", "Нажмите, чтобы изменить")}
         data-testid={`button-edit-related-cell-${field.fieldKey}-${rec.id}-${c.fieldKey}`}
         onClick={() => setCellEdit({ recordId: rec.id, fieldKey: c.fieldKey, value: raw == null ? "" : String(raw) })}
@@ -419,8 +547,9 @@ export function CardRelatedRecordsTable({
 
   const colCount = Math.max(1, cols.length + (showStatus ? 1 : 0)) + (drafts.length ? 1 : 0);
   const statusTh = (
-    <th key="__status__" className="whitespace-nowrap px-3 py-2 text-start text-xs font-semibold text-slate-500" data-testid={`header-related-status-${field.fieldKey}`}>
+    <th key="__status__" className="relative px-3 py-2 align-bottom text-start text-xs font-semibold text-slate-500 [overflow-wrap:anywhere]" style={colStyle(RELATED_STATUS_COLUMN)} data-testid={`header-related-status-${field.fieldKey}`}>
       {t("records.auditStatus", "Статус")}
+      {resizeHandle(RELATED_STATUS_COLUMN, t("records.auditStatus", "Статус"))}
     </th>
   );
   const withStatusSlot = (cells: ReactNode[], slot: ReactNode): ReactNode[] => {
@@ -432,7 +561,7 @@ export function CardRelatedRecordsTable({
   const statusTd = (rec: EntityRecord) => {
     const st = rec.statusId != null ? statusById.get(rec.statusId) : undefined;
     return (
-      <td key="__status__" className="max-w-[200px] px-3 py-2 align-top" data-testid={`status-related-${field.fieldKey}-${rec.id}`}>
+      <td key="__status__" className={`px-3 py-2 align-top ${WRAP}`} style={colStyle(RELATED_STATUS_COLUMN)} data-testid={`status-related-${field.fieldKey}-${rec.id}`}>
         {st ? <CompactStatus name={ml(st.nameJson)} nameJson={st.nameJson} color={st.color} displayTags={st.displayTags} ml={ml} className="text-xs font-medium" />
           : <span className="text-slate-300">—</span>}
       </td>
@@ -444,14 +573,16 @@ export function CardRelatedRecordsTable({
     <div className="min-w-0 rounded-md border border-slate-200" data-testid={`table-related-${field.fieldKey}`}>
       {valueCopy.dialog}
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="min-w-full text-sm">
           <thead className="bg-slate-50">
             <tr>
               {cols.map((c, ci) => (<Fragment key={c.id}>
                 {showStatus && statusIndex === ci && statusTh}
-                <th className={`whitespace-nowrap px-3 py-2 text-start text-xs font-semibold text-slate-500 ${NUMBER_TYPES.has(c.fieldType) ? "text-end" : ""}`}>
+                <th className={`relative px-3 py-2 align-bottom text-start text-xs font-semibold text-slate-500 [overflow-wrap:anywhere] ${NUMBER_TYPES.has(c.fieldType) ? "text-end" : ""}`}
+                  style={colStyle(c.fieldKey)} data-testid={`header-related-${field.fieldKey}-${c.fieldKey}`}>
                   {ml(c.nameJson)}
                   {parentReady && c.isRequired && draftCols.includes(c) && <span className="ms-0.5 text-red-500">*</span>}
+                  {resizeHandle(c.fieldKey, ml(c.nameJson))}
                 </th>
               </Fragment>))}
               {showStatus && statusIndex >= cols.length && statusTh}
@@ -483,7 +614,8 @@ export function CardRelatedRecordsTable({
                 <tr key={rec.id} className="border-t border-slate-100" data-testid={`row-related-${field.fieldKey}-${rec.id}`}>
                   {cols.map((c, ci) => (<Fragment key={c.id}>
                     {showStatus && statusIndex === ci && statusTd(rec)}
-                    <td className={`max-w-[260px] px-3 py-2 align-top break-words ${NUMBER_TYPES.has(c.fieldType) ? "text-end tabular-nums" : ""}`}>
+                    <td className={`px-3 py-2 align-top ${WRAP} ${NUMBER_TYPES.has(c.fieldType) ? "text-end tabular-nums" : ""}`}
+                      style={colStyle(c.fieldKey)} data-testid={`cell-related-${field.fieldKey}-${rec.id}-${c.fieldKey}`}>
                       {editableCell(rec, c)}
                     </td>
                   </Fragment>))}
@@ -500,15 +632,26 @@ export function CardRelatedRecordsTable({
                   if (c.fieldType === "relation") {
                     const v = d.values[c.fieldKey];
                     return (
-                      <td key={c.id} className="min-w-[180px] px-2 py-1.5 align-top" data-testid={`cell-related-draft-${field.fieldKey}-${d.key}-${c.fieldKey}`}>
+                      <td key={c.id} className="min-w-[140px] px-2 py-1.5 align-top" style={colStyle(c.fieldKey)} data-testid={`cell-related-draft-${field.fieldKey}-${d.key}-${c.fieldKey}`}>
                         {renderRelationDraftInput?.({ entityId: relatedEntityId, field: c, value: typeof v === "number" ? v : null,
                           onChange: id => selectDraftRelation(d.key, c, id) })}
                       </td>
                     );
                   }
+                  if (SELECT_TYPES.has(c.fieldType)) {
+                    const v = d.values[c.fieldKey];
+                    return (
+                      <td key={c.id} className="px-2 py-1.5 align-top" style={colStyle(c.fieldKey)}>
+                        {renderOptionSelect(c, v == null ? "" : String(v), nv => setDraftValue(d.key, c.fieldKey, nv), {
+                          autoFocus: focusKey === `${d.key}:${c.fieldKey}`,
+                          testId: `select-related-draft-${field.fieldKey}-${d.key}-${c.fieldKey}`,
+                        })}
+                      </td>
+                    );
+                  }
                   const numeric = NUMBER_TYPES.has(c.fieldType);
                   return (
-                    <td key={c.id} className="min-w-[110px] px-2 py-1.5 align-top">
+                    <td key={c.id} className="min-w-[90px] px-2 py-1.5 align-top" style={colStyle(c.fieldKey)}>
                       <Input
                         autoFocus={focusKey === `${d.key}:${c.fieldKey}`}
                         value={d.values[c.fieldKey] == null ? "" : String(d.values[c.fieldKey])}

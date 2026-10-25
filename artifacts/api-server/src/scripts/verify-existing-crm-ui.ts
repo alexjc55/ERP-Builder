@@ -28,6 +28,7 @@ async function run(){
    assert.ok(body.includes("Место расположения"),body.slice(0,300));
    assert.ok(body.includes("Первый этаж"),"Related product row must render");
    assert.ok(body.includes("В составе КП"),"Real built-in line status must render");
+   await page.locator('[data-testid="card-related-products"]').scrollIntoViewIfNeeded();
    await page.screenshot({path:"/tmp/crm-actual-card.png",fullPage:true});
    assert.deepEqual(errors,[]);
    console.log("Authenticated CRM card: catalogue rows, location and real system statuses rendered; no page errors.");

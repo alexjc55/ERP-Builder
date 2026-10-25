@@ -23,7 +23,9 @@ Offers card titles are usually the project address, which subsequently serves as
 
 **How to apply:** Use the project address/name as the Offers heading and the order number as the offer_orders heading. Show the project separately on orders. Do not impose address uniqueness or automatically rename existing projects.
 
-offer_products has no independently entered "Название" field: the product name is the catalogue item's name. It needs a separate "Место расположения" field for the side of the building, floor, room or similar placement within the project.
+offer_products has no independently entered "Название" field: the product name is the catalogue item's name. "Место расположения" is an optional free-text field on the position (side, floor, room), never a separate entity. Units must remain editable inline after catalogue copying.
+
+**Why:** The user explicitly clarified that placement may be omitted and that catalogue defaults must not prevent quote-specific edits. The embedded products table should use its own Add row action, without a redundant parent relation picker above it.
 
 **Why:** The user explicitly distinguishes the product's identity from its placement and corrected the proposed standalone product-title field.
 

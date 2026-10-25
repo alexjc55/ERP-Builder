@@ -11670,7 +11670,14 @@ function RecordFormBody({
         : typeof form[field.fieldKey] === "number" ? [form[field.fieldKey] as number] : [];
     return (
       <div className="min-w-0 space-y-2" data-testid={`card-related-${field.fieldKey}`}>
-        {renderField(field, {
+        {/* Existing record: the table below is the relation's editor (rows carry
+            the back-reference), so the parent-side Add/link picker is redundant.
+            Create mode keeps it: linking existing rows before the first save. */}
+        {mode === "edit" ? (
+          <div className="text-sm font-medium text-slate-700" data-testid={`label-related-${field.fieldKey}`}>
+            {label ?? ml(field.nameJson)}
+          </div>
+        ) : renderField(field, {
           label,
           suppressQuickCreate: mode === "create",
           pickerTrigger: multiple ? (
