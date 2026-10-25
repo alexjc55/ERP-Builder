@@ -33,6 +33,12 @@ async function run(){
    await page.waitForSelector("text=ТЕСТ CRM — улица Примерная, 10",{timeout:45000});
    await page.getByText("ТЕСТ CRM — улица Примерная, 10",{exact:true}).first().click();
    await page.waitForSelector('[role="dialog"]',{timeout:15000});
+   const numberField=page.locator('[role="dialog"]').getByTestId("form-field-number");
+   await numberField.locator("input").waitFor();
+   assert.equal(await numberField.locator("input").count(),1,"Generated number must have a single display");
+   assert.ok(await numberField.locator("input").isDisabled(),"Generated number remains read-only");
+   assert.ok(await numberField.locator("input").inputValue(),"Saved number must be visible");
+   assert.equal(await numberField.getByTestId("value-auto-number-number").count(),0,"No duplicate read-only number box");
    await page.waitForSelector('[data-testid^="related-table"]',{timeout:15000}).catch(()=>{});
    const body=await page.locator('[role="dialog"]').innerText();
    assert.ok(!body.includes("Замер уже выполнен"),"Obsolete measurement toggle must be absent");

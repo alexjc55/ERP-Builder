@@ -11606,11 +11606,6 @@ function RecordFormBody({
             pageId={pageId}
           />
         )}
-        {isAutoNumber && mode !== "create" && (
-          <div className="rounded border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-sm text-slate-700" data-testid={`value-auto-number-${field.fieldKey}`}>
-            {valueIsSet(form[field.fieldKey]) ? String(form[field.fieldKey]) : "—"}
-          </div>
-        )}
         {isAutoNumber && mode === "create" && (
           <p className="text-xs text-slate-500" data-testid={`text-auto-number-${field.fieldKey}`}>
             {t("numbering.assignedOnSave", policyText.assignedOnSave)} <span className="font-mono">({formatAutoNumber(readNumberingConfig(field))})</span>. {t("numbering.readOnlyHint", policyText.readOnlyHint)}
