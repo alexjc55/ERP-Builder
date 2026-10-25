@@ -58,6 +58,29 @@ try {
     await page.getByRole("alertdialog").waitFor();
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
+    // Browser-only fixture: exercise a known size without modifying saved files.
+    await page.route("**/api/**", async route => {
+      const response=await route.fetch();
+      if (!(response.headers()["content-type"] ?? "").includes("application/json")) {
+        await route.fulfill({response}); return;
+      }
+      const body=await response.json();
+      const injectSize=(value:unknown):void=>{
+        if (!value || typeof value!=="object") return;
+        const obj=value as Record<string,unknown>;
+        if(obj.kind==="link" && typeof obj.name==="string" && obj.name.includes("ТЕСТ")) obj.size=12288;
+        for(const child of Object.values(obj)) injectSize(child);
+      };
+      injectSize(body);
+      await route.fulfill({response,json:body});
+    });
+    await page.reload();
+    await page.getByTestId("button-view-kanban-9473").click();
+    await field.waitFor();
+    const sizes=field.locator('[data-testid^="text-files-size-"]');
+    assert.ok(await sizes.count()>0,"Known file sizes must be displayed");
+    assert.match(await sizes.first().innerText(),/^\(12\s/);
+    await field.screenshot({path:"/tmp/crm-documents-size-fixture.png"});
     assert.deepEqual(errors,[]);
     console.log("Document field: read-only and editing controls, real links and narrow-width overflow verified. No record changes saved.");
   } finally { await browser.close(); }

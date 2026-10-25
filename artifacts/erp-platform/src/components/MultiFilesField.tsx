@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { Check, FileText, FolderOpen, History, Layers, Lock, MoreHorizontal, Plus, RefreshCw, Tag, Trash2, X } from "lucide-react";
+import { Check, FolderOpen, History, Layers, Lock, MoreHorizontal, Plus, RefreshCw, Tag, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -104,21 +104,6 @@ export function MultiFilesDisplay({ value, documentTypes, renderFile, compact = 
   );
 }
 
-function fileName(file: AnyFileValue): string {
-  const n = typeof file.name === "string" ? file.name : "";
-  if (n) return n;
-  const u = typeof file.url === "string" ? file.url : "";
-  return u.split(/[?#]/)[0].split("/").filter(Boolean).pop() ?? "";
-}
-
-function fileExt(file: AnyFileValue): string {
-  const n = fileName(file);
-  const i = n.lastIndexOf(".");
-  if (i <= 0 || i === n.length - 1) return "";
-  const e = n.slice(i + 1);
-  return e.length <= 5 && /^[a-z0-9]+$/i.test(e) ? e.toUpperCase() : "";
-}
-
 function fileSize(file: AnyFileValue, lang: string): string | null {
   const sz = file.size;
   if (typeof sz !== "number" || !Number.isFinite(sz) || sz < 0) return null;
@@ -137,19 +122,6 @@ function FullName({ children, className }: { children: ReactNode; className?: st
       "[&_*]:!max-w-full [&_*]:!whitespace-normal [&_*]:![overflow:visible] [&_*]:![text-overflow:clip] [&_*]:[overflow-wrap:anywhere]",
       className,
     )}>{children}</span>
-  );
-}
-
-function ExtIcon({ ext }: { ext: string }) {
-  return (
-    <span className="relative flex h-10 w-8 shrink-0 items-end justify-center rounded-[3px] border border-slate-200 bg-slate-50 pb-1" aria-hidden>
-      <span className="absolute end-0 top-0 h-2 w-2 rounded-bl-[3px] border-b border-s border-slate-200 bg-white rtl:rounded-bl-none rtl:rounded-br-[3px]" />
-      {ext ? (
-        <span className="max-w-full truncate px-0.5 text-[8px] font-semibold tracking-wide text-slate-500">{ext}</span>
-      ) : (
-        <FileText className="mb-0.5 h-3.5 w-3.5 text-slate-400" />
-      )}
-    </span>
   );
 }
 
@@ -232,23 +204,21 @@ export function MultiFilesFieldInput({
     const locked = disabled || !known;
     const versionsOpen = openVersions.has(entry.id);
     const showTagEditor = !locked && tagsOpen.has(entry.id);
-    const ext = fileExt(entry.file);
     const size = fileSize(entry.file, lang);
-    const meta = [ext, size].filter(Boolean) as string[];
     return (
-      <li key={entry.id} className="rounded-md border border-slate-200 bg-white px-3 py-2.5" data-testid={`files-entry-${entry.id}`}>
-        <div className="flex min-w-0 items-start gap-3">
-          <ExtIcon ext={ext} />
-          <div className="min-w-0 flex-1">
-            <FullName className="text-sm font-medium">{renderFile(entry.file)}</FullName>
-            {(meta.length > 0 || entry.versions.length > 0) && (
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500" data-testid={`text-files-meta-${entry.id}`}>
-                {meta.map((m, i) => (
-                  <span key={m} className="inline-flex items-center gap-1.5">{i > 0 && <span aria-hidden>·</span>}<span dir="ltr">{m}</span></span>
-                ))}
-                {entry.versions.length > 0 && (
+      <li key={entry.id} className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5" data-testid={`files-entry-${entry.id}`}>
+        <div className="flex min-w-0 items-start gap-2">
+          <div className="min-w-0 flex-1 py-0.5">
+            <span dir="ltr" className="block min-w-0 text-start text-[13px] font-medium leading-snug [overflow-wrap:anywhere]">
+              <span className="[&_*]:!inline [&_svg]:!hidden [&_*]:!max-w-full [&_*]:!whitespace-normal [&_*]:![overflow:visible] [&_*]:![text-overflow:clip] [&_*]:[overflow-wrap:anywhere]">{renderFile(entry.file)}</span>
+              {size && (
+                <span className="ms-1 whitespace-nowrap text-xs font-normal text-slate-400" data-testid={`text-files-size-${entry.id}`}>({size})</span>
+              )}
+            </span>
+            {entry.versions.length > 0 && (
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-slate-500" data-testid={`text-files-meta-${entry.id}`}>
+                {(
                   <span className="inline-flex items-center gap-1.5">
-                    {meta.length > 0 && <span aria-hidden>·</span>}
                     <button type="button" className="inline-flex items-center gap-1 rounded text-slate-500 hover:text-blue-700"
                       aria-expanded={versionsOpen} data-testid={`button-files-versions-${entry.id}`}
                       onClick={() => toggle(setOpenVersions, entry.id)}>
@@ -292,19 +262,19 @@ export function MultiFilesFieldInput({
           {!disabled && (
             <div className="flex shrink-0 items-center gap-1">
               {known && (
-                <Button type="button" variant="outline" size="icon" className="h-8 w-8 text-slate-500"
+                <Button type="button" variant="outline" size="icon" className="h-7 w-7 text-slate-500"
                   title={tx("revision")} aria-label={tx("revision")} data-testid={`button-files-revision-${entry.id}`}
                   onClick={() => { setRevisionFor(entry.id); setRevisionDraft(""); }}>
                   <RefreshCw className="h-3.5 w-3.5" />
                 </Button>
               )}
-              <Button type="button" variant="outline" size="icon" className="h-8 w-8 text-slate-500 hover:text-red-600"
+              <Button type="button" variant="outline" size="icon" className="h-7 w-7 text-slate-500 hover:text-red-600"
                 title={tx("remove")} aria-label={tx("remove")} data-testid={`button-files-remove-${entry.id}`} onClick={() => setToRemove(entry.id)}>
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-slate-500"
+                  <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-slate-500"
                     title={tx("more")} aria-label={tx("more")} data-testid={`button-files-menu-${entry.id}`}>
                     <MoreHorizontal className="h-4 w-4" />
                   </Button>
@@ -357,7 +327,7 @@ export function MultiFilesFieldInput({
         )}
 
         {versionsOpen && entry.versions.length > 0 && (
-          <ol className="mt-2.5 space-y-1.5 border-s-2 border-slate-100 ps-3 ms-11" data-testid={`list-files-versions-${entry.id}`}>
+          <ol className="mt-2.5 space-y-1.5 border-s-2 border-slate-100 ps-3 ms-0.5" data-testid={`list-files-versions-${entry.id}`}>
             <li className="text-xs">
               <span className="font-medium text-slate-600">{tx("version")} {entry.versions.length + 1} · {tx("current")}</span>
               <FullName className="text-slate-700">{renderFile(entry.file)}</FullName>
@@ -389,7 +359,7 @@ export function MultiFilesFieldInput({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2.5 sm:px-4">
           {title ? (
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <span className="min-w-0 break-words text-sm font-semibold text-slate-900" style={titleStyle} data-testid="text-files-title">
+              <span className="min-w-0 break-words text-[13px] font-semibold text-slate-900" style={titleStyle} data-testid="text-files-title">
                 {title}{required && <span className="ms-0.5 text-red-500">*</span>}
               </span>
               {disabled && (
@@ -444,13 +414,13 @@ export function MultiFilesFieldInput({
         )}
 
         {groups.map((g) => (
-          <section key={g.id} className="border-b border-slate-200 py-3 last:border-b-0 last:pb-0" data-testid={`files-group-${g.id}`}>
-            <h4 className="mb-2 flex min-w-0 items-center gap-2">
+          <section key={g.id} className="border-b border-slate-200 py-2.5 last:border-b-0 last:pb-0" data-testid={`files-group-${g.id}`}>
+            <h4 className="mb-1.5 flex min-w-0 items-center gap-2">
               <FolderOpen className={cn("h-4 w-4 shrink-0", g.known ? "text-slate-500" : "text-amber-600")} aria-hidden />
-              <span className={cn("min-w-0 break-words text-sm font-semibold", g.known ? "text-slate-800" : "text-amber-700")}>{g.name}</span>
+              <span className={cn("min-w-0 break-words text-[13px] font-semibold", g.known ? "text-slate-800" : "text-amber-700")}>{g.name}</span>
               <span className="shrink-0 rounded-full bg-slate-100 px-2 text-xs font-medium leading-5 text-slate-600" data-testid={`text-files-group-count-${g.id}`}>{g.items.length}</span>
             </h4>
-            <ul className="space-y-2">{g.items.map(renderRow)}</ul>
+            <ul className="space-y-1.5">{g.items.map(renderRow)}</ul>
           </section>
         ))}
 
