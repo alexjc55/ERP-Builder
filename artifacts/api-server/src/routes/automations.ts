@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import {
   db,
+  tagsTable,
   automationFoldersTable,
   entityAutomationsTable,
   entityAutomationRunsTable,
@@ -248,6 +249,12 @@ async function validateSpec(
   };
 
   for (const a of actions) {
+    if (a.type === "add_label" || a.type === "remove_label") {
+      const id=Number(a.label);
+      if (!Number.isSafeInteger(id) || id<=0) return "Выберите тег записи из справочника";
+      const [tag]=await db.select().from(tagsTable).where(eq(tagsTable.id,id)).limit(1);
+      if(!tag?.applicableTo.includes("records"))return "Выбранный тег не применяется к записям";
+    }
     if (a.type === "notify" || a.type === "create_task") {
       if (!a.userIds.length && !a.userFieldKeys.length && !a.taskAssignee) return "Выберите получателя уведомления или ответственного задачи";
       if (a.taskAssignee && trigger.type !== "task_due" && trigger.type !== "task_completed") return "Ответственный задачи доступен только для событий задач";

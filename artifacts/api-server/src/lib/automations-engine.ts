@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { lockStatusTagReferences } from "./status-tag-lock";
 import { createHash } from "node:crypto";
 import { runActivityAction, runActivityRule, runActivityReminders, claimActivitySchedule, recordStatusActivity } from "./activity-automation";
 import { lockAndValidateUserReferences, referencedUserIds } from "./user-reference-barrier";
@@ -6,6 +7,7 @@ import { isIP } from "node:net";
 import { lookup } from "node:dns/promises";
 import {
   db,
+  tagsTable,
   entityAutomationsTable,
   entityAutomationRunsTable,
   entityRecordsTable,
@@ -641,6 +643,13 @@ export async function systemUpdateRecord(
 
     const keyFields = fields.filter((f) => f.isKey);
     const write = async (tx: Parameters<Parameters<typeof db.transaction>[0]>[0]) => {
+      if(options?.labelChange){
+        await lockStatusTagReferences(tx);
+        const id=Number(options.labelChange.label);
+        if(!Number.isSafeInteger(id)||id<=0)throw new Error("Choose a global record tag");
+        const [tag]=await tx.select().from(tagsTable).where(eq(tagsTable.id,id)).limit(1);
+        if(!tag?.applicableTo.includes("records"))throw new Error("Tag does not apply to records");
+      }
       // The automation must merge over the row it is about to write, not a
       // snapshot read while an interactive editor was saving. Lock first, then
       // repeat the value-dependent checks against that locked state. This is a

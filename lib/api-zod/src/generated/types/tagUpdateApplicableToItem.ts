@@ -11,4 +11,5 @@ export type TagUpdateApplicableToItem = typeof TagUpdateApplicableToItem[keyof t
 
 export const TagUpdateApplicableToItem = {
   statuses: 'statuses',
+  records: 'records',
 } as const;

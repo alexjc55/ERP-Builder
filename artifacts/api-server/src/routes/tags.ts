@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { db, tagsTable, statusTagsTable, rolesTable, dashboardWidgetsTable } from "@workspace/db";
-import { asc, eq, inArray } from "drizzle-orm";
+import { db, tagsTable, statusTagsTable, rolesTable, dashboardWidgetsTable, entityRecordsTable, entityAutomationsTable } from "@workspace/db";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/permissions";
 import { lockStatusTagReferences } from "../lib/status-tag-lock";
@@ -34,6 +34,13 @@ function configReferencesTag(value: unknown, tagId: number): boolean {
 type TagReferenceReader = Pick<typeof db, "select">;
 
 async function tagIsReferenced(tagId: number, reader: TagReferenceReader = db): Promise<boolean> {
+  const [record] = await reader.select({ id: entityRecordsTable.id }).from(entityRecordsTable)
+    .where(sql`${entityRecordsTable.labels} @> ${JSON.stringify([String(tagId)])}::jsonb`).limit(1);
+  if (record) return true;
+  const [automation] = await reader.select({id:entityAutomationsTable.id}).from(entityAutomationsTable).where(
+    sql`${String(tagId)} IN (SELECT record_tag_refs(${entityAutomationsTable.actionsJson}) UNION SELECT record_tag_refs(${entityAutomationsTable.conditionsJson}))`
+  ).limit(1);
+  if (automation) return true;
   const [assignment] = await reader.select({ tagId: statusTagsTable.tagId }).from(statusTagsTable)
     .where(eq(statusTagsTable.tagId, tagId)).limit(1);
   if (assignment) return true;
@@ -54,11 +61,11 @@ router.post("/tags", requireAuth, requireAdmin("tags"), async (req, res): Promis
     return;
   }
   const applicableTo = body.data.applicableTo ?? ["statuses"];
-  if (!applicableTo.includes("statuses")) {
+  if (!applicableTo.length) {
     res.status(400).json({ error: "A global tag must be applicable to statuses" });
     return;
   }
-  const [tag] = await db.insert(tagsTable).values({ ...body.data, applicableTo: ["statuses"] }).returning();
+  const [tag] = await db.insert(tagsTable).values({ ...body.data, applicableTo }).returning();
   res.status(201).json(tag);
 });
 
@@ -78,17 +85,27 @@ router.put("/tags/:id", requireAuth, requireAdmin("tags"), async (req, res): Pro
   if (body.data.color != null) update.color = body.data.color;
   if (body.data.sortOrder != null) update.sortOrder = body.data.sortOrder;
   if (body.data.applicableTo != null) {
-    if (!body.data.applicableTo.includes("statuses")) {
+    if (!body.data.applicableTo.length) {
       res.status(400).json({ error: "A global tag must be applicable to statuses" });
       return;
     }
-    update.applicableTo = ["statuses"];
+    update.applicableTo = body.data.applicableTo;
   }
   if (Object.keys(update).length === 0) {
     res.status(400).json({ error: "No fields to update" });
     return;
   }
-  const [tag] = await db.update(tagsTable).set(update).where(eq(tagsTable.id, params.data.id)).returning();
+  let tag;
+  try {
+    [tag] = await db.update(tagsTable).set(update).where(eq(tagsTable.id, params.data.id)).returning();
+  } catch (error) {
+    let cause: any = error;
+    while (cause) {
+      if (cause.code === "23503") { res.status(409).json({error:"Нельзя убрать тип применения: тег используется. Сначала удалите назначения и ссылки в настройках."}); return; }
+      cause=cause.cause;
+    }
+    throw error;
+  }
   if (!tag) {
     res.status(404).json({ error: "Tag not found" });
     return;

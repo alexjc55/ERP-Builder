@@ -17,6 +17,12 @@ async function run(){
    const errors:string[]=[];
    page.on("pageerror",e=>errors.push(e.message));
    await page.addInitScript(t=>localStorage.setItem("erp_token",t),token);
+   await page.goto("http://localhost:80/admin/tags");
+   await page.getByTestId("tag-type-filter").selectOption("records");
+   await page.getByRole("row").filter({hasText:"Доп. заказ"}).waitFor({timeout:15000});
+   await page.screenshot({path:"/tmp/crm-global-tags.png",fullPage:true});
+   await page.getByTestId("tag-type-filter").selectOption("statuses");
+   assert.equal(await page.getByRole("row").filter({hasText:"Доп. заказ"}).count(),0);
    await page.goto("http://localhost:80/crm-design");
    await page.locator("[data-kanban-card]").filter({has:page.getByTestId("record-labels")}).first().waitFor({timeout:45000});
    await page.locator("[data-kanban-card]").filter({has:page.getByTestId("record-labels")}).first().locator('[data-testid^="button-open-kanban-"]').click();

@@ -1,9 +1,11 @@
 -- Reusable automation configuration for supplementary offers. Never changes ERP entities.
 DO $$
-DECLARE e integer; sid integer; new_order integer; t record; tab jsonb; sec jsonb; tabs jsonb; sections jsonb; blocks jsonb; removed text[];
+DECLARE e integer; sid integer; new_order integer; t record; tab jsonb; sec jsonb; tabs jsonb; sections jsonb; blocks jsonb; removed text[]; label_ref text;
 BEGIN
  SELECT id INTO e FROM entities WHERE entity_key='Offers';
  IF e IS NULL THEN RETURN; END IF;
+ SELECT id::text INTO label_ref FROM tags WHERE name_json->>'ru'='Доп. заказ' AND 'records'=ANY(applicable_to) ORDER BY id LIMIT 1;
+ label_ref=coalesce(label_ref,'Доп. заказ');
  SELECT sort_order INTO new_order FROM entity_statuses WHERE entity_id=e AND status_key='new';
  IF NOT EXISTS (SELECT 1 FROM entity_statuses WHERE entity_id=e AND status_key='supplementary') THEN
    UPDATE entity_statuses SET sort_order=sort_order+1 WHERE entity_id=e AND sort_order>coalesce(new_order,0);
@@ -44,9 +46,9 @@ BEGIN
    VALUES(e,'{"ru":"КП: ярлык «Доп. заказ»","en":"CRM: retain additional-order label","he":"הצעה: תווית הזמנה נוספת"}',true,
      '{"type":"record_created_or_status_changed"}',
      jsonb_build_array(jsonb_build_object('fieldKey','__status__','operator','eq','value',sid)),
-     '[{"type":"add_label","label":"Доп. заказ"}]');
+     jsonb_build_array(jsonb_build_object('type','add_label','label',label_ref)));
  END IF;
  -- Preserve the meaning of previously checked switches without moving their status.
- UPDATE entity_records SET labels=labels || '["Доп. заказ"]'::jsonb
- WHERE entity_id=e AND (values_json->>'supplementary'='true' OR status_id=sid) AND NOT labels @> '["Доп. заказ"]';
+ UPDATE entity_records SET labels=labels || jsonb_build_array(label_ref)
+ WHERE entity_id=e AND (values_json->>'supplementary'='true' OR status_id=sid) AND NOT labels @> jsonb_build_array(label_ref);
 END $$;

@@ -11,4 +11,5 @@ export type TagApplicableToItem = typeof TagApplicableToItem[keyof typeof TagApp
 
 export const TagApplicableToItem = {
   statuses: 'statuses',
+  records: 'records',
 } as const;

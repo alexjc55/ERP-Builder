@@ -54,6 +54,10 @@ export default function TagsPage() {
   const [nameJson, setNameJson] = useState<MLValue>({});
   const [color, setColor] = useState(DEFAULT_COLOR);
   const [sortOrder, setSortOrder] = useState(0);
+  const [applicableTo,setApplicableTo]=useState<Array<"statuses"|"records">>(["statuses"]);
+  const [typeFilter,setTypeFilter]=useState("all");
+  const [search,setSearch]=useState("");
+  const shownTags=sortedTags.filter(tag=>(typeFilter==="all"||tag.applicableTo.includes(typeFilter as "statuses"|"records")) && Object.values(tag.nameJson).some(v=>String(v).toLocaleLowerCase().includes(search.toLocaleLowerCase())));
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: getListTagsQueryKey() });
   const errorDescription = (error: unknown, fallback: string) => {
@@ -130,6 +134,7 @@ export default function TagsPage() {
 
   const openCreate = () => {
     setEditing(null);
+    setApplicableTo(["statuses"]);
     setNameJson({});
     setColor(DEFAULT_COLOR);
     setSortOrder(sortedTags.length);
@@ -137,12 +142,14 @@ export default function TagsPage() {
   };
   const openEdit = (tag: Tag) => {
     setEditing(tag);
+    setApplicableTo(tag.applicableTo);
     setNameJson((tag.nameJson as MLValue) ?? {});
     setColor(tag.color || DEFAULT_COLOR);
     setSortOrder(tag.sortOrder);
     setDialogOpen(true);
   };
   const submit = () => {
+    if (!applicableTo.length) { toast({title:"Выберите хотя бы один тип применения",variant:"destructive"}); return; }
     const hasName = Object.values(nameJson).some((value) => value?.trim());
     if (!hasName) {
       toast({ title: t("tags.nameRequired", "Укажите название тега"), variant: "destructive" });
@@ -152,9 +159,7 @@ export default function TagsPage() {
       nameJson,
       color: color.trim() || DEFAULT_COLOR,
       sortOrder: Number.isFinite(sortOrder) ? sortOrder : sortedTags.length,
-      // This admin currently supports statuses only. Do not imply future
-      // applicability targets in the UI or payload.
-      applicableTo: ["statuses"],
+      applicableTo,
     };
     if (editing) updateMutation.mutate({ id: editing.id, data });
     else createMutation.mutate({ data });
@@ -185,7 +190,7 @@ export default function TagsPage() {
             {t("tags.title", "Глобальные теги")}
           </h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            {t("tags.subtitle", "Метки для группировки статусов и настройки доступа")}
+            {t("tags.subtitleAll", "Общий справочник тегов для статусов и записей")}
           </p>
         </div>
         <Button onClick={openCreate} className="bg-blue-600 hover:bg-blue-700 gap-2">
@@ -194,6 +199,12 @@ export default function TagsPage() {
         </Button>
       </div>
 
+      <div className="flex flex-wrap gap-3">
+        <Input className="max-w-sm" aria-label={t("tags.search","Поиск тегов")} placeholder={t("tags.search","Поиск тегов")} value={search} onChange={e=>setSearch(e.target.value)}/>
+        <select aria-label={t("tags.type","Тип тега")} data-testid="tag-type-filter" className="rounded border bg-white px-3" value={typeFilter} onChange={e=>setTypeFilter(e.target.value)}>
+          <option value="all">{t("tags.allTypes","Все типы")}</option><option value="statuses">{t("tags.statuses","Статусы")}</option><option value="records">{t("tags.records","Записи")}</option>
+        </select>
+      </div>
       <Card className="border-slate-200 shadow-sm">
         <CardContent className="p-0">
           {isLoading ? (
@@ -207,7 +218,7 @@ export default function TagsPage() {
               {t("tags.loadError", "Не удалось загрузить теги")}
               {loadError instanceof Error && loadError.message ? `: ${loadError.message}` : null}
             </div>
-          ) : sortedTags.length === 0 ? (
+          ) : shownTags.length === 0 ? (
             <div className="py-16 text-center text-slate-400">
               <TagsIcon className="w-8 h-8 mx-auto mb-2 text-slate-300" />
               {t("tags.empty", "Тегов пока нет. Нажмите «Добавить тег», чтобы создать первый.")}
@@ -224,7 +235,7 @@ export default function TagsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {sortedTags.map((tag, index) => (
+                  {shownTags.map((tag) => { const index=sortedTags.findIndex(v=>v.id===tag.id); return (
                     <tr key={tag.id} className="border-b border-slate-100 hover:bg-slate-50">
                       <td className="px-4 py-3">
                         <span className="inline-flex items-center gap-2 font-medium text-slate-700">
@@ -236,7 +247,7 @@ export default function TagsPage() {
                       <td className="px-4 py-3">
                         <Badge className="bg-blue-50 text-blue-700 border-blue-100 font-normal">
                           <Hash className="w-3 h-3 me-1" />
-                          {t("tags.statuses", "Статусы")}
+                          {tag.applicableTo.map(v=>v==="records"?t("tags.records","Записи"):t("tags.statuses", "Статусы")).join(", ")}
                         </Badge>
                       </td>
                       <td className="px-4 py-3">
@@ -256,7 +267,7 @@ export default function TagsPage() {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                  ); })}
                 </tbody>
               </table>
             </div>
@@ -268,7 +279,7 @@ export default function TagsPage() {
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>{editing ? t("tags.editTitle", "Редактировать тег") : t("tags.newTitle", "Новый тег")}</DialogTitle>
-            <DialogDescription>{t("tags.dialogDesc", "Тег доступен для назначения статусам сущностей.")}</DialogDescription>
+            <DialogDescription>{t("tags.chooseTypes","Выберите, где можно использовать тег.")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <MultilingualInput label={t("tags.name", "Название")} value={nameJson} onChange={setNameJson} required />
@@ -278,7 +289,9 @@ export default function TagsPage() {
               <Input id="tag-sort-order" type="number" value={sortOrder} onChange={(event) => setSortOrder(Number(event.target.value))} />
             </div>
             <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
-              {t("tags.statusesOnly", "Сейчас теги поддерживаются только для статусов.")}
+              {(["statuses","records"] as const).map(type=><label key={type} className="me-4 inline-flex gap-2">
+                <input type="checkbox" checked={applicableTo.includes(type)} onChange={e=>setApplicableTo(prev=>e.target.checked?[...prev,type]:prev.filter(v=>v!==type))}/>{type==="statuses"?t("tags.statuses","Статусы"):t("tags.records","Записи")}
+              </label>)}
             </div>
           </div>
           <DialogFooter>

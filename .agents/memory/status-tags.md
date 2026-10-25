@@ -3,11 +3,17 @@ name: Global status tags
 description: Shared tag registry semantics, permission composition, and safe configuration references.
 ---
 
-**Rule:** Status tags are global reusable metadata. Status-tag membership derives from the current status, not copied record tags or historical status events. Persistent record labels are a separate mechanism assigned by automations: they survive status changes and never affect status-tag access restrictions.
+**Rule:** Status tags and persistent record labels use ONE global registry with applicability to statuses, records, or both. Status-tag membership derives from the current status. Record membership is assigned by automations, survives status changes, and never affects status-tag access restrictions.
 
 **Why:** The user wants shared production/delivery/etc. categories across entities without maintaining duplicate catalogs, with room for future explicitly scoped applicability.
 
 **How to apply:** Keep each entity's permissions independent. Widget tag selection is OR within tags and AND with direct status filters, counting each matching record once.
+
+**Rule:** Automations choose record tags from the registry by stable ID, never by typed names. Administrators need applicability filtering in the shared registry.
+
+**Why:** The user rejected free-text labels because duplicates, renaming and maintaining two catalogs undermine reuse.
+
+**How to apply:** Names, translations and colors come from the registry. Preserve existing memberships when migrating; serialize record/automation reference writes with deletion and applicability changes. Referenced tags must not be deleted or lose a required applicability.
 
 **Rule:** Expand each view-granting role's tag restrictions to concrete status IDs before applying most-permissive role intersection.
 

@@ -11,4 +11,5 @@ export type TagInputApplicableToItem = typeof TagInputApplicableToItem[keyof typ
 
 export const TagInputApplicableToItem = {
   statuses: 'statuses',
+  records: 'records',
 } as const;

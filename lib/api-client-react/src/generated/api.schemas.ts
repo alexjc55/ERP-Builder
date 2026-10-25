@@ -4941,6 +4941,7 @@ export type TagApplicableToItem = typeof TagApplicableToItem[keyof typeof TagApp
 
 export const TagApplicableToItem = {
   statuses: 'statuses',
+  records: 'records',
 } as const;
 
 export interface Tag {
@@ -4958,6 +4959,7 @@ export type TagInputApplicableToItem = typeof TagInputApplicableToItem[keyof typ
 
 export const TagInputApplicableToItem = {
   statuses: 'statuses',
+  records: 'records',
 } as const;
 
 export interface TagInput {
@@ -4972,6 +4974,7 @@ export type TagUpdateApplicableToItem = typeof TagUpdateApplicableToItem[keyof t
 
 export const TagUpdateApplicableToItem = {
   statuses: 'statuses',
+  records: 'records',
 } as const;
 
 export interface TagUpdate {

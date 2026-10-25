@@ -7969,7 +7969,7 @@ export const ListTagsResponseItem = zod.object({
 }),
   "color": zod.string(),
   "sortOrder": zod.number(),
-  "applicableTo": zod.array(zod.enum(['statuses'])),
+  "applicableTo": zod.array(zod.enum(['statuses', 'records'])),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -7989,7 +7989,7 @@ export const CreateTagBody = zod.object({
 }),
   "color": zod.string().default(createTagBodyColorDefault),
   "sortOrder": zod.number().optional(),
-  "applicableTo": zod.array(zod.enum(['statuses'])).default([`statuses`])
+  "applicableTo": zod.array(zod.enum(['statuses', 'records'])).default([`statuses`])
 })
 
 
@@ -8011,7 +8011,7 @@ export const UpdateTagBody = zod.object({
 }).optional(),
   "color": zod.string().optional(),
   "sortOrder": zod.number().optional(),
-  "applicableTo": zod.array(zod.enum(['statuses'])).optional()
+  "applicableTo": zod.array(zod.enum(['statuses', 'records'])).optional()
 })
 
 export const UpdateTagResponse = zod.object({
@@ -8023,7 +8023,7 @@ export const UpdateTagResponse = zod.object({
 }),
   "color": zod.string(),
   "sortOrder": zod.number(),
-  "applicableTo": zod.array(zod.enum(['statuses'])),
+  "applicableTo": zod.array(zod.enum(['statuses', 'records'])),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })

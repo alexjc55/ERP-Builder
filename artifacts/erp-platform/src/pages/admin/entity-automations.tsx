@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, type ReactElement } from "react";
 import { useParams, useLocation } from "wouter";
+import { RecordTagPicker } from "@/components/RecordTagPicker";
+import { useListTags } from "@workspace/api-client-react";
 import { WebhookTestButton } from "@/components/WebhookTestButton";
 import {
   useListEntityAutomationFolders,
@@ -412,6 +414,7 @@ function RelationValueControl({
 }
 
 export default function EntityAutomationsPage() {
+  const {data:globalTags=[]}=useListTags();
   const params = useParams();
   const entityId = Number(params.entityId);
   const [, navigate] = useLocation();
@@ -928,7 +931,7 @@ export default function EntityAutomationsPage() {
 
   const actionSummary = (a: AutomationAction): string => {
     const base = t(ACTION_TYPES.find((x) => x.value === a.type)?.labelKey ?? "", ACTION_TYPES.find((x) => x.value === a.type)?.label ?? a.type);
-    if (a.type === "add_label" || a.type === "remove_label") return `${base}: ${a.label}`;
+    if (a.type === "add_label" || a.type === "remove_label") return `${base}: ${ml(globalTags.find(t=>String(t.id)===a.label)?.nameJson) || "—"}`;
     if (a.type === "set_field") return `${base} ${a.fieldKey}`;
     if (a.type === "change_status") return `${base} → ${ml(statusById.get(a.statusId ?? -1)?.nameJson) || `#${a.statusId}`}`;
     if (a.type === "create_record" || a.type === "update_records_where") {
@@ -1116,7 +1119,7 @@ export default function EntityAutomationsPage() {
                       <SelectContent>{fieldSourceOptions.map((f) => (<SelectItem key={f.fieldKey} value={f.fieldKey}>{ml(f.nameJson) || f.fieldKey}</SelectItem>))}</SelectContent>
                     </Select>
                   ) : (
-                    <ValueControl fieldKey={c.fieldKey} raw={c.value} onChange={(v) => upd(i, { value: v })} fmap={fmap} sts={sts} statusKey={c.fieldKey === STATUS_KEY} ownerEntityId={ownerEntityId} />
+                    c.fieldKey === "__labels__" ? <RecordTagPicker value={c.value} onChange={value=>upd(i,{value})}/> : <ValueControl fieldKey={c.fieldKey} raw={c.value} onChange={(v) => upd(i, { value: v })} fmap={fmap} sts={sts} statusKey={c.fieldKey === STATUS_KEY} ownerEntityId={ownerEntityId} />
                   )
                 )}
               </>
@@ -1763,7 +1766,7 @@ function ActionCard({
 
       {(draft.type === "add_label" || draft.type === "remove_label") && (
         <div className="pl-7"><Label>{t("auto.recordLabel", "Ярлык записи")}</Label>
-          <Input maxLength={80} value={draft.value} onChange={e => onChange({ value: e.target.value })} placeholder={t("auto.recordLabelExample", "Например: Доп. заказ")} />
+          <RecordTagPicker value={draft.value} onChange={value => onChange({ value })} />
         </div>
       )}
       {draft.type === "set_field" && (

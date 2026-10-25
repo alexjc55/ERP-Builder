@@ -10429,7 +10429,7 @@ components:
           type: array
           items:
             type: string
-            enum: [statuses]
+            enum: [statuses, records]
         createdAt:
           type: string
           format: date-time
@@ -10452,7 +10452,7 @@ components:
           type: array
           items:
             type: string
-            enum: [statuses]
+            enum: [statuses, records]
           default: [statuses]
 
     TagUpdate:
@@ -10468,7 +10468,7 @@ components:
           type: array
           items:
             type: string
-            enum: [statuses]
+            enum: [statuses, records]
 
     TagsReorderInput:
       type: object
