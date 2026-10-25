@@ -11,6 +11,12 @@ CRM must be configured against the imported real ERP structure, not a parallel d
 
 **How to apply:** Preserve existing project-management fields, links, lookups, permissions and required values. Add only genuinely missing CRM concepts. Do not recreate demo entities or sample records without a new explicit request.
 
+The user chose 50000 as the starting automatic number for new real ERP orders. Existing order numbers must remain unchanged.
+
+**Why:** Historical numbers include different ranges, so taking the maximum was not a valid business decision.
+
+**How to apply:** Use the existing order-number field, not a second identifier. Repeat migrations must never reset a counter that has advanced.
+
 The agreed modernization has three sequential stages: multiple-file fields; numbering fields plus global VAT defaults; interactive automation for partial transfers. Do not present these already agreed stages as new additional proposals or broaden the work to adjacent features.
 
 CRM changes are to be tested and refined in Replit before any external-server rollout. Maintain one cumulative, standalone SQL migration file covering the entire CRM development period, separate from optional demo data.

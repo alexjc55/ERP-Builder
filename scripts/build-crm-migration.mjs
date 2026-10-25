@@ -16,6 +16,7 @@ const migrations = [
   "migrate-project-documents.sql",
   "migrate-numbering-vat-fields.sql",
   "migrate-copy-value-fields.sql",
+  "migrate-real-order-numbering.sql",
 ];
 const body = migrations.map(name => {
   const sql = readFileSync(resolve(root, "scripts", name), "utf8")
