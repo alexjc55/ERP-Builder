@@ -5,17 +5,17 @@ description: User requires reusable field types and automation configuration ins
 
 The user explicitly rejects project-specific entity settings as the primary configuration surface for files, numbering, VAT, and partial transfers.
 
-CRM must be configured against the imported real ERP structure, not a parallel demo set of clients, projects, catalog, orders and items.
+CRM must integrate with the imported real ERP structure, not replace it with a parallel demonstration schema. CRM may have its own upstream quotes/orders and numbering.
 
 **Why:** The user rejected the isolated demonstration because its order/item schema did not prove compatibility with their working production process.
 
 **How to apply:** Preserve existing project-management fields, links, lookups, permissions and required values. Add only genuinely missing CRM concepts. Do not recreate demo entities or sample records without a new explicit request.
 
-The user chose 50000 as the starting automatic number for new real ERP orders. Existing order numbers must remain unchanged.
+The user chose 50000 as the starting number generated in CRM, NOT authorization to convert the existing ERP order-number field to a generator.
 
-**Why:** Historical numbers include different ranges, so taking the maximum was not a valid business decision.
+**Why:** The user explicitly corrected this interpretation: ERP already works with thousands of items and hundreds of orders and must not be redesigned to accommodate CRM.
 
-**How to apply:** Use the existing order-number field, not a second identifier. Repeat migrations must never reset a counter that has advanced.
+**How to apply:** Generate the order number upstream in CRM and copy it into the existing ERP text field when transferring to production. Preserve existing ERP types, relations and behavior. Prevent duplicate transfers; do not equate an arbitrary number match with authorization to overwrite an existing order. Any reversal of the mistaken development conversion must preserve records and also remove that conversion from the cumulative production migration.
 
 The agreed modernization has three sequential stages: multiple-file fields; numbering fields plus global VAT defaults; interactive automation for partial transfers. Do not present these already agreed stages as new additional proposals or broaden the work to adjacent features.
 
