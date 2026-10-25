@@ -43,10 +43,10 @@ async function run() {
     await link(E.contacts,"project",contact.id,project.id);
     const records=[];
     const file={kind:"link",url:`https://${process.env.REPLIT_DEV_DOMAIN}/crm-test-document.txt`,name:"ТЕСТ — документ, не для производства.txt"};
-    for(const [state,supplementary] of [["preparing",false],["signed",false],["customer_approval",false],["new",true]] as const) {
+    for(const [state,supplementary] of [["preparing",false],["signed",false],["customer_approval",false],["supplementary",true]] as const) {
       const offer=await record(E.Offers,{client:client.id,project_manager:manager.id,manufacturer:manufacturer.id,
         production_date:"2026-10-25",painter:"ללא צבע",comment:"ТЕСТ CRM — не реальный заказ. Проверка интерфейса и передачи.",
-        supplementary,skip_measurement:supplementary,files:["order","drawing","production_order","painting_order"].map(typeId=>({
+        files:["order","drawing","production_order","painting_order"].map(typeId=>({
           id:`sample_${typeId}`,typeId,tags:[],file,versions:[],
         }))},S[state]);
       await link(E.Offers,"project",offer.id,project.id);

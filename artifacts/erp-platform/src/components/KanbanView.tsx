@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { RecordLabels } from "./RecordLabels";
 import {
   queryEntityRecords,
   queryPageRecordValues,
@@ -711,6 +712,7 @@ export function KanbanView(props: KanbanViewProps) {
           dragging ? "opacity-30" : ""
         } ${pending ? "opacity-70" : ""} ${movable ? "select-none cursor-grab active:cursor-grabbing" : ""}`}
       >
+        <RecordLabels labels={rec.labels} />
         <div className="flex items-start gap-1.5">
           {movable && (
             <span

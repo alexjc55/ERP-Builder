@@ -8,6 +8,7 @@
 import type { EntityRecordValuesJson } from './entityRecordValuesJson';
 
 export interface EntityRecord {
+  readonly labels?: readonly string[];
   id: number;
   entityId: number;
   valuesJson: EntityRecordValuesJson;

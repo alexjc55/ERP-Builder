@@ -10,6 +10,7 @@ export const entityRecordsTable = pgTable("entity_records", {
     .notNull()
     .references(() => entitiesTable.id, { onDelete: "cascade" }),
   valuesJson: jsonb("values_json").notNull().default({}),
+  labels: jsonb("labels").$type<string[]>().notNull().default([]),
   statusId: integer("status_id").references(() => entityStatusesTable.id, { onDelete: "set null" }),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   statusChangedAt: timestamp("status_changed_at", { withTimezone: true }),

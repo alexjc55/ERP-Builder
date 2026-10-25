@@ -5287,6 +5287,8 @@ export const AutomationActionType = {
   generate_document: 'generate_document',
   notify: 'notify',
   create_task: 'create_task',
+  add_label: 'add_label',
+  remove_label: 'remove_label',
 } as const;
 
 export type AutomationActionKind = typeof AutomationActionKind[keyof typeof AutomationActionKind];
@@ -5335,6 +5337,11 @@ export const AutomationActionLanguage = {
 
 export interface AutomationAction {
   type: AutomationActionType;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  label?: string;
   /** @maxLength 2000 */
   message?: string;
   userIds?: number[];
@@ -5511,6 +5518,7 @@ export interface AutomationRun {
 export type EntityRecordValuesJson = { [key: string]: unknown };
 
 export interface EntityRecord {
+  readonly labels?: readonly string[];
   id: number;
   entityId: number;
   valuesJson: EntityRecordValuesJson;

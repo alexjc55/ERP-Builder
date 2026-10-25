@@ -247,6 +247,8 @@ const TRIGGER_TYPES: { value: AutomationTriggerType; labelKey: string; label: st
 
 const ACTION_TYPES: { value: AutomationActionType; labelKey: string; label: string }[] = [
   { value: "set_field", labelKey: "auto.act.set_field", label: "Установить поле" },
+  { value: "add_label", labelKey: "auto.act.add_label", label: "Добавить ярлык записи" },
+  { value: "remove_label", labelKey: "auto.act.remove_label", label: "Удалить ярлык записи" },
   { value: "change_status", labelKey: "auto.act.change_status", label: "Сменить статус" },
   { value: "set_related_status", labelKey: "auto.act.set_related_status", label: "Сменить статус связанных записей" },
   { value: "create_record", labelKey: "auto.act.create_record", label: "Создать запись" },
@@ -654,7 +656,7 @@ export default function EntityAutomationsPage() {
     relationId: a.relationId == null ? "" : String(a.relationId),
     relationDirection: a.relationDirection ?? "",
     fieldKey: a.fieldKey ?? "",
-    value: a.value == null ? "" : String(a.value),
+    value: a.type === "add_label" || a.type === "remove_label" ? a.label ?? "" : a.value == null ? "" : String(a.value),
     statusId: a.statusId == null ? "" : String(a.statusId),
     targetEntityId: a.targetEntityId == null ? "" : String(a.targetEntityId),
     mapping: (a.mapping ?? []).map((m) => ({
@@ -713,6 +715,10 @@ export default function EntityAutomationsPage() {
           return { fieldKey: RECORD_KEY, operator: c.operator === "neq" ? "neq" : "eq" } as AutomationCondition;
         }
         const out: AutomationCondition = { fieldKey: c.fieldKey, operator: c.operator };
+        if (c.fieldKey === "__labels__" && c.fieldSource !== "page") {
+          out.value = c.value.trim();
+          return out;
+        }
         // A page-sourced condition reads a page-local field on a mirror page; its
         // value stays a literal (the server coerces per page-field type at
         // compare time), so no entity-field coercion is applied here.
@@ -775,6 +781,9 @@ export default function EntityAutomationsPage() {
         } else {
           builtActions.push({ type: "set_field", fieldKey: a.fieldKey, value: coerce(a.fieldKey, a.value, fieldByKey, false) });
         }
+      } else if (a.type === "add_label" || a.type === "remove_label") {
+        if (!a.value.trim() || a.value.trim().length > 80) { toast({ title: t("auto.labelRequired", "Укажите ярлык: от 1 до 80 символов"), variant: "destructive" }); return; }
+        builtActions.push({ type: a.type, label: a.value.trim() });
       } else if (a.type === "change_status") {
         if (!a.statusId) { toast({ title: t("auto.specifyStatus", "Укажите статус"), variant: "destructive" }); return; }
         builtActions.push({ type: "change_status", statusId: Number(a.statusId) });
@@ -919,6 +928,7 @@ export default function EntityAutomationsPage() {
 
   const actionSummary = (a: AutomationAction): string => {
     const base = t(ACTION_TYPES.find((x) => x.value === a.type)?.labelKey ?? "", ACTION_TYPES.find((x) => x.value === a.type)?.label ?? a.type);
+    if (a.type === "add_label" || a.type === "remove_label") return `${base}: ${a.label}`;
     if (a.type === "set_field") return `${base} ${a.fieldKey}`;
     if (a.type === "change_status") return `${base} → ${ml(statusById.get(a.statusId ?? -1)?.nameJson) || `#${a.statusId}`}`;
     if (a.type === "create_record" || a.type === "update_records_where") {
@@ -1075,13 +1085,14 @@ export default function EntityAutomationsPage() {
                 <SelectContent>
                   {allowSelfRecord && <SelectItem value={RECORD_KEY}>{t("auto.selfRecord", "Эта запись (вызвавшая)")}</SelectItem>}
                   {allowStatus && <SelectItem value={STATUS_KEY}>{t("auto.recordStatus", "Статус записи")}</SelectItem>}
+                  {allowStatus && <SelectItem value="__labels__">{t("auto.recordLabels", "Ярлыки записи")}</SelectItem>}
                   {fopts.map((f) => (<SelectItem key={f.fieldKey} value={f.fieldKey}>{ml(f.nameJson) || f.fieldKey}</SelectItem>))}
                 </SelectContent>
               </Select>
             )}
             <Select value={c.operator} onValueChange={(v) => upd(i, { operator: v as AutomationConditionOperator })}>
               <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
-              <SelectContent>{(c.fieldKey === RECORD_KEY ? OPERATORS.filter((o) => o.value === "eq" || o.value === "neq") : OPERATORS).map((o) => (<SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>))}</SelectContent>
+              <SelectContent>{(c.fieldKey === RECORD_KEY ? OPERATORS.filter((o) => o.value === "eq" || o.value === "neq") : c.fieldKey === "__labels__" ? OPERATORS.filter(o => ["eq","neq","contains","empty","notEmpty"].includes(o.value)) : OPERATORS).map((o) => (<SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>))}</SelectContent>
             </Select>
             {c.fieldKey === RECORD_KEY ? null : c.fieldSource === "page" ? (
               !noValueOp(c.operator) && (
@@ -1089,7 +1100,7 @@ export default function EntityAutomationsPage() {
               )
             ) : (
               <>
-                {!noValueOp(c.operator) && fieldSourceOptions && (
+                {!noValueOp(c.operator) && fieldSourceOptions && c.fieldKey !== "__labels__" && (
                   <Select value={c.valueSource} onValueChange={(v) => upd(i, { valueSource: v as "literal" | "field", value: "", valueFieldKey: "" })}>
                     <SelectTrigger className="w-32 shrink-0"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -1750,6 +1761,11 @@ function ActionCard({
         </div>
       </div>
 
+      {(draft.type === "add_label" || draft.type === "remove_label") && (
+        <div className="pl-7"><Label>{t("auto.recordLabel", "Ярлык записи")}</Label>
+          <Input maxLength={80} value={draft.value} onChange={e => onChange({ value: e.target.value })} placeholder={t("auto.recordLabelExample", "Например: Доп. заказ")} />
+        </div>
+      )}
       {draft.type === "set_field" && (
         <div className="flex items-center gap-1.5 pl-7">
           {mirrorPages.length > 0 && (

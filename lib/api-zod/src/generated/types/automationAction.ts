@@ -16,6 +16,11 @@ import type { DocumentGenerationOutput } from './documentGenerationOutput';
 
 export interface AutomationAction {
   type: AutomationActionType;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  label?: string;
   /** @maxLength 2000 */
   message?: string;
   userIds?: number[];

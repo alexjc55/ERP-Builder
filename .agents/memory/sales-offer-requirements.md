@@ -23,6 +23,10 @@ Supplementary work is a separate offer with its own one or more orders, not extr
 
 **How to apply:** Keep supplementary offer/order ownership separate, reuse shared project documents, and allow exceptional routing to measurement/contracting. The user proposes a persistent record label “Доп. заказ”, automatically assigned on entering that status and visible on the card and in the table after later status changes. Prefer this visible classification to duplicate switches; the previously suggested link to an original offer is not an approved requirement.
 
+**Confirmed approach:** Assign the persistent “Доп. заказ” label through the existing automation builder on creation in, or transition into, the supplementary status. Do not hardcode CRM-specific assignment or route skipping in application code. Managers use the visible label to choose the route; measurement and contracting exceptions remain available.
+
+**Why:** The user explicitly chose configurable automations and a visible lasting classification rather than two manual boolean switches.
+
 The supplied process diagram places contracting after a successful offer: request client contract, company legal review, agreement with client, signed contract, then project management. Supplementary orders return through sales and approval to project management. Red annotations denote generated files, not independent workflow stages.
 
 **Why:** A single linear lead-to-order record cannot represent parallel offers, partial orders, revised quantities, and independently approved supplementary work.

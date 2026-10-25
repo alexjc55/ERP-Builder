@@ -307,6 +307,15 @@ function evalCondition(
   pageContexts: Map<number, PageContext>,
 ): boolean {
   const isStatus = cond.fieldKey === CONDITION_STATUS_KEY;
+  if (cond.fieldKey === "__labels__" && cond.fieldSource !== "page") {
+    const labels = Array.isArray(values.__labels__) ? values.__labels__ as string[] : [];
+    const wanted = String(cond.value ?? "").trim();
+    if (cond.operator === "empty") return labels.length === 0;
+    if (cond.operator === "notEmpty") return labels.length > 0;
+    if (cond.operator === "eq" || cond.operator === "contains") return labels.includes(wanted);
+    if (cond.operator === "neq") return !labels.includes(wanted);
+    return false;
+  }
   // A page-sourced condition reads its operand from a page-local field
   // (pageId + fieldKey), resolved via the pre-loaded page context. Its type
   // comes from the page field def. Relation/lookup page fields are unstored, so
@@ -553,6 +562,7 @@ export async function systemUpdateRecord(
     afterCommit?: (() => Promise<void>)[];
     requireEmptyFieldKey?: string;
     onLockedPreviousValues?: (values: Readonly<Record<string, unknown>>) => void;
+    labelChange?: { type: "add_label" | "remove_label"; label: string };
   },
 ): Promise<boolean> {
   try {
@@ -570,7 +580,7 @@ export async function systemUpdateRecord(
     const fields = await loadActiveFields(entityId, exec);
     let existingValues = (existing.valuesJson as Record<string, unknown>) ?? {};
 
-    const update: { valuesJson?: Record<string, unknown>; statusId?: number | null; statusChangedAt?: Date; archiveExempt?: boolean } = {};
+    const update: { valuesJson?: Record<string, unknown>; statusId?: number | null; statusChangedAt?: Date; archiveExempt?: boolean; labels?: string[] } = {};
 
     const hasValues = partialValues !== undefined && Object.keys(partialValues).length > 0;
     if (hasValues) {
@@ -626,7 +636,8 @@ export async function systemUpdateRecord(
       update.archiveExempt = false;
     }
 
-    if (Object.keys(update).length === 0) return false;
+    if (Object.keys(update).length === 0 && !options?.labelChange) return false;
+    let labelNoop = false;
 
     const keyFields = fields.filter((f) => f.isKey);
     const write = async (tx: Parameters<Parameters<typeof db.transaction>[0]>[0]) => {
@@ -641,6 +652,16 @@ export async function systemUpdateRecord(
         .for("update");
       if (!locked) return undefined;
       existing = locked;
+      if (options?.labelChange) {
+        const { type, label: rawLabel } = options.labelChange;
+        const label = rawLabel.trim();
+        if (!label || label.length > 80) throw new Error("Invalid record label");
+        const before = locked.labels ?? [];
+        const after = type === "add_label" ? [...new Set([...before, label])] : before.filter(v => v !== label);
+        if (after.length > 50) throw new Error("A record may have at most 50 labels");
+        if (JSON.stringify(before) === JSON.stringify(after)) { labelNoop = true; return locked; }
+        update.labels = after;
+      }
       const lockedValues = (locked.valuesJson as Record<string, unknown>) ?? {};
       if (options?.requireEmptyFieldKey && lockedValues[options.requireEmptyFieldKey] != null && lockedValues[options.requireEmptyFieldKey] !== "") {
         return undefined;
@@ -684,9 +705,14 @@ export async function systemUpdateRecord(
     };
     const record = options?.transaction ? await write(options.transaction) : await db.transaction(write);
     if (!record) return false;
+    if (labelNoop) return true;
 
     const entries: InsertAuditLog[] = [];
     let changedFields: string[] = [];
+    if (update.labels) {
+      changedFields.push("__labels__");
+      entries.push({ entityId, recordId, fieldKey: "__labels__", oldValue: JSON.stringify(existing.labels), newValue: JSON.stringify(record.labels), userId: actorUserId });
+    }
     if (update.valuesJson !== undefined) {
       const after = record.valuesJson as Record<string, unknown>;
       for (const c of diffValues(existingValues, after, fields.map((f) => f.fieldKey))) {
@@ -1227,6 +1253,10 @@ async function runActions(
       case "change_status":
         ok = await systemUpdateRecord(ctx.recordId, undefined, action.statusId, ctx.actorUserId, log);
         break;
+      case "add_label":
+      case "remove_label":
+        ok = await systemUpdateRecord(ctx.recordId, undefined, undefined, ctx.actorUserId, log, { labelChange: action });
+        break;
       case "set_related_status": {
         const result = await systemSetRelatedStatus(ctx.entityId, ctx.recordId, action, ctx.actorUserId, log);
         ok = result.ok;
@@ -1286,7 +1316,7 @@ async function runActions(
             c.operator === "eq" ? row.id === ctx.recordId : c.operator === "neq" ? row.id !== ctx.recordId : false,
           );
           if (!selfOk) continue;
-          const rv = { ...((row.valuesJson as Record<string, unknown>) ?? {}), ...(relValues.get(row.id) ?? {}) };
+          const rv = { ...((row.valuesJson as Record<string, unknown>) ?? {}), ...(relValues.get(row.id) ?? {}), __labels__: row.labels ?? [] };
           // Match conditions run against each CANDIDATE target row and get NO
           // page context — page operands are rejected there server-side and fail
           // closed here.
@@ -1556,7 +1586,7 @@ export async function runOne(
     const conjunction = automation.conditionConjunction === "or" ? "or" : "and";
     const baseValues = (record.valuesJson as Record<string, unknown>) ?? {};
     const relValues = await loadRelationValues(entityId, [recordId], fields);
-    let values = { ...baseValues, ...(relValues.get(recordId) ?? {}) };
+    let values: Record<string, unknown> = { ...baseValues, ...(relValues.get(recordId) ?? {}), __labels__: record.labels ?? [] };
 
     // Relation selections from the create form arrive in a follow-up link
     // request. Wait only inside a creation-event run that consumes one of those

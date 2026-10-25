@@ -197,6 +197,8 @@ export const automationActionSchema = z.discriminatedUnion("type", [
   }),
   /** Move the triggering record to a status directly (overrides «Процессы»). */
   z.object({ type: z.literal("change_status"), statusId: z.number().int() }),
+  z.object({ type: z.literal("add_label"), label: z.string().trim().min(1).max(80) }),
+  z.object({ type: z.literal("remove_label"), label: z.string().trim().min(1).max(80) }),
   z.object({
     type: z.literal("set_related_status"),
     relationId: z.number().int().positive(),

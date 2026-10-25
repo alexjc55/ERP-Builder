@@ -197,6 +197,10 @@ async function validateSpec(
   }
 
   const checkCondition = (c: AutomationCondition, validKeys: ReadonlyMap<string, string>): string | null => {
+    if (c.fieldKey === "__labels__") {
+      if (c.valueSource === "field" || !["eq","neq","contains","empty","notEmpty"].includes(c.operator)) return "Record labels require a literal membership condition";
+      return null;
+    }
     // A dynamic value reads a field of the TRIGGERING record, so its source field
     // must exist on this automation's own entity (`keys`), regardless of which
     // entity the condition's `fieldKey` belongs to.

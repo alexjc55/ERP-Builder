@@ -8635,6 +8635,8 @@ export const listEntityAutomationsResponseTriggerJsonScheduleDayMax = 28;
 
 export const listEntityAutomationsResponseTriggerJsonDaysMin = 0.01;
 
+export const listEntityAutomationsResponseActionsJsonItemLabelMax = 80;
+
 export const listEntityAutomationsResponseActionsJsonItemMessageMax = 2000;
 
 export const listEntityAutomationsResponseActionsJsonItemTitleMax = 500;
@@ -8741,7 +8743,8 @@ export const ListEntityAutomationsResponseItem = zod.object({
 })),
   "conditionConjunction": zod.enum(['and', 'or']),
   "actionsJson": zod.array(zod.object({
-  "type": zod.enum(['set_field', 'change_status', 'set_related_status', 'create_record', 'update_records_where', 'webhook', 'generate_document', 'notify', 'create_task']),
+  "type": zod.enum(['set_field', 'change_status', 'set_related_status', 'create_record', 'update_records_where', 'webhook', 'generate_document', 'notify', 'create_task', 'add_label', 'remove_label']),
+  "label": zod.string().min(1).max(listEntityAutomationsResponseActionsJsonItemLabelMax).optional(),
   "message": zod.string().max(listEntityAutomationsResponseActionsJsonItemMessageMax).optional(),
   "userIds": zod.array(zod.number()).optional(),
   "userFieldKeys": zod.array(zod.string()).optional(),
@@ -8863,6 +8866,8 @@ export const createEntityAutomationBodyTriggerJsonDaysMin = 0.01;
 
 export const createEntityAutomationBodyConditionsJsonDefault = [];
 export const createEntityAutomationBodyConditionConjunctionDefault = `and`;
+export const createEntityAutomationBodyActionsJsonItemLabelMax = 80;
+
 export const createEntityAutomationBodyActionsJsonItemMessageMax = 2000;
 
 export const createEntityAutomationBodyActionsJsonItemTitleMax = 500;
@@ -8967,7 +8972,8 @@ export const CreateEntityAutomationBody = zod.object({
 })).default(createEntityAutomationBodyConditionsJsonDefault),
   "conditionConjunction": zod.enum(['and', 'or']).default(createEntityAutomationBodyConditionConjunctionDefault),
   "actionsJson": zod.array(zod.object({
-  "type": zod.enum(['set_field', 'change_status', 'set_related_status', 'create_record', 'update_records_where', 'webhook', 'generate_document', 'notify', 'create_task']),
+  "type": zod.enum(['set_field', 'change_status', 'set_related_status', 'create_record', 'update_records_where', 'webhook', 'generate_document', 'notify', 'create_task', 'add_label', 'remove_label']),
+  "label": zod.string().min(1).max(createEntityAutomationBodyActionsJsonItemLabelMax).optional(),
   "message": zod.string().max(createEntityAutomationBodyActionsJsonItemMessageMax).optional(),
   "userIds": zod.array(zod.number()).optional(),
   "userFieldKeys": zod.array(zod.string()).optional(),
@@ -9105,6 +9111,8 @@ export const getAutomationResponseTriggerJsonScheduleDayMax = 28;
 
 export const getAutomationResponseTriggerJsonDaysMin = 0.01;
 
+export const getAutomationResponseActionsJsonItemLabelMax = 80;
+
 export const getAutomationResponseActionsJsonItemMessageMax = 2000;
 
 export const getAutomationResponseActionsJsonItemTitleMax = 500;
@@ -9211,7 +9219,8 @@ export const GetAutomationResponse = zod.object({
 })),
   "conditionConjunction": zod.enum(['and', 'or']),
   "actionsJson": zod.array(zod.object({
-  "type": zod.enum(['set_field', 'change_status', 'set_related_status', 'create_record', 'update_records_where', 'webhook', 'generate_document', 'notify', 'create_task']),
+  "type": zod.enum(['set_field', 'change_status', 'set_related_status', 'create_record', 'update_records_where', 'webhook', 'generate_document', 'notify', 'create_task', 'add_label', 'remove_label']),
+  "label": zod.string().min(1).max(getAutomationResponseActionsJsonItemLabelMax).optional(),
   "message": zod.string().max(getAutomationResponseActionsJsonItemMessageMax).optional(),
   "userIds": zod.array(zod.number()).optional(),
   "userFieldKeys": zod.array(zod.string()).optional(),
@@ -9330,6 +9339,8 @@ export const updateAutomationBodyTriggerJsonScheduleDayMax = 28;
 
 export const updateAutomationBodyTriggerJsonDaysMin = 0.01;
 
+export const updateAutomationBodyActionsJsonItemLabelMax = 80;
+
 export const updateAutomationBodyActionsJsonItemMessageMax = 2000;
 
 export const updateAutomationBodyActionsJsonItemTitleMax = 500;
@@ -9434,7 +9445,8 @@ export const UpdateAutomationBody = zod.object({
 })).optional(),
   "conditionConjunction": zod.enum(['and', 'or']).optional(),
   "actionsJson": zod.array(zod.object({
-  "type": zod.enum(['set_field', 'change_status', 'set_related_status', 'create_record', 'update_records_where', 'webhook', 'generate_document', 'notify', 'create_task']),
+  "type": zod.enum(['set_field', 'change_status', 'set_related_status', 'create_record', 'update_records_where', 'webhook', 'generate_document', 'notify', 'create_task', 'add_label', 'remove_label']),
+  "label": zod.string().min(1).max(updateAutomationBodyActionsJsonItemLabelMax).optional(),
   "message": zod.string().max(updateAutomationBodyActionsJsonItemMessageMax).optional(),
   "userIds": zod.array(zod.number()).optional(),
   "userFieldKeys": zod.array(zod.string()).optional(),
@@ -9543,6 +9555,8 @@ export const updateAutomationResponseTriggerJsonScheduleDayMax = 28;
 
 export const updateAutomationResponseTriggerJsonDaysMin = 0.01;
 
+export const updateAutomationResponseActionsJsonItemLabelMax = 80;
+
 export const updateAutomationResponseActionsJsonItemMessageMax = 2000;
 
 export const updateAutomationResponseActionsJsonItemTitleMax = 500;
@@ -9649,7 +9663,8 @@ export const UpdateAutomationResponse = zod.object({
 })),
   "conditionConjunction": zod.enum(['and', 'or']),
   "actionsJson": zod.array(zod.object({
-  "type": zod.enum(['set_field', 'change_status', 'set_related_status', 'create_record', 'update_records_where', 'webhook', 'generate_document', 'notify', 'create_task']),
+  "type": zod.enum(['set_field', 'change_status', 'set_related_status', 'create_record', 'update_records_where', 'webhook', 'generate_document', 'notify', 'create_task', 'add_label', 'remove_label']),
+  "label": zod.string().min(1).max(updateAutomationResponseActionsJsonItemLabelMax).optional(),
   "message": zod.string().max(updateAutomationResponseActionsJsonItemMessageMax).optional(),
   "userIds": zod.array(zod.number()).optional(),
   "userFieldKeys": zod.array(zod.string()).optional(),
@@ -10081,6 +10096,7 @@ export const ListEntityRecordsParams = zod.object({
 })
 
 export const ListEntityRecordsResponseItem = zod.object({
+  "labels": zod.array(zod.string()).optional(),
   "id": zod.number(),
   "entityId": zod.number(),
   "valuesJson": zod.record(zod.string(), zod.unknown()),
@@ -10124,6 +10140,7 @@ export const GetRecordParams = zod.object({
 })
 
 export const GetRecordResponse = zod.object({
+  "labels": zod.array(zod.string()).optional(),
   "id": zod.number(),
   "entityId": zod.number(),
   "valuesJson": zod.record(zod.string(), zod.unknown()),
@@ -10162,6 +10179,7 @@ export const UpdateRecordBody = zod.object({
 })
 
 export const UpdateRecordResponse = zod.object({
+  "labels": zod.array(zod.string()).optional(),
   "id": zod.number(),
   "entityId": zod.number(),
   "valuesJson": zod.record(zod.string(), zod.unknown()),
@@ -10211,6 +10229,7 @@ export const ArchiveRecordBody = zod.object({
 })
 
 export const ArchiveRecordResponse = zod.object({
+  "labels": zod.array(zod.string()).optional(),
   "id": zod.number(),
   "entityId": zod.number(),
   "valuesJson": zod.record(zod.string(), zod.unknown()),
@@ -10239,6 +10258,7 @@ export const UnarchiveRecordBody = zod.object({
 })
 
 export const UnarchiveRecordResponse = zod.object({
+  "labels": zod.array(zod.string()).optional(),
   "id": zod.number(),
   "entityId": zod.number(),
   "valuesJson": zod.record(zod.string(), zod.unknown()),
@@ -10786,6 +10806,7 @@ export const QueryEntityRecordsBody = zod.object({
 
 export const QueryEntityRecordsResponse = zod.object({
   "data": zod.array(zod.object({
+  "labels": zod.array(zod.string()).optional(),
   "id": zod.number(),
   "entityId": zod.number(),
   "valuesJson": zod.record(zod.string(), zod.unknown()),
@@ -11298,6 +11319,7 @@ export const ListRecordLinksResponseItem = zod.object({
   "linkId": zod.number(),
   "relationId": zod.number(),
   "record": zod.object({
+  "labels": zod.array(zod.string()).optional(),
   "id": zod.number(),
   "entityId": zod.number(),
   "valuesJson": zod.record(zod.string(), zod.unknown()),

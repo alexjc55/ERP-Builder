@@ -2,6 +2,7 @@ import { memo, useState, useEffect, useLayoutEffect, useMemo, useRef, useCallbac
 import { resolveDataDirection, type DataDirection } from "@/lib/dataDirection";
 import { DataDirectionContext, DataDirectionContent } from "./DataDirectionContent";
 import { LatestActivityValue } from "./activity/LatestActivityValue";
+import { RecordLabels } from "./RecordLabels";
 import { CellCollabTooltip } from "./CellCollabTooltip";
 import { sameAggregateTopology } from "@/lib/aggregateSnapshot";
 import { isGroupExpanded, toggleGroupException, groupedQueryOptions } from "@/lib/groupAccordion";
@@ -464,6 +465,7 @@ const EntityRecordTableRow = memo(function EntityRecordTableRow({
                 // backgrounds and make the same status appear different.
                 ? { backgroundColor: `color-mix(in srgb, ${status.color} 12.55%, white)` } : {}),
             }}>
+              <RecordLabels labels={record.labels} />
               {statusManualEditable && editingCell?.recordId === record.id && editingCell?.fieldKey === STATUS_COLUMN_KEY ? (
                 <>
                   <InlineStatusPicker
@@ -9796,6 +9798,7 @@ export function EntityRecords({
               </div>
             )}
 
+            <RecordLabels labels={editing?.labels} />
             <CardSnapshotGate snapshot={cardSnapshot}>{cardLayout => (
             <RecordFormBody
               cardLayout={cardLayout}

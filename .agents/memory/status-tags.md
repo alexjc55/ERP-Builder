@@ -3,7 +3,7 @@ name: Global status tags
 description: Shared tag registry semantics, permission composition, and safe configuration references.
 ---
 
-**Rule:** Tags are global reusable metadata; initial applicability is statuses. Record membership derives from its current status, not copied record tags or historical status events.
+**Rule:** Status tags are global reusable metadata. Status-tag membership derives from the current status, not copied record tags or historical status events. Persistent record labels are a separate mechanism assigned by automations: they survive status changes and never affect status-tag access restrictions.
 
 **Why:** The user wants shared production/delivery/etc. categories across entities without maintaining duplicate catalogs, with room for future explicitly scoped applicability.
 

@@ -19,4 +19,6 @@ export const AutomationActionType = {
   generate_document: 'generate_document',
   notify: 'notify',
   create_task: 'create_task',
+  add_label: 'add_label',
+  remove_label: 'remove_label',
 } as const;
