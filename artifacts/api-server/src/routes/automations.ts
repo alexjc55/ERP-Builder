@@ -1,3 +1,5 @@
+import { UpdateTransferPolicyBody } from "@workspace/api-zod";
+import { transferDefinition } from "../lib/record-transfers";
 import { Router, type IRouter } from "express";
 import {
   db,
@@ -107,6 +109,15 @@ async function validateSpec(
   conditions: AutomationCondition[],
   actions: AutomationAction[],
 ): Promise<string | null> {
+  const transfers = actions.filter(a => a.type === "transfer_records");
+  if (trigger.type === "status_transition_requested") {
+    if (actions.length !== 1 || transfers.length !== 1) return "Interactive transfer requires exactly one transfer action";
+    const parsed = UpdateTransferPolicyBody.safeParse({ revision: 0, config: transfers[0].transferConfig });
+    if (!parsed.success || !parsed.data.config?.transferStatusId) return "Configure the transfer and its destination status";
+    try {
+      await transferDefinition(entityId, { ...parsed.data.config, enabled: true });
+    } catch (error) { return error instanceof Error ? error.message : "Invalid transfer configuration"; }
+  } else if (transfers.length) return "Transfer requires the interactive status transition trigger";
   const keys = await activeFieldKeys(entityId);
   const statusIds = await statusIdsOf(entityId);
 
@@ -742,4 +753,16 @@ router.delete("/automations/:id", requireAuth, requireAdmin("automations"), asyn
   res.json({ success: true, message: "Automation deleted" });
 });
 
+router.use((error: unknown, _req: any, res: any, next: any) => {
+  let cause = error as any;
+  for (let i=0; cause && i<6; i++, cause=cause.cause) {
+    if (cause.code === "23505" && cause.constraint === "one_interactive_transfer_per_entity") {
+      res.status(409).json({error:"Для сущности уже существует интерактивная автоматизация передачи"}); return;
+    }
+    if (cause.code === "23514" && /Interactive automation|Transfer requires|Only one interactive|Cannot change quantity accounting|Moving automations/.test(cause.message ?? "")) {
+      res.status(409).json({error:cause.message}); return;
+    }
+  }
+  next(error);
+});
 export default router;

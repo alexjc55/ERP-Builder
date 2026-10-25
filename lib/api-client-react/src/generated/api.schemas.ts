@@ -5175,6 +5175,7 @@ export const AutomationTriggerType = {
   record_updated: 'record_updated',
   field_changed: 'field_changed',
   status_changed: 'status_changed',
+  status_transition_requested: 'status_transition_requested',
   date_reached: 'date_reached',
   page_field_changed: 'page_field_changed',
   inactivity: 'inactivity',
@@ -5294,6 +5295,7 @@ export const AutomationActionType = {
   create_task: 'create_task',
   add_label: 'add_label',
   remove_label: 'remove_label',
+  transfer_records: 'transfer_records',
 } as const;
 
 export type AutomationActionKind = typeof AutomationActionKind[keyof typeof AutomationActionKind];
@@ -5342,6 +5344,7 @@ export const AutomationActionLanguage = {
 
 export interface AutomationAction {
   type: AutomationActionType;
+  transferConfig?: TransferConfig;
   /**
      * @minLength 1
      * @maxLength 80

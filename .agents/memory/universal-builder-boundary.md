@@ -3,6 +3,14 @@ name: Universal builder architecture
 description: User requires reusable field types and automation configuration instead of domain-specific entity settings.
 ---
 
+## Interactive transfer execution boundary
+
+Interactive transfers are configured in Automations but execute synchronously as the requesting user, before changing status. Background automations must never simulate a user's confirmation. Transfer policies are an execution projection, not a second independently editable configuration.
+
+**Why:** A status-changed event happens too late to request quantities or cancel safely; the transactional allocation mechanism already protects existing ERP orders and must remain authoritative.
+
+**How to apply:** Recheck conditions on the pre-transition record at preview and commit, keep rule revision checks, and preserve the existing allocation ledger. Only one interactive transfer rule per source entity is supported until allocation identity supports multiple independent rules. Follow-up actions belong to committed creation/status events, not an unconfirmed prompt.
+
 The user explicitly rejects project-specific entity settings as the primary configuration surface for files, numbering, VAT, and partial transfers.
 
 CRM must integrate with the imported real ERP structure, not replace it with a parallel demonstration schema. CRM may have its own upstream quotes/orders and numbering.

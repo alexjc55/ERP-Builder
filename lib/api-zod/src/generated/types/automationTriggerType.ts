@@ -18,6 +18,7 @@ export const AutomationTriggerType = {
   record_updated: 'record_updated',
   field_changed: 'field_changed',
   status_changed: 'status_changed',
+  status_transition_requested: 'status_transition_requested',
   date_reached: 'date_reached',
   page_field_changed: 'page_field_changed',
   inactivity: 'inactivity',

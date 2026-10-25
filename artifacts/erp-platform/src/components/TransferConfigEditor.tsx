@@ -1,8 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import {
-  useGetTransferPolicy,
-  getGetTransferPolicyQueryKey,
-  useUpdateTransferPolicy,
   useListEntities,
   useListEntityFields,
   getListEntityFieldsQueryKey,
@@ -12,31 +9,26 @@ import {
   useGetRelation,
   getGetRelationQueryKey,
   getListEntityRelationsQueryKey,
-  type Entity,
   type Field,
   type TransferConfig,
 } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AlertTriangle, ArrowRightLeft, FileText, Loader2, Plus, X } from "lucide-react";
+import { FileText, Plus, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { normalizeDocumentTypes } from "@/lib/multiFiles";
-import { useToast } from "@/hooks/use-toast";
 import { useLang, useML } from "@/lib/i18n";
 import { isAutoNumberField } from "@/lib/numberingVat";
-import { transferStrings, errorStatus, errorMessage } from "@/lib/recordTransfer";
+import { transferStrings } from "@/lib/recordTransfer";
 
 type Pair = { target: string; source: string };
 type FileMap = { target: string; fieldKey: string; typeId: string; additionalFieldKeys: string[] };
 type FileMappingsCfg = Record<string, { fieldKey: string; typeId: string; additionalFieldKeys?: string[] }>;
-type Draft = {
-  enabled: boolean;
+/** Editable form state of a TransferConfig (shared by every transfer settings surface). */
+export type TransferDraft = {
   lineRelationFieldKey: string; positionEntityId: string;
   labelFieldKey: string; quantityFieldKey: string;
   targetEntityId: string; targetLineEntityId: string;
@@ -48,9 +40,10 @@ type Draft = {
   targetNumberFieldKey: string; intermediateMappings: Pair[];
   fileMappings: FileMap[];
 };
+type Draft = TransferDraft;
 type MapKey = "headerMappings" | "lineMappings" | "headerToLineMappings" | "intermediateMappings";
-const EMPTY: Draft = {
-  enabled: true, lineRelationFieldKey: "", positionEntityId: "", labelFieldKey: "", quantityFieldKey: "",
+export const EMPTY_TRANSFER_DRAFT: TransferDraft = {
+  lineRelationFieldKey: "", positionEntityId: "", labelFieldKey: "", quantityFieldKey: "",
   targetEntityId: "", targetLineEntityId: "", targetQuantityFieldKey: "", targetParentFieldKey: "",
   transferStatusId: "", partialStatusId: "", headerMappings: [], lineMappings: [],
   headerToLineMappings: [], linePartialStatusId: "", lineFullStatusId: "",
@@ -59,28 +52,82 @@ const EMPTY: Draft = {
 const toPairs = (m: Record<string, string> | undefined) => Object.entries(m ?? {}).map(([target, source]) => ({ target, source }));
 const fromPairs = (p: Pair[]) => Object.fromEntries(p.filter(x => x.target && x.source).map(x => [x.target, x.source]));
 
-export function TransferPolicyDialog({ entity, onClose }: { entity: Entity | null; onClose: () => void }) {
-  const entityId = entity?.id ?? 0;
-  const on = !!entity;
+/** Load a stored config into the form; positionEntityId is resolved by the editor from the line relation. */
+export function transferDraftFromConfig(c: TransferConfig | null | undefined): TransferDraft {
+  if (!c) return EMPTY_TRANSFER_DRAFT;
+  return {
+    lineRelationFieldKey: c.lineRelationFieldKey ?? "", positionEntityId: "",
+    labelFieldKey: c.labelFieldKey ?? "", quantityFieldKey: c.quantityFieldKey ?? "",
+    targetEntityId: c.targetEntityId ? String(c.targetEntityId) : "", targetLineEntityId: c.targetLineEntityId ? String(c.targetLineEntityId) : "",
+    targetQuantityFieldKey: c.targetQuantityFieldKey ?? "", targetParentFieldKey: c.targetParentFieldKey ?? "",
+    transferStatusId: c.transferStatusId ? String(c.transferStatusId) : "", partialStatusId: c.partialStatusId ? String(c.partialStatusId) : "",
+    headerMappings: toPairs(c.headerMappings), lineMappings: toPairs(c.lineMappings),
+    headerToLineMappings: toPairs(c.headerToLineMappings),
+    linePartialStatusId: c.linePartialStatusId != null ? String(c.linePartialStatusId) : "",
+    lineFullStatusId: c.lineFullStatusId != null ? String(c.lineFullStatusId) : "",
+    intermediateEntityId: c.intermediateEntityId != null ? String(c.intermediateEntityId) : "",
+    intermediateSourceFieldKey: c.intermediateSourceFieldKey ?? "", intermediateNumberFieldKey: c.intermediateNumberFieldKey ?? "",
+    targetNumberFieldKey: c.targetNumberFieldKey ?? "", intermediateMappings: toPairs(c.intermediateMappings),
+    fileMappings: Object.entries((c as { fileMappings?: FileMappingsCfg }).fileMappings ?? {}).map(([target, m]) => ({ target, fieldKey: m.fieldKey, typeId: m.typeId, additionalFieldKeys: m.additionalFieldKeys ?? [] })),
+  };
+}
+
+/** Build a TransferConfig, or null when required/partial values make it invalid. `enabled` comes from the owner (rule active flag). */
+export function transferConfigFromDraft(draft: TransferDraft, enabled: boolean): TransferConfig | null {
+  const req = [draft.lineRelationFieldKey, draft.labelFieldKey, draft.quantityFieldKey, draft.targetEntityId,
+    draft.targetLineEntityId, draft.targetQuantityFieldKey, draft.targetParentFieldKey, draft.transferStatusId, draft.partialStatusId];
+  if (req.some(v => !v)) return null;
+  const inter = [draft.intermediateSourceFieldKey, draft.intermediateNumberFieldKey];
+  if (draft.intermediateEntityId && inter.some(v => !v)) return null;
+  const optional: Partial<TransferConfig> = {};
+  const h2l = fromPairs(draft.headerToLineMappings);
+  if (Object.keys(h2l).length) optional.headerToLineMappings = h2l;
+  if (draft.linePartialStatusId) optional.linePartialStatusId = Number(draft.linePartialStatusId);
+  if (draft.lineFullStatusId) optional.lineFullStatusId = Number(draft.lineFullStatusId);
+  if (draft.intermediateEntityId) {
+    optional.intermediateEntityId = Number(draft.intermediateEntityId);
+    optional.intermediateSourceFieldKey = draft.intermediateSourceFieldKey;
+    optional.intermediateNumberFieldKey = draft.intermediateNumberFieldKey;
+    if (draft.targetNumberFieldKey) optional.targetNumberFieldKey = draft.targetNumberFieldKey;
+    const im = fromPairs(draft.intermediateMappings);
+    if (Object.keys(im).length) optional.intermediateMappings = im;
+  }
+  if (draft.fileMappings.some(m => (m.target || m.fieldKey || m.typeId.trim()) && !(m.target && m.fieldKey && m.typeId.trim()))) return null;
+  const fmTargets = draft.fileMappings.map(m => m.target).filter(Boolean);
+  if (new Set(fmTargets).size !== fmTargets.length) return null;
+  const fm: FileMappingsCfg = Object.fromEntries(draft.fileMappings.filter(m => m.target).map(m => [m.target, { fieldKey: m.fieldKey, typeId: m.typeId.trim(), ...(() => { const extra = [...new Set(m.additionalFieldKeys)].filter(k => k && k !== m.fieldKey); return extra.length ? { additionalFieldKeys: extra } : {}; })() }]));
+  if (Object.keys(fm).length) (optional as { fileMappings?: FileMappingsCfg }).fileMappings = fm;
+  return {
+    ...optional,
+    enabled,
+    lineRelationFieldKey: draft.lineRelationFieldKey, labelFieldKey: draft.labelFieldKey, quantityFieldKey: draft.quantityFieldKey,
+    targetEntityId: Number(draft.targetEntityId), targetLineEntityId: Number(draft.targetLineEntityId),
+    targetQuantityFieldKey: draft.targetQuantityFieldKey, targetParentFieldKey: draft.targetParentFieldKey,
+    transferStatusId: Number(draft.transferStatusId), partialStatusId: Number(draft.partialStatusId),
+    headerMappings: fromPairs(draft.headerMappings), lineMappings: fromPairs(draft.lineMappings),
+  };
+}
+
+/**
+ * Controlled transfer settings editor (all mappings, file mappings, intermediate numbering,
+ * line statuses). Used by the interactive-transfer automation action.
+ */
+export function TransferConfigEditor({ entityId, value: draft, onChange, touched }: {
+  entityId: number;
+  value: TransferDraft;
+  onChange: (next: TransferDraft) => void;
+  touched: boolean;
+}) {
+  const on = entityId > 0;
   const { lang } = useLang();
   const s = transferStrings(lang);
   const ml = useML();
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
-  const policyKey = getGetTransferPolicyQueryKey(entityId);
-  const policyQuery = useGetTransferPolicy(entityId, { query: { enabled: on, queryKey: policyKey, staleTime: 0 } });
   const entitiesQuery = useListEntities({ query: { enabled: on, queryKey: ["/api/entities"] } });
   const fieldsQuery = useListEntityFields(entityId, { query: { enabled: on, queryKey: getListEntityFieldsQueryKey(entityId) } });
   const statusesQuery = useListEntityStatuses(entityId, { query: { enabled: on, queryKey: getListEntityStatusesQueryKey(entityId) } });
   const relationsQuery = useListEntityRelations(entityId, { query: { enabled: on, queryKey: getListEntityRelationsQueryKey(entityId) } });
-  const save = useUpdateTransferPolicy();
-  const [draft, setDraft] = useState<Draft>(EMPTY);
-  const [conflict, setConflict] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [touched, setTouched] = useState(false);
-  const initFor = useRef<string | null>(null);
+  const setDraft = (fn: (d: Draft) => Draft) => onChange(fn(draft));
 
-  const policy = policyQuery.data;
   const fields = fieldsQuery.data ?? [];
   const relations = relationsQuery.data ?? [];
   const relationFields = fields.filter((f: Field) => f.fieldType === "relation");
@@ -98,39 +145,13 @@ export function TransferPolicyDialog({ entity, onClose }: { entity: Entity | nul
     if (!rel) return "";
     return String(rel.sourceEntityId === entityId ? rel.targetEntityId : rel.sourceEntityId);
   };
-
+  const derivedPos = draft.positionEntityId ? "" : (draft.lineRelationFieldKey ? positionEntityFor(draft.lineRelationFieldKey) : "");
+  const onChangeRef = useRefLatest(onChange);
+  const draftRef = useRefLatest(draft);
   useEffect(() => {
-    if (!entity) { initFor.current = null; return; }
-    if (!policy || !fieldsQuery.data || !relationsQuery.data) return;
-    const tag = `${entity.id}:${policy.revision}`;
-    if (initFor.current === tag) return;
-    initFor.current = tag;
-    const c = policy.config;
-    setDraft(c ? {
-      enabled: c.enabled,
-      lineRelationFieldKey: c.lineRelationFieldKey, positionEntityId: positionEntityFor(c.lineRelationFieldKey),
-      labelFieldKey: c.labelFieldKey, quantityFieldKey: c.quantityFieldKey,
-      targetEntityId: String(c.targetEntityId), targetLineEntityId: String(c.targetLineEntityId),
-      targetQuantityFieldKey: c.targetQuantityFieldKey, targetParentFieldKey: c.targetParentFieldKey,
-      transferStatusId: String(c.transferStatusId), partialStatusId: String(c.partialStatusId),
-      headerMappings: toPairs(c.headerMappings), lineMappings: toPairs(c.lineMappings),
-      headerToLineMappings: toPairs(c.headerToLineMappings),
-      linePartialStatusId: c.linePartialStatusId != null ? String(c.linePartialStatusId) : "",
-      lineFullStatusId: c.lineFullStatusId != null ? String(c.lineFullStatusId) : "",
-      intermediateEntityId: c.intermediateEntityId != null ? String(c.intermediateEntityId) : "",
-      intermediateSourceFieldKey: c.intermediateSourceFieldKey ?? "", intermediateNumberFieldKey: c.intermediateNumberFieldKey ?? "",
-      targetNumberFieldKey: c.targetNumberFieldKey ?? "", intermediateMappings: toPairs(c.intermediateMappings),
-      fileMappings: Object.entries((c as { fileMappings?: FileMappingsCfg }).fileMappings ?? {}).map(([target, m]) => ({ target, fieldKey: m.fieldKey, typeId: m.typeId, additionalFieldKeys: m.additionalFieldKeys ?? [] })),
-    } : EMPTY);
-    setError(null); setTouched(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entity, policy, fieldsQuery.data, relationsQuery.data]);
+    if (derivedPos && !draftRef.current.positionEntityId) onChangeRef.current({ ...draftRef.current, positionEntityId: derivedPos });
+  }, [derivedPos, onChangeRef, draftRef]);
 
-  useEffect(() => {
-    if (!fetchedLineRel || draft.positionEntityId) return;
-    const other = fetchedLineRel.sourceEntityId === entityId ? fetchedLineRel.targetEntityId : fetchedLineRel.sourceEntityId;
-    setDraft(d => d.positionEntityId ? d : { ...d, positionEntityId: String(other) });
-  }, [fetchedLineRel, draft.positionEntityId, entityId]);
   const posId = Number(draft.positionEntityId) || 0;
   const tgtId = Number(draft.targetEntityId) || 0;
   const tgtLineId = Number(draft.targetLineEntityId) || 0;
@@ -147,68 +168,11 @@ export function TransferPolicyDialog({ entity, onClose }: { entity: Entity | nul
     : lang === "he"
     ? { title: "מיפוי קבצים", hint: "העתקת סוג מסמך משדה קבצים במקור (או שדה חיפוש המציג קבצים) לשדה קובץ ביעד. בשדה חיפוש יש להזין מזהה סוג.", targetFile: "שדה קובץ ביעד", docType: "סוג מסמך", typeIdPlaceholder: "מזהה סוג", dupTarget: "שדה היעד ממופה פעמיים.", additional: "לאסוף גם מ:" }
     : { title: "Сопоставление файлов", hint: "Тип документа из файлового поля источника (или подстановки, показывающей файлы) копируется в файловое поле цели. Для подстановки введите id типа.", targetFile: "Файловое поле цели", docType: "Тип документа", typeIdPlaceholder: "id типа", dupTarget: "Это поле цели сопоставлено дважды.", additional: "Также собирать из:" };
-  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft(d => ({ ...d, [k]: v }));
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => onChange({ ...draft, [k]: v });
 
-  const config: TransferConfig | null = useMemo(() => {
-    const req = [draft.lineRelationFieldKey, draft.labelFieldKey, draft.quantityFieldKey, draft.targetEntityId,
-      draft.targetLineEntityId, draft.targetQuantityFieldKey, draft.targetParentFieldKey, draft.transferStatusId, draft.partialStatusId];
-    if (req.some(v => !v)) return null;
-    // Intermediate record: all three keys or none; target number only together with it.
-    const inter = [draft.intermediateSourceFieldKey, draft.intermediateNumberFieldKey];
-    if (draft.intermediateEntityId && inter.some(v => !v)) return null;
-    const optional: Partial<TransferConfig> = {};
-    const h2l = fromPairs(draft.headerToLineMappings);
-    if (Object.keys(h2l).length) optional.headerToLineMappings = h2l;
-    if (draft.linePartialStatusId) optional.linePartialStatusId = Number(draft.linePartialStatusId);
-    if (draft.lineFullStatusId) optional.lineFullStatusId = Number(draft.lineFullStatusId);
-    if (draft.intermediateEntityId) {
-      optional.intermediateEntityId = Number(draft.intermediateEntityId);
-      optional.intermediateSourceFieldKey = draft.intermediateSourceFieldKey;
-      optional.intermediateNumberFieldKey = draft.intermediateNumberFieldKey;
-      if (draft.targetNumberFieldKey) optional.targetNumberFieldKey = draft.targetNumberFieldKey;
-      const im = fromPairs(draft.intermediateMappings);
-      if (Object.keys(im).length) optional.intermediateMappings = im;
-    }
-    // File mappings: any row partially filled invalidates the config (no silent drops).
-    if (draft.fileMappings.some(m => (m.target || m.fieldKey || m.typeId.trim()) && !(m.target && m.fieldKey && m.typeId.trim()))) return null;
-    const fmTargets = draft.fileMappings.map(m => m.target).filter(Boolean);
-    if (new Set(fmTargets).size !== fmTargets.length) return null;
-    const fm: FileMappingsCfg = Object.fromEntries(draft.fileMappings.filter(m => m.target).map(m => [m.target, { fieldKey: m.fieldKey, typeId: m.typeId.trim(), ...(() => { const extra = [...new Set(m.additionalFieldKeys)].filter(k => k && k !== m.fieldKey); return extra.length ? { additionalFieldKeys: extra } : {}; })() }]));
-    if (Object.keys(fm).length) (optional as { fileMappings?: FileMappingsCfg }).fileMappings = fm;
-    return {
-      ...optional,
-      enabled: draft.enabled,
-      lineRelationFieldKey: draft.lineRelationFieldKey, labelFieldKey: draft.labelFieldKey, quantityFieldKey: draft.quantityFieldKey,
-      targetEntityId: Number(draft.targetEntityId), targetLineEntityId: Number(draft.targetLineEntityId),
-      targetQuantityFieldKey: draft.targetQuantityFieldKey, targetParentFieldKey: draft.targetParentFieldKey,
-      transferStatusId: Number(draft.transferStatusId), partialStatusId: Number(draft.partialStatusId),
-      headerMappings: fromPairs(draft.headerMappings), lineMappings: fromPairs(draft.lineMappings),
-    };
-  }, [draft]);
-
-  const submit = (next: TransferConfig | null) => {
-    if (!policy) return;
-    setTouched(true);
-    if (next === undefined) return;
-    setError(null); setConflict(false);
-    save.mutate({ entityId, data: { revision: policy.revision, config: next } }, {
-      onSuccess: saved => {
-        queryClient.setQueryData(policyKey, saved);
-        toast({ title: s.saved });
-        onClose();
-      },
-      onError: err => {
-        if (errorStatus(err) === 409) {
-          setConflict(true);
-          initFor.current = null;
-          void policyQuery.refetch();
-        } else setError(errorMessage(err) ?? s.saveError);
-      },
-    });
-  };
-
-  const loading = policyQuery.isLoading || fieldsQuery.isLoading || relationsQuery.isLoading || statusesQuery.isLoading;
-  const loadFailed = policyQuery.isError || fieldsQuery.isError || relationsQuery.isError || statusesQuery.isError;
+  const config = transferConfigFromDraft(draft, true);
+  const loading = fieldsQuery.isLoading || relationsQuery.isLoading || statusesQuery.isLoading;
+  const loadFailed = fieldsQuery.isError || relationsQuery.isError || statusesQuery.isError;
   const entities = entitiesQuery.data ?? [];
   const statuses = statusesQuery.data ?? [];
   const missing = (v: string) => touched && !v;
@@ -278,35 +242,16 @@ export function TransferPolicyDialog({ entity, onClose }: { entity: Entity | nul
     </div>
   );
 
+  if (loading) return <div className="space-y-2 py-2" data-testid="transfer-config-loading">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>;
+  if (loadFailed) return (
+    <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 flex items-center justify-between">
+      <span>{s.loadError}</span>
+      <Button size="sm" variant="outline" onClick={() => { void fieldsQuery.refetch(); void relationsQuery.refetch(); void statusesQuery.refetch(); }}>{s.retry}</Button>
+    </div>
+  );
+
   return (
-    <Dialog open={on} onOpenChange={o => { if (!o && !save.isPending) onClose(); }}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto" data-testid="transfer-policy-dialog">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><ArrowRightLeft className="h-4 w-4 text-sky-600" />{s.policyTitle}{entity && <span className="text-slate-400 font-normal">· {ml(entity.nameJson)}</span>}</DialogTitle>
-          <DialogDescription>{s.policyDesc}</DialogDescription>
-        </DialogHeader>
-
-        {loading ? (
-          <div className="space-y-2 py-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
-        ) : loadFailed ? (
-          <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 flex items-center justify-between">
-            <span>{s.loadError}</span>
-            <Button size="sm" variant="outline" onClick={() => { void policyQuery.refetch(); void fieldsQuery.refetch(); void relationsQuery.refetch(); void statusesQuery.refetch(); }}>{s.retry}</Button>
-          </div>
-        ) : (
-          <div className="space-y-5 py-1">
-            {conflict && <div role="alert" className="flex gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-800"><AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />{s.conflict}</div>}
-            {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
-            {!policy?.config && <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">{s.notConfigured}</div>}
-
-            <div className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2">
-              <Label htmlFor="transfer-enabled">{s.enabled}</Label>
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-slate-400">{s.revision} <span className="font-mono">{policy?.revision ?? 0}</span></span>
-                <Switch id="transfer-enabled" checked={draft.enabled} onCheckedChange={v => set("enabled", v)} data-testid="switch-transfer-enabled" />
-              </div>
-            </div>
-
+          <div className="space-y-5 py-1" data-testid="transfer-config-editor">
             <section className="grid gap-3 sm:grid-cols-2">
               {pick(s.transferStatus, draft.transferStatusId, v => set("transferStatusId", v), statusOpts, "select-transfer-status")}
               {pick(s.partialStatus, draft.partialStatusId, v => set("partialStatusId", v), statusOpts, "select-partial-status")}
@@ -428,21 +373,13 @@ export function TransferPolicyDialog({ entity, onClose }: { entity: Entity | nul
               </div>
               {!!intId && mappingEditor("intermediateMappings", intFields, fields)}
             </section>
-            {touched && !config && <p className="text-xs text-red-600">{s.required}</p>}
+            {touched && !config && <p className="text-xs text-red-600" data-testid="text-transfer-required">{s.required}</p>}
           </div>
-        )}
-
-        <DialogFooter className="gap-2 sm:justify-between">
-          <Button variant="ghost" className="text-red-600 hover:text-red-700" disabled={!policy?.config || save.isPending} onClick={() => submit(null)} data-testid="button-transfer-policy-remove">{s.removeConfig}</Button>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={onClose} disabled={save.isPending}>{s.cancel}</Button>
-            <Button className="bg-blue-600 hover:bg-blue-700" disabled={save.isPending || loading || loadFailed}
-              onClick={() => { setTouched(true); if (config) submit(config); }} data-testid="button-transfer-policy-save">
-              {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : s.save}
-            </Button>
-          </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
+}
+
+function useRefLatest<T>(v: T) {
+  const r = useRef(v);
+  r.current = v;
+  return r;
 }

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db, pool, entitiesTable, entityFieldsTable, entityRecordsTable, entityStatusesTable,
-  rolesTable, usersTable, relationsTable, recordLinksTable, transferPoliciesTable, recordTransfersTable, NO_ACCESS_PERMS } from "@workspace/db";
+  rolesTable, usersTable, relationsTable, recordLinksTable, transferPoliciesTable, recordTransfersTable,
+  entityAutomationsTable, entityAutomationRunsTable, NO_ACCESS_PERMS } from "@workspace/db";
 import { performTransfer, transferContext } from "./record-transfers";
 
 test("transfer creates linked order/items atomically, preserves original quantity, rejects stale and excessive transfers", async () => {
@@ -20,6 +21,12 @@ test("transfer creates linked order/items atomically, preserves original quantit
     }
     await bootstrap.query(`CREATE TRIGGER bump_test_version BEFORE UPDATE ON "${schema}".entity_records
       FOR EACH ROW EXECUTE FUNCTION public.bump_collaboration_version()`);
+    await bootstrap.query(`CREATE TRIGGER project_interactive_transfer AFTER INSERT OR UPDATE OR DELETE ON "${schema}".entity_automations
+      FOR EACH ROW EXECUTE FUNCTION public.project_interactive_transfer()`);
+    await bootstrap.query(`ALTER TABLE "${schema}".transfer_policies ADD FOREIGN KEY(automation_id)
+      REFERENCES "${schema}".entity_automations(id) ON DELETE SET NULL`);
+    await bootstrap.query(`CREATE TRIGGER guard_transfer BEFORE UPDATE ON "${schema}".entity_records
+      FOR EACH ROW EXECUTE FUNCTION public.guard_transferred_record()`);
     pool.options.options = `-c search_path=${schema}`;
     const [role] = await db.insert(rolesTable).values({ nameJson: {}, permissionsJson: { ...NO_ACCESS_PERMS, superAdmin: true } }).returning();
     const [user] = await db.insert(usersTable).values({ email: "transfer@example.test", firstName: "Test", lastName: "", roleId: role.id }).returning();
@@ -43,11 +50,17 @@ test("transfer creates linked order/items atomically, preserves original quantit
       { entityId: line.id, valuesJson: { title: "Railing", qty: 10 } },
     ]).returning();
     await db.insert(recordLinksTable).values({ relationId: lineRelation.id, relationType: "one_to_many", sourceRecordId: source.id, targetRecordId: sourceLine.id });
-    await db.insert(transferPoliciesTable).values({ entityId: offer.id, config: {
+    const config = {
       enabled: true, lineRelationFieldKey: "lines", labelFieldKey: "title", quantityFieldKey: "qty",
       targetEntityId: order.id, targetLineEntityId: item.id, targetQuantityFieldKey: "qty", targetParentFieldKey: "order",
       transferStatusId: done.id, partialStatusId: partial.id, headerMappings: { title: "title" }, lineMappings: { title: "title" },
-    } });
+    };
+    const [automation] = await db.insert(entityAutomationsTable).values({
+      entityId: offer.id, nameJson: { en: "Interactive transfer" }, isActive: true,
+      triggerJson: { type: "status_transition_requested" }, conditionsJson: [],
+      actionsJson: [{ type: "transfer_records", transferConfig: config }],
+    }).returning();
+    await assert.rejects(db.update(entityRecordsTable).set({ statusId: done.id }).where(eq(entityRecordsTable.id, source.id)));
     const input = { requestKey: "first-transfer-fixture", expectedVersion: source.version, policyRevision: 1, lines: [{ id: sourceLine.id, quantity: 4 }] };
     const first = await performTransfer(req, source.id, input);
     assert.equal(first.partial, true);
@@ -87,6 +100,21 @@ test("transfer creates linked order/items atomically, preserves original quantit
     const [limited] = await db.insert(rolesTable).values({ nameJson: {}, permissionsJson: NO_ACCESS_PERMS }).returning();
     const [outsider] = await db.insert(usersTable).values({ email: "outsider@example.test", firstName: "Test", lastName: "", roleId: limited.id }).returning();
     await assert.rejects(transferContext({ user: { userId: outsider.id, roleId: limited.id } } as any, source.id), /permission/);
+    assert.equal((await db.select().from(entityAutomationRunsTable)).length,3,"Retries and status restoration must not duplicate transfer runs");
+    await db.update(entityAutomationsTable).set({conditionsJson:[{fieldKey:"title",operator:"eq",value:"unmatched"}]}).where(eq(entityAutomationsTable.id,automation.id));
+    await assert.rejects(transferContext(req,source.id),/Условия автоматизации/);
+    await db.update(entityAutomationsTable).set({conditionsJson:[]}).where(eq(entityAutomationsTable.id,automation.id));
+    const fresh=await transferContext(req,source.id);
+    assert.ok(fresh.policy.revision>input.policyRevision);
+    await assert.rejects(performTransfer(req,source.id,{...input,requestKey:"outdated-rule",expectedVersion:fresh.record.version,restoreStatusOnly:true,lines:[]}),/changed/);
+    await assert.rejects(db.update(entityAutomationsTable).set({actionsJson:[{type:"transfer_records",transferConfig:{...config,quantityFieldKey:"other"}}]}).where(eq(entityAutomationsTable.id,automation.id)));
+    await assert.rejects(db.insert(entityAutomationsTable).values({entityId:offer.id,nameJson:{},triggerJson:{type:"status_transition_requested"},actionsJson:[{type:"transfer_records",transferConfig:config}]}));
+    await db.update(entityAutomationsTable).set({isActive:false}).where(eq(entityAutomationsTable.id,automation.id));
+    await assert.rejects(transferContext(req,source.id),/not configured/);
+    await db.update(entityAutomationsTable).set({isActive:true}).where(eq(entityAutomationsTable.id,automation.id));
+    assert.equal((await transferContext(req,source.id)).lines[0].remaining,0);
+    await db.delete(entityAutomationsTable).where(eq(entityAutomationsTable.id,automation.id));
+    await assert.rejects(transferContext(req,source.id),/not configured/);
   } finally {
     await bootstrap.query(`DROP SCHEMA "${schema}" CASCADE`);
     bootstrap.release();

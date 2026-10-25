@@ -24,40 +24,8 @@ router.get("/entities/:entityId/transfer-policy", requireAuth, async (req, res) 
   const [row] = await db.select().from(policies).where(eq(policies.entityId, entityId));
   res.json(row ? { revision: row.revision, config: row.config } : { revision: 0, config: null });
 });
-router.put("/entities/:entityId/transfer-policy", requireAuth, requireAdmin("entities"), async (req, res) => {
-  const entityId = numericId(req.params.entityId);
-  const body = UpdateTransferPolicyBody.safeParse(req.body);
-  if (!body.success) { res.status(400).json({ error: body.error.message }); return; }
-  const saved = await db.transaction(async tx => {
-    const [entity] = await tx.select().from(entitiesTable).where(eq(entitiesTable.id, entityId)).for("update");
-    if (!entity) throw new TransferError(404, "Entity not found");
-    const [old] = await tx.select().from(policies).where(eq(policies.entityId, entityId)).for("update");
-    if ((old?.revision ?? 0) !== body.data.revision) throw new TransferError(409, "Settings changed; reload");
-    const config = body.data.config;
-    if (!config) {
-      if (old) {
-        await tx.update(policies).set({ revision: old.revision + 1, config: { ...(old.config as object), enabled: false } }).where(eq(policies.entityId, entityId));
-        return { revision: old.revision + 1, config: { ...(old.config as object), enabled: false } };
-      }
-      return { revision: 0, config: null };
-    }
-    await transferDefinition(entityId, config, tx);
-    if (old) {
-      const [used] = await tx.select({ id: recordTransfersTable.id }).from(recordTransfersTable)
-        .innerJoin(entityRecordsTable, eq(entityRecordsTable.id, recordTransfersTable.sourceRecordId))
-        .where(eq(entityRecordsTable.entityId, entityId)).limit(1);
-      const previous = old.config as Record<string, unknown>;
-      if (used && ["lineRelationFieldKey", "quantityFieldKey", "targetEntityId", "targetLineEntityId", "targetParentFieldKey", "targetQuantityFieldKey",
-        "intermediateEntityId", "intermediateSourceFieldKey", "intermediateNumberFieldKey", "targetNumberFieldKey"]
-        .some(k => previous[k] !== (config as unknown as Record<string, unknown>)[k])) {
-        throw new TransferError(409, "Cannot change quantity accounting or target entities after transfers exist");
-      }
-    }
-    const value = { entityId, revision: body.data.revision + 1, config };
-    const [row] = await tx.insert(policies).values(value).onConflictDoUpdate({ target: policies.entityId, set: value }).returning();
-    return row;
-  });
-  res.json({ revision: saved.revision, config: saved.config });
+router.put("/entities/:entityId/transfer-policy", requireAuth, requireAdmin("automations"), (_req, res) => {
+  res.status(409).json({ error: "Настройте передачу через конструктор автоматизаций" });
 });
 router.get("/records/:id/transfer-preview", requireAuth, async (req, res) => {
   const recordId = numericId(req.params.id);

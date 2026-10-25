@@ -1,3 +1,5 @@
+import { entityAutomationsTable, entityAutomationRunsTable } from "@workspace/db";
+import { interactiveConditionsMatch } from "./automations-engine";
 import { selectedProjectFiles } from "./project-documents";
 import { transferFiles, selectTransferFiles } from "./transfer-files";
 import type { Request } from "express";
@@ -147,6 +149,13 @@ export async function transferContext(req: Request, recordId: number, pageId?: n
   }
   const access = await activityAccess(req, record.entityId, recordId, pageId, reader);
   if (!access || !access.canWrite) fail(403, "No permission to transfer this record");
+  if (policy.automationId != null) {
+    const [automation] = await reader.select().from(entityAutomationsTable).where(eq(entityAutomationsTable.id, policy.automationId));
+    if (!automation?.isActive || (automation.triggerJson as { type?: string }).type !== "status_transition_requested")
+      fail(409, "Interactive automation is no longer active; reload");
+    if (!await interactiveConditionsMatch(automation, record, definition.sourceFields, reader))
+      fail(422, "Условия автоматизации передачи не выполнены для этой записи");
+  }
   await checkFieldAccess(req, access!, definition.sourceFields, [config.lineRelationFieldKey, ...Object.values(config.headerMappings),
     ...Object.values(config.headerToLineMappings ?? {}), ...Object.values(config.intermediateMappings ?? {})]);
   const links = await reader.select().from(recordLinksTable).where(and(
@@ -426,6 +435,14 @@ export async function performTransfer(req: Request, recordId: number, body: {
     await tx.insert(auditLogTable).values({ entityId: record.entityId, recordId, fieldKey: "__status__",
       oldValue: record.statusId == null ? null : String(record.statusId), newValue: String(targetStatusId), userId: req.user!.userId });
     const [source] = await tx.select().from(entityRecordsTable).where(eq(entityRecordsTable.id, recordId));
+    if (context.policy.automationId != null) {
+      await tx.insert(entityAutomationRunsTable).values({
+        automationId: context.policy.automationId, entityId: record.entityId, recordId,
+        status: "success", triggerName: "status_transition_requested",
+        dedupeKey: `transfer:${receipt.id}`,
+        detailJson: { transferId: receipt.id, targetRecordId: order.id, actorUserId: req.user!.userId, partial: allocation!.partial },
+      });
+    }
     return { transferId: receipt.id, targetRecordId: order.id, targetEntityId: config.targetEntityId,
       partial: allocation!.partial, created, changedLines, previousStatusId: record.statusId, source, replay: false };
   });

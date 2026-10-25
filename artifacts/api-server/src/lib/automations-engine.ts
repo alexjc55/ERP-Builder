@@ -198,6 +198,7 @@ async function loadRelationValues(
   recordIds: number[],
   fields: EntityField[],
   onlyFieldKeys?: ReadonlySet<string>,
+  reader: typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0] = db,
 ): Promise<Map<number, Record<string, string[]>>> {
   const out = new Map<number, Record<string, string[]>>();
   if (recordIds.length === 0) return out;
@@ -212,7 +213,7 @@ async function loadRelationValues(
   if (relFields.length === 0) return out;
 
   const relationIds = [...new Set(relFields.map((f) => f.relationConfigJson!.relationId as number))];
-  const relations = await db.select().from(relationsTable).where(inArray(relationsTable.id, relationIds));
+  const relations = await reader.select().from(relationsTable).where(inArray(relationsTable.id, relationIds));
   const relById = new Map(relations.map((r) => [r.id, r]));
 
   for (const f of relFields) {
@@ -229,12 +230,13 @@ async function loadRelationValues(
 
     let linkRows: { base: number; v: string | null }[];
     try {
-      linkRows = await db
+      linkRows = await reader
         .select({ base: baseCol, v: sql<string | null>`(${lt.valuesJson} ->> ${relatedFieldKey})` })
         .from(recordLinksTable)
         .innerJoin(lt, eq(lt.id, linkedCol))
         .where(and(eq(recordLinksTable.relationId, relation.id), inArray(baseCol, recordIds)));
     } catch (err) {
+      if (reader !== db) throw err;
       logger.error({ err, relationId: relation.id, fieldKey: f.fieldKey }, "Failed to resolve relation values for automation conditions");
       linkRows = [];
     }
@@ -275,15 +277,16 @@ type PageContext = {
 async function loadPageContexts(
   pageIds: number[],
   recordId: number,
+  reader: typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0] = db,
 ): Promise<Map<number, PageContext>> {
   const out = new Map<number, PageContext>();
   const unique = [...new Set(pageIds)].filter((id) => Number.isInteger(id));
   if (unique.length === 0) return out;
-  const fields = await db
+  const fields = await reader
     .select()
     .from(pageFieldsTable)
     .where(and(inArray(pageFieldsTable.pageId, unique), eq(pageFieldsTable.isActive, true)));
-  const rows = await db
+  const rows = await reader
     .select()
     .from(pageRecordValuesTable)
     .where(and(inArray(pageRecordValuesTable.pageId, unique), eq(pageRecordValuesTable.recordId, recordId)));
@@ -422,7 +425,23 @@ function evalScalarCondition(
   }
 }
 
-function evalConditions(
+export async function interactiveConditionsMatch(
+  automation: EntityAutomation,
+  record: typeof entityRecordsTable.$inferSelect,
+  fields: EntityField[],
+  reader: typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0] = db,
+) {
+  // Unlike background dispatch, malformed conditions must never become an empty rule.
+  const conditions = automationConditionSchema.array().parse(automation.conditionsJson);
+  const relationValues = await loadRelationValues(record.entityId, [record.id], fields, undefined, reader);
+  const values = { ...(record.valuesJson as Record<string, unknown>), ...(relationValues.get(record.id) ?? {}),
+    __labels__: record.labels ?? [] };
+  const pages = await loadPageContexts(conditions.flatMap(c => c.fieldSource === "page" && c.pageId ? [c.pageId] : []), record.id, reader);
+  return evalConditions(conditions, values, record.statusId, new Map(fields.map(f => [f.fieldKey, f])),
+    automation.conditionConjunction === "or" ? "or" : "and", values, pages);
+}
+
+export function evalConditions(
   conditions: AutomationCondition[],
   values: Record<string, unknown>,
   statusId: number | null,
@@ -1452,6 +1471,8 @@ function triggerMatchesEvent(
   payload: Record<string, unknown>,
 ): boolean {
   switch (trigger.type) {
+    case "status_transition_requested":
+      return false; // The synchronous transfer endpoint owns confirmation and execution.
     case "record_created":
       return kind === "record.created";
     case "record_created_or_status_changed":
@@ -1560,6 +1581,9 @@ export async function runOne(
   monitor?: { taskId?: number; claim?: () => Promise<string | null>; conditionsFalse?: () => Promise<void> },
 ): Promise<void> {
   const log = logger;
+  if ((automation.triggerJson as AutomationTrigger).type === "status_transition_requested") {
+    throw new Error("Interactive transfers require a user confirmation through the transfer endpoint");
+  }
   const parent = cascade.getStore();
   const depth = parent ? parent.depth : 0;
   const chain = parent ? parent.chain : new Set<string>();

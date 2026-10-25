@@ -13,9 +13,11 @@ import type { AutomationActionType } from './automationActionType';
 import type { AutomationCondition } from './automationCondition';
 import type { AutomationMapping } from './automationMapping';
 import type { DocumentGenerationOutput } from './documentGenerationOutput';
+import type { TransferConfig } from './transferConfig';
 
 export interface AutomationAction {
   type: AutomationActionType;
+  transferConfig?: TransferConfig;
   /**
      * @minLength 1
      * @maxLength 80

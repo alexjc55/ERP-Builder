@@ -83,6 +83,7 @@ const monitoringOptions = {
   maxRuns: z.number().int().min(1).max(1000).nullable().optional(),
 };
 export const automationTriggerSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("status_transition_requested") }),
   z.object({ type: z.literal("activity_logged") }),
   z.object({ type: z.literal("task_completed") }),
   z.object({
@@ -166,6 +167,7 @@ export type AutomationMapping = z.infer<typeof automationMappingSchema>;
 
 /** Actions: executed in order, as the system. */
 export const automationActionSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("transfer_records"), transferConfig: z.record(z.string(), z.unknown()) }),
   z.object({
     type: z.literal("notify"),
     message: z.string().trim().min(1).max(2000),

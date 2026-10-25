@@ -50,7 +50,11 @@ import {
   type PageField,
   type UserOption,
   type MultilingualText,
+  getGetTransferPolicyQueryKey,
 } from "@workspace/api-client-react";
+import {
+  TransferConfigEditor, EMPTY_TRANSFER_DRAFT, transferConfigFromDraft, transferDraftFromConfig, type TransferDraft,
+} from "@/components/TransferConfigEditor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -119,8 +123,9 @@ import {
   MinusCircle,
   ChevronsUpDown,
   AlertTriangle,
+  ArrowRightLeft,
 } from "lucide-react";
-import { useML, useT } from "@/lib/i18n";
+import { useML, useT, useLang } from "@/lib/i18n";
 import { usePagePathLabel } from "@/lib/pagePath";
 import { normalizeSelectOptions } from "@/lib/selectOptions";
 import { filterUserOptionsByRoles } from "@/lib/userFieldRoles";
@@ -245,7 +250,49 @@ const TRIGGER_TYPES: { value: AutomationTriggerType; labelKey: string; label: st
   { value: "inactivity", labelKey: "auto.trig.inactivity", label: "Нет активности N дней (по расписанию)" },
   { value: "status_age", labelKey: "auto.trig.status_age", label: "В статусе дольше N дней (по расписанию)" },
   { value: "task_due", labelKey: "auto.trig.task_due", label: "Срок задачи (по расписанию)" },
+  { value: "status_transition_requested" as AutomationTriggerType, labelKey: "auto.trig.status_transition_requested", label: "Запрошена смена статуса (интерактивный перенос)" },
 ];
+
+/** BEFORE-transition trigger: its only action is one interactive transfer_records. */
+const INTERACTIVE_TRIGGER = "status_transition_requested" as AutomationTriggerType;
+const TRANSFER_ACTION = "transfer_records" as AutomationActionType;
+type TransferAction = AutomationAction & { transferConfig?: Parameters<typeof transferDraftFromConfig>[0] };
+
+function interactiveStrings(lang: string) {
+  if (lang === "en") return {
+    trigger: "Status change requested (interactive transfer)",
+    action: "Interactive record transfer",
+    title: "Interactive transfer",
+    intro: "Runs before a manual status change. When a user moves a record to the transfer status and the conditions match the record as it is before the change, a transfer dialog opens instead of a plain status update.",
+    actor: "Runs as the requesting user with their permissions, not as SYSTEM.",
+    oneRule: "Only one interactive transfer rule per entity is supported. It is the only action of the rule; other actions are not available for this trigger.",
+    enabledNote: "The rule's active switch enables or disables the transfer.",
+    duplicate: "This entity already has an interactive transfer rule. Edit that rule instead.",
+    invalid: "Fill in all required transfer settings",
+  };
+  if (lang === "he") return {
+    trigger: "התבקש שינוי סטטוס (העברה אינטראקטיבית)",
+    action: "העברת רשומות אינטראקטיבית",
+    title: "העברה אינטראקטיבית",
+    intro: "פועל לפני שינוי סטטוס ידני. כאשר משתמש מעביר רשומה לסטטוס ההעברה והתנאים מתקיימים על הרשומה כפי שהיא לפני השינוי, נפתח חלון העברה במקום עדכון סטטוס רגיל.",
+    actor: "מתבצע בשם המשתמש המבקש ובהרשאותיו, לא בשם SYSTEM.",
+    oneRule: "נתמך כלל העברה אינטראקטיבי אחד בלבד לכל ישות. זו הפעולה היחידה בכלל; פעולות אחרות אינן זמינות לטריגר זה.",
+    enabledNote: "מתג הפעילות של הכלל מפעיל או מכבה את ההעברה.",
+    duplicate: "לישות זו כבר קיים כלל העברה אינטראקטיבי. ערכו את הכלל הקיים.",
+    invalid: "יש למלא את כל הגדרות ההעברה הנדרשות",
+  };
+  return {
+    trigger: "Запрошена смена статуса (интерактивный перенос)",
+    action: "Интерактивный перенос записей",
+    title: "Интерактивный перенос",
+    intro: "Срабатывает до ручной смены статуса. Когда пользователь переводит запись в статус переноса и условия выполняются для записи в состоянии до смены, вместо обычной смены статуса открывается диалог переноса.",
+    actor: "Выполняется от имени запросившего пользователя с его правами, а не от SYSTEM.",
+    oneRule: "Поддерживается только одно правило интерактивного переноса на сущность. Это единственное действие правила; другие действия для этого триггера недоступны.",
+    enabledNote: "Переключатель активности правила включает или отключает перенос.",
+    duplicate: "У этой сущности уже есть правило интерактивного переноса. Отредактируйте его.",
+    invalid: "Заполните все обязательные настройки переноса",
+  };
+}
 
 const ACTION_TYPES: { value: AutomationActionType; labelKey: string; label: string }[] = [
   { value: "set_field", labelKey: "auto.act.set_field", label: "Установить поле" },
@@ -423,6 +470,10 @@ export default function EntityAutomationsPage() {
   const ml = useML();
   const t = useT();
   const pageLabel = usePagePathLabel();
+  const { lang } = useLang();
+  const is = interactiveStrings(lang);
+  const [transferDraft, setTransferDraft] = useState<TransferDraft>(EMPTY_TRANSFER_DRAFT);
+  const [transferTouched, setTransferTouched] = useState(false);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Automation | null>(null);
@@ -488,6 +539,8 @@ export default function EntityAutomationsPage() {
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: [`/api/entities/${entityId}/automations`] });
+    // The transfer gate reads the effective policy derived from the interactive rule.
+    queryClient.invalidateQueries({ queryKey: getGetTransferPolicyQueryKey(entityId) });
   };
   const invalidateFolders = () => {
     queryClient.invalidateQueries({ queryKey: getListEntityAutomationFoldersQueryKey(entityId) });
@@ -619,6 +672,8 @@ export default function EntityAutomationsPage() {
     setConditions([]);
     setConditionConjunction("and");
     setActions([emptyAction(fields[0]?.fieldKey ?? "")]);
+    setTransferDraft(EMPTY_TRANSFER_DRAFT);
+    setTransferTouched(false);
     setDialogOpen(true);
   };
 
@@ -640,7 +695,15 @@ export default function EntityAutomationsPage() {
     setMonitorError(null);
     setConditions((a.conditionsJson ?? []).map(conditionToDraft));
     setConditionConjunction(a.conditionConjunction === "or" ? "or" : "and");
-    setActions((a.actionsJson ?? []).map(actionToDraft));
+    if (trig.type === INTERACTIVE_TRIGGER) {
+      const ta = (a.actionsJson ?? []).find((x) => x.type === TRANSFER_ACTION) as TransferAction | undefined;
+      setTransferDraft(transferDraftFromConfig(ta?.transferConfig));
+      setActions([]);
+    } else {
+      setTransferDraft(EMPTY_TRANSFER_DRAFT);
+      setActions((a.actionsJson ?? []).filter((x) => x.type !== TRANSFER_ACTION).map(actionToDraft));
+    }
+    setTransferTouched(false);
     setDialogOpen(true);
   };
 
@@ -773,7 +836,16 @@ export default function EntityAutomationsPage() {
 
     // Build actions.
     const builtActions: AutomationAction[] = [];
-    for (const a of actions) {
+    if (triggerType === INTERACTIVE_TRIGGER) {
+      if (automations.some((x) => x.triggerJson.type === INTERACTIVE_TRIGGER && x.id !== editing?.id)) {
+        toast({ title: is.duplicate, variant: "destructive" }); return;
+      }
+      setTransferTouched(true);
+      const transferConfig = transferConfigFromDraft(transferDraft, isActive);
+      if (!transferConfig) { toast({ title: is.invalid, variant: "destructive" }); return; }
+      builtActions.push({ type: TRANSFER_ACTION, transferConfig } as TransferAction);
+    }
+    for (const a of (triggerType === INTERACTIVE_TRIGGER ? [] : actions)) {
       if (a.type === "set_field") {
         if (!a.fieldKey) { toast({ title: t("auto.specifyActionField", "Укажите поле действия"), variant: "destructive" }); return; }
         if (a.targetFieldSource === "page") {
@@ -896,6 +968,22 @@ export default function EntityAutomationsPage() {
   };
 
   const isPending = createMutation.isPending || updateMutation.isPending;
+  const interactiveDuplicate = triggerType === INTERACTIVE_TRIGGER
+    && automations.some((x) => x.triggerJson.type === INTERACTIVE_TRIGGER && x.id !== editing?.id);
+  /** Switching to/from the interactive trigger drops actions the new trigger cannot run. */
+  const changeTriggerType = (next: AutomationTriggerType) => {
+    const wasInteractive = triggerType === INTERACTIVE_TRIGGER;
+    const nowInteractive = next === INTERACTIVE_TRIGGER;
+    setTriggerType(next);
+    if (nowInteractive && !wasInteractive) {
+      setActions([]);
+      setTransferTouched(false);
+    } else if (wasInteractive && !nowInteractive) {
+      setTransferDraft(EMPTY_TRANSFER_DRAFT);
+      setTransferTouched(false);
+      setActions([emptyAction(fields[0]?.fieldKey ?? "")]);
+    }
+  };
   const isFolderPending = createFolderMutation.isPending || updateFolderMutation.isPending;
 
   const foldersSorted = [...folders].sort((a: AutomationFolder, b: AutomationFolder) => a.sortOrder - b.sortOrder);
@@ -913,6 +1001,7 @@ export default function EntityAutomationsPage() {
   }
 
   const triggerLabel = (trig: AutomationTrigger): string => {
+    if (trig.type === INTERACTIVE_TRIGGER) return is.trigger;
     const base = t(TRIGGER_TYPES.find((x) => x.value === trig.type)?.labelKey ?? "", TRIGGER_TYPES.find((x) => x.value === trig.type)?.label ?? trig.type);
     if (trig.type === "field_changed" && trig.fieldKey) return `${base}: ${trig.fieldKey}`;
     if (trig.type === "date_reached" && trig.fieldKey) return `${base}: ${trig.fieldKey}${trig.offsetDays ? ` ${trig.offsetDays > 0 ? "+" : ""}${trig.offsetDays}д` : ""}`;
@@ -930,6 +1019,10 @@ export default function EntityAutomationsPage() {
   };
 
   const actionSummary = (a: AutomationAction): string => {
+    if (a.type === TRANSFER_ACTION) {
+      const st = statusById.get((a as TransferAction).transferConfig?.transferStatusId ?? -1);
+      return st ? `${is.action} → ${ml(st.nameJson)}` : is.action;
+    }
     const base = t(ACTION_TYPES.find((x) => x.value === a.type)?.labelKey ?? "", ACTION_TYPES.find((x) => x.value === a.type)?.label ?? a.type);
     if (a.type === "add_label" || a.type === "remove_label") return `${base}: ${ml(globalTags.find(t=>String(t.id)===a.label)?.nameJson) || "—"}`;
     if (a.type === "set_field") return `${base} ${a.fieldKey}`;
@@ -1280,7 +1373,7 @@ export default function EntityAutomationsPage() {
 
       {/* Create / edit dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[88vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-4xl max-h-[88vh] overflow-y-auto [grid-template-columns:minmax(0,1fr)] [&>*]:min-w-0">
           <DialogHeader>
             <DialogTitle>{editing ? t("auto.edit", "Редактировать автоматизацию") : t("auto.new", "Новая автоматизация")}</DialogTitle>
             <DialogDescription>{t("auto.dialogDesc", "Когда срабатывает триггер и выполняются условия — по порядку запускаются действия.")}</DialogDescription>
@@ -1313,9 +1406,9 @@ export default function EntityAutomationsPage() {
             <div className="space-y-2 rounded-md border border-slate-200 p-3">
               <Label className="text-sm font-semibold">{t("auto.trigger", "Триггер")}</Label>
               <div className="flex flex-wrap items-center gap-1.5">
-                <Select value={triggerType} onValueChange={(v) => setTriggerType(v as AutomationTriggerType)}>
+                <Select value={triggerType} onValueChange={(v) => changeTriggerType(v as AutomationTriggerType)}>
                   <SelectTrigger className="w-full sm:w-80" data-testid="select-automation-trigger"><SelectValue /></SelectTrigger>
-                  <SelectContent>{TRIGGER_TYPES.map((tt) => (<SelectItem key={tt.value} value={tt.value} data-testid={`option-automation-trigger-${tt.value}`}>{t(tt.labelKey, tt.label)}</SelectItem>))}</SelectContent>
+                  <SelectContent>{TRIGGER_TYPES.map((tt) => (<SelectItem key={tt.value} value={tt.value} data-testid={`option-automation-trigger-${tt.value}`}>{tt.value === INTERACTIVE_TRIGGER ? is.trigger : t(tt.labelKey, tt.label)}</SelectItem>))}</SelectContent>
                 </Select>
                 {(triggerType === "field_changed" || triggerType === "date_reached") && (
                   <Select value={trigFieldKey} onValueChange={setTrigFieldKey}>
@@ -1367,7 +1460,7 @@ export default function EntityAutomationsPage() {
               <ActivityTriggerHint type={triggerType} />
               <ActivityTriggerOptions type={triggerType} value={monitor} error={monitorError}
                 onChange={(patch) => { setMonitor((m) => ({ ...m, ...patch })); setMonitorError(null); }} />
-              {!isMonitorTrigger(triggerType) && triggerType !== "date_reached" && (
+              {!isMonitorTrigger(triggerType) && triggerType !== "date_reached" && triggerType !== INTERACTIVE_TRIGGER && (
                 <p className="text-[11px] text-slate-400">{t("auto.immediate", "Срабатывает сразу при событии, без расписания.")}</p>
               )}
               {triggerType === "page_field_changed" && mirrorPages.length === 0 && (
@@ -1381,8 +1474,30 @@ export default function EntityAutomationsPage() {
               <ConditionsEditor list={conditions} onChange={setConditions} fopts={fields} fmap={fieldByKey} sts={statuses} allowStatus conjunction={conditionConjunction} onConjunctionChange={setConditionConjunction} ownerEntityId={entityId} mirrorPages={mirrorPages} />
             </div>
 
+            {triggerType === INTERACTIVE_TRIGGER && (
+              <div className="space-y-3 rounded-md border border-sky-200 bg-sky-50/30 p-3" data-testid="section-interactive-transfer">
+                <div className="flex items-center gap-2">
+                  <ArrowRightLeft className="h-4 w-4 text-sky-600" />
+                  <Label className="text-sm font-semibold">{is.title}</Label>
+                  <Badge variant="outline" className="border-sky-200 text-sky-700 font-normal">{is.action}</Badge>
+                </div>
+                <div className="space-y-1 rounded-md border-s-2 border-sky-400 bg-white px-3 py-2 text-xs text-slate-600" data-testid="text-interactive-transfer-notes">
+                  <p>{is.intro}</p>
+                  <p className="font-medium text-slate-700">{is.actor}</p>
+                  <p>{is.oneRule}</p>
+                  <p className="text-slate-500">{is.enabledNote}</p>
+                </div>
+                {interactiveDuplicate && (
+                  <div role="alert" className="flex gap-2 rounded-md border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-800" data-testid="alert-interactive-duplicate">
+                    <AlertTriangle className="h-4 w-4 shrink-0" />{is.duplicate}
+                  </div>
+                )}
+                <TransferConfigEditor entityId={entityId} value={transferDraft} onChange={setTransferDraft} touched={transferTouched} />
+              </div>
+            )}
+
             {/* Actions */}
-            <div className="space-y-3 rounded-md border border-slate-200 p-3">
+            {triggerType !== INTERACTIVE_TRIGGER && <div className="space-y-3 rounded-md border border-slate-200 p-3">
               <Label className="text-sm font-semibold">{t("auto.actions", "Действия (по порядку)")}</Label>
               {actions.map((a, i) => (
                 <ActionCard
@@ -1412,12 +1527,12 @@ export default function EntityAutomationsPage() {
               <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={addAction}>
                 <Plus className="w-3.5 h-3.5" />{t("auto.addAction", "Добавить действие")}
               </Button>
-            </div>
+            </div>}
           </div>
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>{t("common.cancel", "Отмена")}</Button>
-            <Button onClick={handleSubmit} disabled={isPending} className="bg-blue-600 hover:bg-blue-700">
+            <Button data-testid="button-save-automation" onClick={handleSubmit} disabled={isPending} className="bg-blue-600 hover:bg-blue-700">
               {editing ? t("common.save", "Сохранить") : t("common.create", "Создать")}
             </Button>
           </DialogFooter>

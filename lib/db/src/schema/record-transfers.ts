@@ -6,6 +6,7 @@ import { usersTable } from "./users";
 export const transferPoliciesTable = pgTable("transfer_policies", {
   entityId: integer("entity_id").primaryKey().references(() => entitiesTable.id, { onDelete: "cascade" }),
   revision: integer("revision").notNull().default(1),
+  automationId: integer("automation_id"),
   config: jsonb("config").notNull(),
 });
 export const recordTransfersTable = pgTable("record_transfers", {

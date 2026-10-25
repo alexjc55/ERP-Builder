@@ -21,4 +21,5 @@ export const AutomationActionType = {
   create_task: 'create_task',
   add_label: 'add_label',
   remove_label: 'remove_label',
+  transfer_records: 'transfer_records',
 } as const;
