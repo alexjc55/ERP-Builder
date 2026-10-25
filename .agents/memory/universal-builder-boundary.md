@@ -17,6 +17,12 @@ The user approved adding missing CRM entities and clearly marked test records wi
 
 **How to apply:** Reuse existing catalog, projects, client users and ERP orders/items. Add only missing CRM entities under those names; do not rename existing ERP entities. Keep test records out of the production migration and do not modify real business records for testing.
 
+CRM card titles are usually the project address, which subsequently serves as the project name.
+
+**Why:** The user described how their team identifies projects in practice; generic titles such as "Основное КП" are not the primary identifier.
+
+**How to apply:** Use the project address/name as the main card heading, with quote/order numbers displayed separately to distinguish multiple documents for the same project. Do not impose address uniqueness or automatically rename existing projects.
+
 The user chose 50000 as the starting number generated in CRM, NOT authorization to convert the existing ERP order-number field to a generator.
 
 **Why:** The user explicitly corrected this interpretation: ERP already works with thousands of items and hundreds of orders and must not be redesigned to accommodate CRM.
