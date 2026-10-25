@@ -5,6 +5,7 @@
  * Production ERP Builder API
  * OpenAPI spec version: 0.1.0
  */
+import type { TransferConfigFileMappings } from './transferConfigFileMappings';
 import type { TransferConfigHeaderMappings } from './transferConfigHeaderMappings';
 import type { TransferConfigHeaderToLineMappings } from './transferConfigHeaderToLineMappings';
 import type { TransferConfigIntermediateMappings } from './transferConfigIntermediateMappings';
@@ -31,4 +32,5 @@ export interface TransferConfig {
   intermediateNumberFieldKey?: string;
   targetNumberFieldKey?: string;
   intermediateMappings?: TransferConfigIntermediateMappings;
+  fileMappings?: TransferConfigFileMappings;
 }

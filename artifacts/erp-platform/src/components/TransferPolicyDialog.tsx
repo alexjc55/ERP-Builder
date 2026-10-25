@@ -23,13 +23,18 @@ import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AlertTriangle, ArrowRightLeft, Loader2, Plus, X } from "lucide-react";
+import { AlertTriangle, ArrowRightLeft, FileText, Loader2, Plus, X } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { normalizeDocumentTypes } from "@/lib/multiFiles";
 import { useToast } from "@/hooks/use-toast";
 import { useLang, useML } from "@/lib/i18n";
 import { isAutoNumberField } from "@/lib/numberingVat";
 import { transferStrings, errorStatus, errorMessage } from "@/lib/recordTransfer";
 
 type Pair = { target: string; source: string };
+type FileMap = { target: string; fieldKey: string; typeId: string; additionalFieldKeys: string[] };
+type FileMappingsCfg = Record<string, { fieldKey: string; typeId: string; additionalFieldKeys?: string[] }>;
 type Draft = {
   enabled: boolean;
   lineRelationFieldKey: string; positionEntityId: string;
@@ -41,6 +46,7 @@ type Draft = {
   headerToLineMappings: Pair[]; linePartialStatusId: string; lineFullStatusId: string;
   intermediateEntityId: string; intermediateSourceFieldKey: string; intermediateNumberFieldKey: string;
   targetNumberFieldKey: string; intermediateMappings: Pair[];
+  fileMappings: FileMap[];
 };
 type MapKey = "headerMappings" | "lineMappings" | "headerToLineMappings" | "intermediateMappings";
 const EMPTY: Draft = {
@@ -48,7 +54,7 @@ const EMPTY: Draft = {
   targetEntityId: "", targetLineEntityId: "", targetQuantityFieldKey: "", targetParentFieldKey: "",
   transferStatusId: "", partialStatusId: "", headerMappings: [], lineMappings: [],
   headerToLineMappings: [], linePartialStatusId: "", lineFullStatusId: "",
-  intermediateEntityId: "", intermediateSourceFieldKey: "", intermediateNumberFieldKey: "", targetNumberFieldKey: "", intermediateMappings: [],
+  intermediateEntityId: "", intermediateSourceFieldKey: "", intermediateNumberFieldKey: "", targetNumberFieldKey: "", intermediateMappings: [], fileMappings: [],
 };
 const toPairs = (m: Record<string, string> | undefined) => Object.entries(m ?? {}).map(([target, source]) => ({ target, source }));
 const fromPairs = (p: Pair[]) => Object.fromEntries(p.filter(x => x.target && x.source).map(x => [x.target, x.source]));
@@ -114,6 +120,7 @@ export function TransferPolicyDialog({ entity, onClose }: { entity: Entity | nul
       intermediateEntityId: c.intermediateEntityId != null ? String(c.intermediateEntityId) : "",
       intermediateSourceFieldKey: c.intermediateSourceFieldKey ?? "", intermediateNumberFieldKey: c.intermediateNumberFieldKey ?? "",
       targetNumberFieldKey: c.targetNumberFieldKey ?? "", intermediateMappings: toPairs(c.intermediateMappings),
+      fileMappings: Object.entries((c as { fileMappings?: FileMappingsCfg }).fileMappings ?? {}).map(([target, m]) => ({ target, fieldKey: m.fieldKey, typeId: m.typeId, additionalFieldKeys: m.additionalFieldKeys ?? [] })),
     } : EMPTY);
     setError(null); setTouched(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -135,6 +142,11 @@ export function TransferPolicyDialog({ entity, onClose }: { entity: Entity | nul
   const intFields = useListEntityFields(intId, { query: { enabled: on && !!intId, queryKey: getListEntityFieldsQueryKey(intId) } }).data ?? [];
   const posStatuses = useListEntityStatuses(posId, { query: { enabled: on && !!posId, queryKey: getListEntityStatusesQueryKey(posId) } }).data ?? [];
 
+  const fs = lang === "en"
+    ? { title: "File mappings", hint: "Copy a document type from a source file field (or a lookup projecting files) into a target file field. For lookups, enter the type id.", targetFile: "Target file field", docType: "Document type", typeIdPlaceholder: "Type id", dupTarget: "This target field is mapped twice.", additional: "Also collect from:" }
+    : lang === "he"
+    ? { title: "מיפוי קבצים", hint: "העתקת סוג מסמך משדה קבצים במקור (או שדה חיפוש המציג קבצים) לשדה קובץ ביעד. בשדה חיפוש יש להזין מזהה סוג.", targetFile: "שדה קובץ ביעד", docType: "סוג מסמך", typeIdPlaceholder: "מזהה סוג", dupTarget: "שדה היעד ממופה פעמיים.", additional: "לאסוף גם מ:" }
+    : { title: "Сопоставление файлов", hint: "Тип документа из файлового поля источника (или подстановки, показывающей файлы) копируется в файловое поле цели. Для подстановки введите id типа.", targetFile: "Файловое поле цели", docType: "Тип документа", typeIdPlaceholder: "id типа", dupTarget: "Это поле цели сопоставлено дважды.", additional: "Также собирать из:" };
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft(d => ({ ...d, [k]: v }));
 
   const config: TransferConfig | null = useMemo(() => {
@@ -157,6 +169,12 @@ export function TransferPolicyDialog({ entity, onClose }: { entity: Entity | nul
       const im = fromPairs(draft.intermediateMappings);
       if (Object.keys(im).length) optional.intermediateMappings = im;
     }
+    // File mappings: any row partially filled invalidates the config (no silent drops).
+    if (draft.fileMappings.some(m => (m.target || m.fieldKey || m.typeId.trim()) && !(m.target && m.fieldKey && m.typeId.trim()))) return null;
+    const fmTargets = draft.fileMappings.map(m => m.target).filter(Boolean);
+    if (new Set(fmTargets).size !== fmTargets.length) return null;
+    const fm: FileMappingsCfg = Object.fromEntries(draft.fileMappings.filter(m => m.target).map(m => [m.target, { fieldKey: m.fieldKey, typeId: m.typeId.trim(), ...(() => { const extra = [...new Set(m.additionalFieldKeys)].filter(k => k && k !== m.fieldKey); return extra.length ? { additionalFieldKeys: extra } : {}; })() }]));
+    if (Object.keys(fm).length) (optional as { fileMappings?: FileMappingsCfg }).fileMappings = fm;
     return {
       ...optional,
       enabled: draft.enabled,
@@ -308,7 +326,7 @@ export function TransferPolicyDialog({ entity, onClose }: { entity: Entity | nul
             </section>
 
             <section className="grid gap-3 sm:grid-cols-2 rounded-xl border border-slate-200 p-3">
-              {pick(s.targetEntity, draft.targetEntityId, v => setDraft(d => ({ ...d, targetEntityId: v, headerMappings: [], targetParentFieldKey: "", targetNumberFieldKey: "" })), entityOpts, "select-target-entity")}
+              {pick(s.targetEntity, draft.targetEntityId, v => setDraft(d => ({ ...d, targetEntityId: v, headerMappings: [], fileMappings: [], targetParentFieldKey: "", targetNumberFieldKey: "" })), entityOpts, "select-target-entity")}
               {pick(s.targetLineEntity, draft.targetLineEntityId, v => setDraft(d => ({ ...d, targetLineEntityId: v, lineMappings: [], headerToLineMappings: [], targetParentFieldKey: "", targetQuantityFieldKey: "" })), entityOpts, "select-target-line-entity")}
               {pick(s.targetParent, draft.targetParentFieldKey, v => set("targetParentFieldKey", v), fieldOpts(tgtLineFields, f => f.fieldType === "relation"), "select-target-parent", !tgtLineId)}
               {pick(s.targetQuantity, draft.targetQuantityFieldKey, v => set("targetQuantityFieldKey", v), fieldOpts(tgtLineFields, numeric), "select-target-quantity", !tgtLineId)}
@@ -318,6 +336,71 @@ export function TransferPolicyDialog({ entity, onClose }: { entity: Entity | nul
               {mappingEditor("headerMappings", tgtFields, fields)}
               {mappingEditor("lineMappings", tgtLineFields, posFields)}
               <div className="sm:col-span-2">{mappingEditor("headerToLineMappings", tgtLineFields, fields)}</div>
+            </section>
+
+            <section className="space-y-2 rounded-xl border border-slate-200 p-3" data-testid="section-file-mappings">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-1.5 text-sm font-medium text-slate-700"><FileText className="h-3.5 w-3.5 text-sky-600" />{fs.title}</div>
+                  <p className="text-xs text-slate-500">{fs.hint}</p>
+                </div>
+                <Button type="button" size="sm" variant="ghost" className="h-7 text-sky-700 shrink-0" disabled={!tgtId}
+                  onClick={() => set("fileMappings", [...draft.fileMappings, { target: "", fieldKey: "", typeId: "", additionalFieldKeys: [] }])} data-testid="button-add-fileMappings">
+                  <Plus className="h-3.5 w-3.5 me-1" />{s.addMapping}
+                </Button>
+              </div>
+              {draft.fileMappings.length === 0 ? <div className="rounded-md border border-dashed border-slate-200 py-3 text-center text-xs text-slate-400">{s.noMappings}</div> : (
+                <div className="space-y-1.5">
+                  {draft.fileMappings.map((m, i) => {
+                    const src = fields.find(f => f.fieldKey === m.fieldKey);
+                    const types = src && src.fieldType !== "lookup" ? normalizeDocumentTypes(src.fileConfigJson) : [];
+                    const patch = (p: Partial<FileMap>) => set("fileMappings", draft.fileMappings.map((x, j) => j === i ? { ...x, ...p } : x));
+                    const dupTarget = !!m.target && draft.fileMappings.some((x, j) => j !== i && x.target === m.target);
+                    const partial = touched && (m.target || m.fieldKey || m.typeId.trim()) && !(m.target && m.fieldKey && m.typeId.trim());
+                    return (
+                      <div key={i} className={`grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr_1fr_auto] items-center gap-1.5 rounded-md ${partial || dupTarget ? "ring-1 ring-red-300 p-1" : ""}`} data-testid={`row-fileMapping-${i}`}>
+                        <Select value={m.target || undefined} onValueChange={v => patch({ target: v })}>
+                          <SelectTrigger className="h-8" data-testid={`select-fileMappings-target-${i}`}><SelectValue placeholder={fs.targetFile} /></SelectTrigger>
+                          <SelectContent>{fieldOpts(tgtFields, f => f.fieldType === "file").map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
+                        </Select>
+                        <span className="hidden sm:inline text-slate-400 text-xs">←</span>
+                        <Select value={m.fieldKey || undefined} onValueChange={v => patch({ fieldKey: v, typeId: "", additionalFieldKeys: m.additionalFieldKeys.filter(k => k !== v) })}>
+                          <SelectTrigger className="h-8" data-testid={`select-fileMappings-source-${i}`}><SelectValue placeholder={s.sourceField} /></SelectTrigger>
+                          <SelectContent>{fieldOpts(fields, f => f.fieldType === "files" || f.fieldType === "lookup").map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
+                        </Select>
+                        {types.length > 0 && types.some(t => t.id === m.typeId || !m.typeId) ? (
+                          <Select value={m.typeId || undefined} onValueChange={v => patch({ typeId: v })}>
+                            <SelectTrigger className="h-8" data-testid={`select-fileMappings-type-${i}`}><SelectValue placeholder={fs.docType} /></SelectTrigger>
+                            <SelectContent>{types.map(t => <SelectItem key={t.id} value={t.id}>{t.name || t.id}</SelectItem>)}</SelectContent>
+                          </Select>
+                        ) : (
+                          <Input className="h-8 font-mono text-xs" value={m.typeId} disabled={!m.fieldKey} placeholder={fs.typeIdPlaceholder}
+                            onChange={e => patch({ typeId: e.target.value })} data-testid={`input-fileMappings-type-${i}`} />
+                        )}
+                        <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-slate-400 hover:text-red-600" onClick={() => set("fileMappings", draft.fileMappings.filter((_, j) => j !== i))} data-testid={`button-remove-fileMappings-${i}`}><X className="h-3.5 w-3.5" /></Button>
+                        {!!m.fieldKey && (() => {
+                          const extras = fields.filter(f => (f.fieldType === "files" || f.fieldType === "lookup") && f.fieldKey !== m.fieldKey);
+                          if (!extras.length) return null;
+                          return (
+                            <div className="sm:col-span-5 flex flex-wrap items-center gap-x-3 gap-y-1 ps-1 pb-1" data-testid={`group-fileMappings-additional-${i}`}>
+                              <span className="text-[11px] text-slate-500">{fs.additional}</span>
+                              {extras.map(f => (
+                                <label key={f.fieldKey} className="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+                                  <Checkbox checked={m.additionalFieldKeys.includes(f.fieldKey)}
+                                    onCheckedChange={v => patch({ additionalFieldKeys: v === true ? [...m.additionalFieldKeys.filter(k => k !== f.fieldKey), f.fieldKey] : m.additionalFieldKeys.filter(k => k !== f.fieldKey) })}
+                                    data-testid={`checkbox-fileMappings-additional-${i}-${f.fieldKey}`} />
+                                  {ml(f.nameJson)} <span className="font-mono text-slate-400">{f.fieldKey}</span>
+                                </label>
+                              ))}
+                            </div>
+                          );
+                        })()}
+                        {dupTarget && <p className="sm:col-span-5 text-[11px] text-red-600">{fs.dupTarget}</p>}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </section>
 
             <section className="space-y-3 rounded-xl border border-slate-200 p-3" data-testid="section-intermediate">

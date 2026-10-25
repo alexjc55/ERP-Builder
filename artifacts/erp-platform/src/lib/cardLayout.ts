@@ -147,9 +147,68 @@ function parseRows(v: unknown, blocks: CardBlock[], rowIds: Set<string>): CardRo
   return rows;
 }
 
+/** Repair duplicate tab/section/block ids (one shared namespace) without
+ * touching content or style: later occurrences get fresh ids; row refs in the
+ * same section follow their block (n-th ref of an id -> n-th block with it).
+ * Row ids stay strict (validated by parseRows). Pure: returns the input
+ * unchanged when no duplicates exist. */
+export function normalizeDuplicateIds(raw: unknown): unknown {
+  if (!isObj(raw) || !Array.isArray(raw.tabs)) return raw;
+  const seen = new Set<string>();
+  let changed = false;
+  const claim = (id: unknown, prefix: string): unknown => {
+    if (typeof id !== "string" || !id) return id;
+    if (!seen.has(id)) { seen.add(id); return id; }
+    changed = true;
+    let n = newId(prefix);
+    while (seen.has(n)) n = newId(prefix);
+    seen.add(n);
+    return n;
+  };
+  const tabs = raw.tabs.map(tab => {
+    if (!isObj(tab)) return tab;
+    const sections = Array.isArray(tab.sections) ? tab.sections.map(sec => {
+      if (!isObj(sec)) return sec;
+      const sid = claim(sec.id, "sec");
+      const queues = new Map<string, string[]>();
+      const blocks = Array.isArray(sec.blocks) ? sec.blocks.map(b => {
+        if (!isObj(b)) return b;
+        const nid = claim(b.id, "blk");
+        if (typeof b.id === "string") { const q = queues.get(b.id) ?? []; q.push(nid as string); queues.set(b.id, q); }
+        return nid === b.id ? b : { ...b, id: nid };
+      }) : sec.blocks;
+      return { sec, sid, blocks, queues };
+    }) : null;
+    const tid = claim(tab.id, "tab");
+    return { tab, tid, sections };
+  }).map(t => {
+    if (!isObj(t) || !("tab" in t)) return t;
+    const { tab, tid, sections } = t as { tab: Record<string, unknown>; tid: unknown; sections: { sec: Record<string, unknown>; sid: unknown; blocks: unknown; queues: Map<string, string[]> }[] | null };
+    const outSections = sections ? sections.map(x => {
+      if (!isObj(x) || !("sec" in x)) return x;
+      const { sec, sid, blocks, queues } = x;
+      let rows = sec.rows;
+      if (Array.isArray(rows)) rows = rows.map(r => {
+        if (!isObj(r)) return r;
+        const refs = Array.isArray(r.blockIds) ? r.blockIds.map(ref => {
+          if (typeof ref !== "string") return ref;
+          const q = queues.get(ref);
+          if (!q || q.length === 0) return ref;
+          return q.length > 1 ? q.shift()! : q[0];
+        }) : r.blockIds;
+        return { ...r, blockIds: refs };
+      });
+      return { ...sec, id: sid, blocks, ...(sec.rows !== undefined ? { rows } : {}) };
+    }) : tab.sections;
+    return { ...tab, id: tid, sections: outSections };
+  });
+  return changed ? { ...raw, tabs } : raw;
+}
+
 /** Lenient parse of an untrusted layout. Returns null when the shape is unusable,
  * so runtime callers fall back to the standard form instead of breaking it. */
-export function parseCardLayout(raw: unknown): CardLayout | null {
+export function parseCardLayout(input: unknown): CardLayout | null {
+  const raw = normalizeDuplicateIds(input);
   if (!isObj(raw) || raw.version !== 1 || !Array.isArray(raw.tabs) || raw.tabs.length === 0) return null;
   const tabs: CardTab[] = [];
   const rowIds = new Set<string>();

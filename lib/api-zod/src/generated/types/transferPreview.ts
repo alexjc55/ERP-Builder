@@ -6,12 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { TransferLine } from './transferLine';
+import type { TransferPreviewFileChoicesItem } from './transferPreviewFileChoicesItem';
 import type { TransferPreviewTransfersItem } from './transferPreviewTransfersItem';
 
 export interface TransferPreview {
   recordId: number;
   version: number;
   policyRevision: number;
+  fileChoices?: TransferPreviewFileChoicesItem[];
   lines: TransferLine[];
   transfers: TransferPreviewTransfersItem[];
 }

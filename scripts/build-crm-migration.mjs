@@ -18,6 +18,7 @@ const migrations = [
   "migrate-copy-value-fields.sql",
   "migrate-transfer-intermediate.sql",
   "configure-crm-existing.sql",
+  "migrate-crm-file-mapping.sql",
 ];
 const body = migrations.map(name => {
   const sql = readFileSync(resolve(root, "scripts", name), "utf8")

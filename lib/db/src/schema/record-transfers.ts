@@ -12,6 +12,7 @@ export const recordTransfersTable = pgTable("record_transfers", {
   id: serial("id").primaryKey(),
   requestKey: text("request_key").notNull().unique(),
   documentSelections: jsonb("document_selections").$type<Record<string, number>>().notNull().default({}),
+  fileSelections: jsonb("file_selections").$type<Record<string, string>>().notNull().default({}),
   sourceRecordId: integer("source_record_id").notNull().references(() => entityRecordsTable.id, { onDelete: "restrict" }),
   targetRecordId: integer("target_record_id").notNull().references(() => entityRecordsTable.id, { onDelete: "restrict" }),
   intermediateRecordId: integer("intermediate_record_id").references(() => entityRecordsTable.id, { onDelete: "restrict" }),

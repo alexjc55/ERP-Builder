@@ -34,7 +34,7 @@ $$;
 CREATE OR REPLACE FUNCTION pg_temp.crm_layout(e integer,is_offer boolean) RETURNS jsonb LANGUAGE sql AS $$
  SELECT jsonb_build_object('version',1,'presentation','fullscreen','style','sectioned','tabs',
  jsonb_build_array(jsonb_build_object('id','main','title',jsonb_build_object('ru','Карточка'),'sections',
- jsonb_build_array(pg_temp.crm_section(e,'main','Данные проекта',ARRAY['project','client','number','order_number','offer','project_manager','supplementary','skip_measurement','comment']))
+ jsonb_build_array(pg_temp.crm_section(e,'project-details','Данные проекта',ARRAY['project','client','number','order_number','offer','project_manager','supplementary','skip_measurement','comment']))
  || CASE WHEN is_offer THEN jsonb_build_array(jsonb_build_object('id','positions','title',jsonb_build_object('ru','Товары КП'),'columns',1,'blocks',
    jsonb_build_array(jsonb_build_object('id','products','kind','relatedTable','fieldKey','products','span',1,
      'columns',jsonb_build_array('product','location','unit','sku','architect_sku','quantity','price','amount','__status__'))))) ELSE '[]'::jsonb END

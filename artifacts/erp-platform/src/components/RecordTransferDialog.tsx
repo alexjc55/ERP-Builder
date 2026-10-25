@@ -29,6 +29,8 @@ import {
 } from "@/lib/recordTransfer";
 
 type Draft = Record<number, { on: boolean; qty: string }>;
+type FileChoice = { targetFieldKey: string; label: string; required: boolean; choices: { key: string; name: string }[] };
+const NO_FILE = "__none__";
 type Banner = { kind: "conflict" | "network" | "error"; text: string } | null;
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 1000) / 1000));
@@ -70,7 +72,11 @@ export function RecordTransferDialog({
     query: { enabled: open && !!recordId, queryKey: getGetProjectDocumentsQueryKey(id), refetchInterval: 30_000, retry: false },
   });
   const [docSel, setDocSel] = useState<Record<string, number>>({});
-  const targetFileFields = (targetFieldsQ.data ?? []).filter(f => f.fieldType === "file");
+  const [fileSel, setFileSel] = useState<Record<string, string>>({});
+  const fileChoices: FileChoice[] = useMemo(() => (preview.data as { fileChoices?: FileChoice[] } | undefined)?.fileChoices ?? [], [preview.data]);
+  const fileChoiceKeys = useMemo(() => new Set(fileChoices.map(c => c.targetFieldKey)), [fileChoices]);
+  // Generic file mappings own their destination: legacy document picker must not target the same field.
+  const targetFileFields = (targetFieldsQ.data ?? []).filter(f => f.fieldType === "file" && !fileChoiceKeys.has(f.fieldKey));
   const selectableDocs = (docsQ.data?.documents ?? []).filter(d => !d.archived && d.currentRevisionId != null);
   const docsEnabled = !!docsQ.data?.enabled;
   const keyRef = useRef<{ sig: string; key: string } | null>(null);
@@ -78,7 +84,7 @@ export function RecordTransferDialog({
 
   const data = preview.data;
   useEffect(() => {
-    if (!open) { initTag.current = null; keyRef.current = null; setBanner(null); setDraft({}); setDocSel({}); return; }
+    if (!open) { initTag.current = null; keyRef.current = null; setBanner(null); setDraft({}); setDocSel({}); setFileSel({}); return; }
     if (!data) return;
     const tag = `${data.recordId}:${data.version}:${data.policyRevision}`;
     if (initTag.current === tag) return;
@@ -93,7 +99,20 @@ export function RecordTransferDialog({
       }
       return next;
     });
+    // Reinitialize file choices: keep a still-valid prior pick, auto-select a sole candidate.
+    const fc = (data as { fileChoices?: FileChoice[] }).fileChoices ?? [];
+    setFileSel(prev => {
+      const next: Record<string, string> = {};
+      for (const c of fc) {
+        const old = prev[c.targetFieldKey];
+        if (old && c.choices.some(x => x.key === old)) next[c.targetFieldKey] = old;
+        else if (c.choices.length === 1) next[c.targetFieldKey] = c.choices[0].key;
+      }
+      return next;
+    });
   }, [open, data]);
+  const missingFiles = fileChoices.filter(c => c.required && !fileSel[c.targetFieldKey]);
+  const ambiguousFiles = fileChoices.filter(c => !c.required && c.choices.length > 1 && fileSel[c.targetFieldKey] === undefined);
 
   const lines: TransferLine[] = data?.lines ?? [];
   const open_ = lines.filter(l => l.remaining > 0);
@@ -117,19 +136,30 @@ export function RecordTransferDialog({
   const submit = () => {
     if (!data || !recordId || create.isPending) return;
     if (payloadLines.length === 0 || invalidQty) { setBanner({ kind: "error", text: s.selectSomething }); return; }
+    if (missingFiles.length > 0) {
+      setBanner({ kind: "error", text: `${fileStr.missing}: ${missingFiles.map(c => c.label).join(", ")}` });
+      return;
+    }
+    if (ambiguousFiles.length > 0) {
+      setBanner({ kind: "error", text: `${fileStr.choose}: ${ambiguousFiles.map(c => c.label).join(", ")}` });
+      return;
+    }
+    const sel = Object.fromEntries(Object.entries(fileSel).filter(([k, v]) => v && v !== NO_FILE && fileChoiceKeys.has(k)));
+    const legacy = Object.fromEntries(Object.entries(docSel).filter(([k]) => !fileChoiceKeys.has(k)));
     const body = {
       expectedVersion: data.version,
       policyRevision: data.policyRevision,
       ...(pageId != null ? { pageId } : {}),
       lines: payloadLines,
-      ...(Object.keys(docSel).length > 0 ? { documentSelections: docSel } : {}),
+      ...(Object.keys(legacy).length > 0 ? { documentSelections: legacy } : {}),
+      ...(Object.keys(sel).length > 0 ? { fileSelections: sel } : {}),
     };
     // Same payload -> reuse key (safe network retry). Changed payload -> fresh key.
     const sig = JSON.stringify([recordId, body]);
     if (!keyRef.current || keyRef.current.sig !== sig) keyRef.current = { sig, key: newRequestKey() };
     const requestKey = keyRef.current.key;
     setBanner(null);
-    create.mutate({ id: recordId, data: { requestKey, ...body } }, {
+    create.mutate({ id: recordId, data: { requestKey, ...body } as Parameters<typeof create.mutate>[0]["data"] }, {
       onSuccess: result => {
         keyRef.current = null;
         queryClient.invalidateQueries({ queryKey: [`/api/entities/${entityId}/records`] });
@@ -160,6 +190,11 @@ export function RecordTransferDialog({
   };
 
   const busy = create.isPending;
+  const fileStr = lang === "en"
+    ? { title: "Files to carry over", missing: "Choose a file for required fields", choose: "Choose a file or explicitly skip", none: "Do not transfer", pick: "Choose a file", required: "required", empty: "No files available" }
+    : lang === "he"
+    ? { title: "קבצים להעברה", missing: "יש לבחור קובץ לשדות חובה", choose: "יש לבחור קובץ או לדלג במפורש", none: "לא להעביר", pick: "בחירת קובץ", required: "חובה", empty: "אין קבצים זמינים" }
+    : { title: "Файлы для переноса", missing: "Выберите файл для обязательных полей", choose: "Выберите файл или явно пропустите", none: "Не переносить", pick: "Выберите файл", required: "обязательно", empty: "Нет доступных файлов" };
   return (
     <Dialog open={open} onOpenChange={o => { if (!o && !busy) onClose(); }}>
       <DialogContent className="max-w-3xl p-0 gap-0 overflow-hidden" data-testid="record-transfer-dialog">
@@ -277,6 +312,36 @@ export function RecordTransferDialog({
           )}
         </div>
 
+        {open && fileChoices.length > 0 && (
+          <div className="px-6 pb-4 -mt-2" data-testid="transfer-file-choices">
+            <div className="rounded-xl border border-sky-100 bg-sky-50/40 p-3 space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-slate-500"><FileText className="h-3.5 w-3.5" />{fileStr.title}</div>
+              {fileChoices.map(c => {
+                const v = fileSel[c.targetFieldKey];
+                const bad = c.required && !v;
+                return (
+                  <div key={c.targetFieldKey} className="grid grid-cols-1 sm:grid-cols-[1fr_2fr] items-center gap-2" data-testid={`row-file-choice-${c.targetFieldKey}`}>
+                    <span className={`text-sm truncate ${bad ? "text-red-600" : "text-slate-700"}`}>
+                      {c.label}{c.required && <span className="ms-1 text-[11px] text-red-500">· {fileStr.required}</span>}
+                    </span>
+                    {c.choices.length === 0 && c.required ? (
+                      <span className="text-xs text-red-600" data-testid={`text-file-choice-empty-${c.targetFieldKey}`}>{fileStr.empty}</span>
+                    ) : (
+                      <Select value={v ?? ""} disabled={busy} onValueChange={nv => setFileSel(prev => ({ ...prev, [c.targetFieldKey]: nv }))}>
+                        <SelectTrigger className={`h-8 ${bad ? "border-red-300" : ""}`} data-testid={`select-file-choice-${c.targetFieldKey}`}><SelectValue placeholder={fileStr.pick} /></SelectTrigger>
+                        <SelectContent>
+                          {!c.required && <SelectItem value={NO_FILE}>{fileStr.none}</SelectItem>}
+                          {c.choices.map(x => <SelectItem key={x.key} value={x.key}>{x.name}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {open && docsEnabled && (
           <div className="px-6 pb-4 -mt-2" data-testid="transfer-document-selections">
             <div className="rounded-xl border border-slate-200 p-3 space-y-2">
@@ -315,7 +380,7 @@ export function RecordTransferDialog({
           <Button
             className="bg-sky-600 hover:bg-sky-700 min-w-[120px]"
             onClick={submit}
-            disabled={busy || !data || preview.isFetching || payloadLines.length === 0 || invalidQty}
+            disabled={busy || !data || preview.isFetching || payloadLines.length === 0 || invalidQty || missingFiles.length > 0 || ambiguousFiles.length > 0}
             data-testid="button-transfer-submit"
           >
             {busy ? <><Loader2 className="h-4 w-4 me-1.5 animate-spin" />{s.submitting}</> : <><ArrowRightLeft className="h-4 w-4 me-1.5" />{s.submit}</>}

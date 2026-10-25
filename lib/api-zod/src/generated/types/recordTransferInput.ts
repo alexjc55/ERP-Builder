@@ -6,9 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { RecordTransferInputDocumentSelections } from './recordTransferInputDocumentSelections';
+import type { RecordTransferInputFileSelections } from './recordTransferInputFileSelections';
 import type { RecordTransferInputLinesItem } from './recordTransferInputLinesItem';
 
 export interface RecordTransferInput {
+  fileSelections?: RecordTransferInputFileSelections;
   /** Target file field key to explicitly selected current document REVISION id. Stale revisions are rejected. */
   documentSelections?: RecordTransferInputDocumentSelections;
   /**

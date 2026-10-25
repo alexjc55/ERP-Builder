@@ -11,6 +11,7 @@ import { invalidateEntityTables } from "../lib/collaboration";
 import { applyPageFieldDefaults } from "../lib/page-field-defaults";
 import { MappedStatusTransitionError } from "./records";
 import { RelationSelectionError } from "../lib/relation-selection-integrity";
+import { transferFiles } from "../lib/transfer-files";
 
 const router = Router();
 function numericId(raw: unknown) {
@@ -68,7 +69,8 @@ router.get("/records/:id/transfer-preview", requireAuth, async (req, res) => {
     if (target) transfers.push({ id: receipt.id, targetRecordId: target.record.id,
       targetEntityId: target.entity.id, createdAt: receipt.createdAt.toISOString() });
   }
-  res.json({ recordId, version: context.record.version, policyRevision: context.policy.revision, lines: context.lines, transfers });
+  const fileChoices=(await transferFiles(req,recordId,context.config,db,false,context.access.pageId??undefined)).map(g=>({...g,choices:g.choices.map(({key,name})=>({key,name}))}));
+  res.json({ recordId, version: context.record.version, policyRevision: context.policy.revision, lines: context.lines, transfers, fileChoices });
 });
 router.post("/records/:id/transfers", requireAuth, async (req, res) => {
   const body = CreateRecordTransferBody.safeParse(req.body);

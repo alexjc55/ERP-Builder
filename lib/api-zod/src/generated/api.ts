@@ -181,6 +181,8 @@ export const GetTransferPolicyParams = zod.object({
 
 export const getTransferPolicyResponseRevisionMin = 0;
 
+export const getTransferPolicyResponseConfigOneFileMappingsAdditionalFieldKeysMax = 10;
+
 
 
 export const GetTransferPolicyResponse = zod.object({
@@ -205,7 +207,12 @@ export const GetTransferPolicyResponse = zod.object({
   "intermediateSourceFieldKey": zod.string().optional(),
   "intermediateNumberFieldKey": zod.string().optional(),
   "targetNumberFieldKey": zod.string().optional(),
-  "intermediateMappings": zod.record(zod.string(), zod.string()).optional()
+  "intermediateMappings": zod.record(zod.string(), zod.string()).optional(),
+  "fileMappings": zod.record(zod.string(), zod.object({
+  "fieldKey": zod.string(),
+  "typeId": zod.string(),
+  "additionalFieldKeys": zod.array(zod.string()).max(getTransferPolicyResponseConfigOneFileMappingsAdditionalFieldKeysMax).optional()
+})).optional()
 }),zod.null()])
 })
 
@@ -215,6 +222,8 @@ export const UpdateTransferPolicyParams = zod.object({
 })
 
 export const updateTransferPolicyBodyRevisionMin = 0;
+
+export const updateTransferPolicyBodyConfigOneFileMappingsAdditionalFieldKeysMax = 10;
 
 
 
@@ -240,11 +249,18 @@ export const UpdateTransferPolicyBody = zod.object({
   "intermediateSourceFieldKey": zod.string().optional(),
   "intermediateNumberFieldKey": zod.string().optional(),
   "targetNumberFieldKey": zod.string().optional(),
-  "intermediateMappings": zod.record(zod.string(), zod.string()).optional()
+  "intermediateMappings": zod.record(zod.string(), zod.string()).optional(),
+  "fileMappings": zod.record(zod.string(), zod.object({
+  "fieldKey": zod.string(),
+  "typeId": zod.string(),
+  "additionalFieldKeys": zod.array(zod.string()).max(updateTransferPolicyBodyConfigOneFileMappingsAdditionalFieldKeysMax).optional()
+})).optional()
 }),zod.null()])
 })
 
 export const updateTransferPolicyResponseRevisionMin = 0;
+
+export const updateTransferPolicyResponseConfigOneFileMappingsAdditionalFieldKeysMax = 10;
 
 
 
@@ -270,7 +286,12 @@ export const UpdateTransferPolicyResponse = zod.object({
   "intermediateSourceFieldKey": zod.string().optional(),
   "intermediateNumberFieldKey": zod.string().optional(),
   "targetNumberFieldKey": zod.string().optional(),
-  "intermediateMappings": zod.record(zod.string(), zod.string()).optional()
+  "intermediateMappings": zod.record(zod.string(), zod.string()).optional(),
+  "fileMappings": zod.record(zod.string(), zod.object({
+  "fieldKey": zod.string(),
+  "typeId": zod.string(),
+  "additionalFieldKeys": zod.array(zod.string()).max(updateTransferPolicyResponseConfigOneFileMappingsAdditionalFieldKeysMax).optional()
+})).optional()
 }),zod.null()])
 })
 
@@ -287,6 +308,15 @@ export const GetTransferPreviewResponse = zod.object({
   "recordId": zod.number(),
   "version": zod.number(),
   "policyRevision": zod.number(),
+  "fileChoices": zod.array(zod.object({
+  "targetFieldKey": zod.string(),
+  "label": zod.string(),
+  "required": zod.boolean(),
+  "choices": zod.array(zod.object({
+  "key": zod.string(),
+  "name": zod.string()
+}))
+})).optional(),
   "lines": zod.array(zod.object({
   "id": zod.number(),
   "label": zod.string(),
@@ -318,6 +348,7 @@ export const createRecordTransferBodyLinesMax = 200;
 
 
 export const CreateRecordTransferBody = zod.object({
+  "fileSelections": zod.record(zod.string(), zod.string()).optional(),
   "documentSelections": zod.record(zod.string(), zod.number().min(1)).optional().describe('Target file field key to explicitly selected current document REVISION id. Stale revisions are rejected.'),
   "requestKey": zod.string().min(createRecordTransferBodyRequestKeyMin).max(createRecordTransferBodyRequestKeyMax),
   "expectedVersion": zod.number(),

@@ -77,6 +77,13 @@ export type TransferConfigHeaderToLineMappings = {[key: string]: string};
 
 export type TransferConfigIntermediateMappings = {[key: string]: string};
 
+export type TransferConfigFileMappings = {[key: string]: {
+  fieldKey: string;
+  typeId: string;
+  /** @maxItems 10 */
+  additionalFieldKeys?: string[];
+}};
+
 export interface TransferConfig {
   enabled: boolean;
   lineRelationFieldKey: string;
@@ -98,6 +105,7 @@ export interface TransferConfig {
   intermediateNumberFieldKey?: string;
   targetNumberFieldKey?: string;
   intermediateMappings?: TransferConfigIntermediateMappings;
+  fileMappings?: TransferConfigFileMappings;
 }
 
 export interface TransferPolicy {
@@ -114,6 +122,18 @@ export interface TransferLine {
   remaining: number;
 }
 
+export type TransferPreviewFileChoicesItemChoicesItem = {
+  key: string;
+  name: string;
+};
+
+export type TransferPreviewFileChoicesItem = {
+  targetFieldKey: string;
+  label: string;
+  required: boolean;
+  choices: TransferPreviewFileChoicesItemChoicesItem[];
+};
+
 export type TransferPreviewTransfersItem = {
   id: number;
   targetRecordId: number;
@@ -125,9 +145,12 @@ export interface TransferPreview {
   recordId: number;
   version: number;
   policyRevision: number;
+  fileChoices?: TransferPreviewFileChoicesItem[];
   lines: TransferLine[];
   transfers: TransferPreviewTransfersItem[];
 }
+
+export type RecordTransferInputFileSelections = {[key: string]: string};
 
 /**
  * Target file field key to explicitly selected current document REVISION id. Stale revisions are rejected.
@@ -141,6 +164,7 @@ export type RecordTransferInputLinesItem = {
 };
 
 export interface RecordTransferInput {
+  fileSelections?: RecordTransferInputFileSelections;
   /** Target file field key to explicitly selected current document REVISION id. Stale revisions are rejected. */
   documentSelections?: RecordTransferInputDocumentSelections;
   /**

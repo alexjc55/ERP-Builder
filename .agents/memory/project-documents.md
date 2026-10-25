@@ -20,3 +20,9 @@ CRM must have one document area for both uploaded and generated files, categoriz
 **Why:** The user reiterated that quotes, orders, production/painting orders, measurements, drawings, DWG and client project documentation all belong in the document area. Copying ERP input fields into CRM defeats the purpose of the agreed multi-file field.
 
 **How to apply:** Keep existing ERP file fields unchanged. Configure transfer-time selection from the permitted project/offer/order documents by type into those ERP fields, with explicit missing/ambiguous-file handling. Hiding duplicate CRM inputs alone is not a functional fix.
+
+An explicitly authorized document transfer copies its stored file reference; it does not upload again or relocate bytes to the ERP field's preferred storage.
+
+**Why:** The document type's storage settings already determined where the file lives. Reapplying the destination upload-source picker to an existing reference would reject CRM server uploads merely because the older ERP picker offered Drive and links.
+
+**How to apply:** Only references resolved server-side from readable, typed documents may use this copy behavior. Preserve ordinary upload restrictions, target field-write checks and Drive retention guards; never accept arbitrary file paths from transfer requests.

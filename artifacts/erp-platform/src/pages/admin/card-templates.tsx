@@ -46,7 +46,7 @@ import { useML, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
   CARD_MODES, boundFieldKeys, copyLayout, findBlock, insertBlock, layoutIssues, makeBlock, moveBlock, moveItem,
-  newId, parseCardLayout, presetLayout, removeBlock, updateBlock, mlIsEmpty,
+  newId, parseCardLayout, normalizeDuplicateIds, presetLayout, removeBlock, updateBlock, mlIsEmpty,
   addRow, blockColumnLimit, convertSectionToRows, effectiveSpan, spanChoices, findRowOf, insertBlockInRow, moveBlockAcrossRows, moveBlockToRow, moveRow, removeRow, setRowColumns,
   CARD_PRESENTATIONS, layoutPresentation, layoutHasActivity, type CardPresentation,
   type CardBlock, type CardBlockKind, type CardLayout, type CardMode, type CardSection, type CardStyle, type LayoutPreset,
@@ -75,7 +75,7 @@ function activeConflict(e: unknown): CardTemplate | null {
   const d = (e as ApiErr).data as { active?: CardTemplate } | null;
   return d?.active && typeof d.active.id === "number" ? d.active : null;
 }
-const asInput = (l: CardLayout) => l as unknown as CardTemplateInputLayout;
+const asInput = (l: CardLayout) => normalizeDuplicateIds(l) as unknown as CardTemplateInputLayout;
 
 /** Pages that render a given entity: its own page and mirror pages of it. */
 function pagesForEntity(pages: Page[], entities: Entity[], entityId: number | null): Page[] {

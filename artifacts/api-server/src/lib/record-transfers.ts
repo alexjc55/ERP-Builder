@@ -1,4 +1,5 @@
 import { selectedProjectFiles } from "./project-documents";
+import { transferFiles, selectTransferFiles } from "./transfer-files";
 import type { Request } from "express";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
@@ -45,6 +46,13 @@ export async function transferDefinition(entityId: number, config: TransferConfi
   const lineFields = await loadActiveFields(lineEntityId, reader);
   const headerFields = await loadActiveFields(config.targetEntityId, reader);
   const itemFields = await loadActiveFields(config.targetLineEntityId, reader);
+  if(Object.keys(config.fileMappings??{}).length>30)fail(422,"Too many file mappings");
+  for (const [key,mapping] of Object.entries(config.fileMappings ?? {})) {
+    if(["__proto__","constructor","prototype"].includes(key) || !headerFields.some(f=>f.fieldKey===key && f.fieldType==="file")
+      || [mapping.fieldKey,...(mapping.additionalFieldKeys??[])].some(key=>!sourceFields.some(f=>f.fieldKey===key && ["files","lookup"].includes(f.fieldType)))
+      || !mapping.typeId.trim() || key in config.headerMappings)
+      fail(422,"File mappings need a files source, document type and a distinct target file field");
+  }
   const quantityField = lineFields.find(f => f.fieldKey === config.quantityFieldKey && f.fieldType === "number");
   const labelField = lineFields.find(f => f.fieldKey === config.labelFieldKey && ["text", "textarea", "relation"].includes(f.fieldType));
   if (!quantityField || !labelField) fail(422, "Source label must be text and quantity must be numeric");
@@ -220,7 +228,8 @@ async function mappedInput(tx: Tx, req: Request, source: typeof entityRecordsTab
 }
 
 async function createTarget(tx: Tx, req: Request, entityId: number, fields: EntityField[],
-  input: Awaited<ReturnType<typeof mappedInput>>, perms: Awaited<ReturnType<typeof transferContext>>["access"]["perms"], drive: boolean) {
+  input: Awaited<ReturnType<typeof mappedInput>>, perms: Awaited<ReturnType<typeof transferContext>>["access"]["perms"], drive: boolean,
+  authorizedFileCopies: Set<string> = new Set()) {
   if (!canRecord(perms, entityId, "create")) fail(403, "No permission to create the target record");
   const roles = await getUserRoleIds(req);
   const rp = await effectiveRecordPerm(req, perms, entityId);
@@ -229,7 +238,18 @@ async function createTarget(tx: Tx, req: Request, entityId: number, fields: Enti
     if (!field || resolveFieldAccess(field, perms, roles, entityId, rp) !== "edit")
       fail(403, `Target field is not editable: ${key}`);
   }
-  const validated = validateValues(fields, input.values, drive);
+  // A document selection copies an already permission-checked stored reference;
+  // it is not an upload to the target's preferred storage. Keep the original
+  // storage kind without changing target field configuration or accepting paths
+  // from the request. All normal scalar mappings retain their upload restrictions.
+  const validationFields = fields.map(f => {
+    if (f.fieldType !== "file" || !authorizedFileCopies.has(f.fieldKey)) return f;
+    const file = input.values[f.fieldKey] as {kind?: string;path?: string} | undefined;
+    const source = file?.kind === "link" ? "link" : file?.kind === "gdrive" ? "gdrive" : file?.path ? "server" : null;
+    if (!source) return f;
+    return { ...f, fileConfigJson: { ...f.fileConfigJson, allowedSources: [source] } } as EntityField;
+  });
+  const validated = validateValues(validationFields, input.values, drive);
   if ("error" in validated) fail(422, validated.error);
   const values = (validated as { values: Record<string, unknown> }).values;
   const userError = await validateUserRefs(fields, values, tx);
@@ -259,6 +279,7 @@ async function createTarget(tx: Tx, req: Request, entityId: number, fields: Enti
 export async function performTransfer(req: Request, recordId: number, body: {
   requestKey: string; expectedVersion: number; policyRevision: number; pageId?: number;
   documentSelections?: Record<string, number>;
+  fileSelections?: Record<string,string>;
   lines: { id: number; quantity: number }[];
 }) {
   const drive = await isGoogleDriveModuleEnabled();
@@ -266,6 +287,8 @@ export async function performTransfer(req: Request, recordId: number, body: {
     // Retries with the same key are serialized before looking up the receipt.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${body.requestKey}, 0))`);
     const [prior] = await tx.select().from(recordTransfersTable).where(eq(recordTransfersTable.requestKey, body.requestKey));
+    if(prior && JSON.stringify(Object.entries(prior.fileSelections).sort())!==JSON.stringify(Object.entries(body.fileSelections??{}).sort()))
+      fail(409,"Request key was already used with different file selections");
     if (prior && JSON.stringify(Object.entries(prior.documentSelections).sort()) !== JSON.stringify(Object.entries(body.documentSelections ?? {}).sort()))
       fail(409, "Request key was already used with different document selections");
     const context = await transferContext(req, recordId, body.pageId, tx);
@@ -317,14 +340,17 @@ export async function performTransfer(req: Request, recordId: number, body: {
       orderInput.values[config.targetNumberFieldKey!] = (intermediate.valuesJson as Record<string, unknown>)[config.intermediateNumberFieldKey!];
     }
     const selectedFiles = await selectedProjectFiles(req, record.id, body.documentSelections, tx);
+    for(const key of Object.keys(config.fileMappings??{})) if(key in selectedFiles)fail(422,"Document mappings overlap");
+    Object.assign(orderInput.values,selectTransferFiles(await transferFiles(req,record.id,config,tx,true,body.pageId),body.fileSelections));
     for (const [key, file] of Object.entries(selectedFiles)) {
       if (!definition.headerFields.some(f => f.fieldKey === key && f.fieldType === "file"))
         fail(422, "Document destination must be an active file field");
       orderInput.values[key] = file;
     }
-    const order = await createTarget(tx, req, config.targetEntityId, definition.headerFields, orderInput, access.perms, drive);
+    const order = await createTarget(tx, req, config.targetEntityId, definition.headerFields, orderInput, access.perms, drive,
+      new Set([...Object.keys(config.fileMappings??{}),...Object.keys(selectedFiles)]));
     const [receipt] = await tx.insert(recordTransfersTable).values({
-      requestKey: body.requestKey, documentSelections: body.documentSelections ?? {}, sourceRecordId: recordId, targetRecordId: order.id, intermediateRecordId: intermediate?.id, actorId: req.user!.userId,
+      requestKey: body.requestKey, documentSelections: body.documentSelections ?? {}, fileSelections: body.fileSelections??{}, sourceRecordId: recordId, targetRecordId: order.id, intermediateRecordId: intermediate?.id, actorId: req.user!.userId,
     }).returning();
     const created = intermediate ? [intermediate, order] : [order];
     const changedLines: { id: number; entityId: number; from: number | null; to: number }[] = [];

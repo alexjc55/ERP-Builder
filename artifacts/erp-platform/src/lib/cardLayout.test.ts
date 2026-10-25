@@ -244,3 +244,39 @@ test("presentation: legacy absent = modal, valid values kept, invalid dropped, c
   assert.equal(togglePresentation("fullscreen", "fullscreen"), "modal");
   assert.equal(togglePresentation("modal", "fullscreen"), "fullscreen");
 });
+
+test("duplicate ids are repaired while content and style are preserved", async () => {
+  const { normalizeDuplicateIds } = await import("./cardLayout.ts");
+  const raw = {
+    version: 1, style: "custom", customStyle: { accent: "#123456", radius: 6 }, presentation: "side",
+    tabs: [
+      { id: "main", title: { en: "Main" }, sections: [
+        { id: "main", title: { en: "S" }, columns: 2, blocks: [
+          { id: "b1", kind: "text", text: { en: "Hello" }, textStyle: { bold: true }, span: 2, modes: ["view"], columns: [] },
+          { id: "b1", kind: "field", fieldKey: "name", span: 1, modes: ["view", "edit"], columns: [] },
+        ], rows: [{ id: "r1", columns: 2, blockIds: ["b1", "b1"] }] },
+      ] },
+    ],
+  };
+  const before = JSON.stringify(raw);
+  const fixed = normalizeDuplicateIds(raw) as typeof raw;
+  assert.equal(JSON.stringify(raw), before, "input not mutated");
+  const l = parseCardLayout(raw);
+  assert.ok(l, "layout with colliding ids parses");
+  const ids = [l!.tabs[0].id, l!.tabs[0].sections[0].id, ...l!.tabs[0].sections[0].blocks.map(b => b.id), ...l!.tabs[0].sections[0].rows!.map(r => r.id)];
+  assert.equal(new Set(ids).size, ids.length);
+  assert.equal(l!.style, "custom");
+  assert.deepEqual(l!.customStyle, { accent: "#123456", radius: 6 });
+  assert.equal(l!.presentation, "side");
+  const [t, f] = l!.tabs[0].sections[0].blocks;
+  assert.equal(t.text?.en, "Hello");
+  assert.equal(t.span, 2);
+  assert.deepEqual(t.modes, ["view"]);
+  assert.equal(f.fieldKey, "name");
+  assert.deepEqual(l!.tabs[0].sections[0].rows![0].blockIds, [t.id, f.id]);
+  assert.equal(fixed.tabs[0].sections[0].title.en, "S");
+  const clean = parseCardLayout(fixed);
+  assert.ok(clean);
+  const ok = presetLayout(fields, "standard");
+  assert.equal(normalizeDuplicateIds(ok), ok, "no-op when ids are unique");
+});
