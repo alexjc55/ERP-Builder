@@ -17,11 +17,17 @@ The user approved adding missing CRM entities and clearly marked test records wi
 
 **How to apply:** Reuse existing catalog, projects, client users and ERP orders/items. Add only missing CRM entities under those names; do not rename existing ERP entities. Keep test records out of the production migration and do not modify real business records for testing.
 
-CRM card titles are usually the project address, which subsequently serves as the project name.
+Offers card titles are usually the project address, which subsequently serves as the project name. The user explicitly clarified that offer_orders titles are the order number, NOT the project address.
 
 **Why:** The user described how their team identifies projects in practice; generic titles such as "Основное КП" are not the primary identifier.
 
-**How to apply:** Use the project address/name as the main card heading, with quote/order numbers displayed separately to distinguish multiple documents for the same project. Do not impose address uniqueness or automatically rename existing projects.
+**How to apply:** Use the project address/name as the Offers heading and the order number as the offer_orders heading. Show the project separately on orders. Do not impose address uniqueness or automatically rename existing projects.
+
+offer_products has no independently entered "Название" field: the product name is the catalogue item's name. It needs a separate "Место расположения" field for the side of the building, floor, room or similar placement within the project.
+
+**Why:** The user explicitly distinguishes the product's identity from its placement and corrected the proposed standalone product-title field.
+
+**How to apply:** Display the catalogue product as the position's name; do not ask the operator to enter another name. Keep placement as its own editable per-position value. This clarification does not settle live-vs-snapshot naming for historical documents.
 
 The user chose 50000 as the starting number generated in CRM, NOT authorization to convert the existing ERP order-number field to a generator.
 
