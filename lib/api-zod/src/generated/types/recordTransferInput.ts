@@ -18,11 +18,13 @@ export interface RecordTransferInput {
      * @maxLength 100
      */
   requestKey: string;
+  /** Restore the completed transfer status without creating records; requires an existing transfer and zero remaining quantities. */
+  restoreStatusOnly?: boolean;
   expectedVersion: number;
   policyRevision: number;
   pageId?: number;
   /**
-     * @minItems 1
+     * @minItems 0
      * @maxItems 200
      */
   lines: RecordTransferInputLinesItem[];

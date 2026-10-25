@@ -115,6 +115,9 @@ export function RecordTransferDialog({
   const ambiguousFiles = fileChoices.filter(c => !c.required && c.choices.length > 1 && fileSel[c.targetFieldKey] === undefined);
 
   const lines: TransferLine[] = data?.lines ?? [];
+  const restoreOnly=lines.length>0 && lines.every(l=>l.remaining===0) && (data?.transfers.length??0)>0;
+  const restoreText=lang==="en"?"Restore transferred status":lang==="he"?"שחזור סטטוס ההעברה":"Вернуть статус «Передано в производство»";
+  const restoreHint=lang==="en"?"All positions were already transferred. Only the status will be restored; no orders, items or documents will be created.":lang==="he"?"כל הפריטים כבר הועברו. רק הסטטוס ישוחזר, ללא יצירת הזמנות, פריטים או מסמכים.":"Все позиции уже переданы. Будет восстановлен только статус — без повторного создания заказов, изделий и документов.";
   const open_ = lines.filter(l => l.remaining > 0);
   const payloadLines = useMemo(() => lines
     .filter(l => draft[l.id]?.on && l.remaining > 0)
@@ -135,12 +138,12 @@ export function RecordTransferDialog({
 
   const submit = () => {
     if (!data || !recordId || create.isPending) return;
-    if (payloadLines.length === 0 || invalidQty) { setBanner({ kind: "error", text: s.selectSomething }); return; }
-    if (missingFiles.length > 0) {
+    if (!restoreOnly && (payloadLines.length === 0 || invalidQty)) { setBanner({ kind: "error", text: s.selectSomething }); return; }
+    if (!restoreOnly && missingFiles.length > 0) {
       setBanner({ kind: "error", text: `${fileStr.missing}: ${missingFiles.map(c => c.label).join(", ")}` });
       return;
     }
-    if (ambiguousFiles.length > 0) {
+    if (!restoreOnly && ambiguousFiles.length > 0) {
       setBanner({ kind: "error", text: `${fileStr.choose}: ${ambiguousFiles.map(c => c.label).join(", ")}` });
       return;
     }
@@ -150,9 +153,10 @@ export function RecordTransferDialog({
       expectedVersion: data.version,
       policyRevision: data.policyRevision,
       ...(pageId != null ? { pageId } : {}),
-      lines: payloadLines,
-      ...(Object.keys(legacy).length > 0 ? { documentSelections: legacy } : {}),
-      ...(Object.keys(sel).length > 0 ? { fileSelections: sel } : {}),
+      lines: restoreOnly ? [] : payloadLines,
+      ...(restoreOnly ? {restoreStatusOnly:true} : {}),
+      ...(!restoreOnly && Object.keys(legacy).length > 0 ? { documentSelections: legacy } : {}),
+      ...(!restoreOnly && Object.keys(sel).length > 0 ? { fileSelections: sel } : {}),
     };
     // Same payload -> reuse key (safe network retry). Changed payload -> fresh key.
     const sig = JSON.stringify([recordId, body]);
@@ -170,7 +174,7 @@ export function RecordTransferDialog({
         queryClient.invalidateQueries({ queryKey: ["card-related-table"] });
         queryClient.invalidateQueries({ predicate: q => typeof q.queryKey[0] === "string" && (q.queryKey[0] as string).startsWith("/api/records/") });
         void invalidateEntityActivity(queryClient, entityId);
-        toast({ title: result.partial ? s.successPartial : s.successFull, description: `#${result.targetRecordId}` });
+        toast({ title: restoreOnly ? restoreText : result.partial ? s.successPartial : s.successFull, description: `#${result.targetRecordId}` });
         onTransferred?.(result);
         onClose();
       },
@@ -237,7 +241,7 @@ export function RecordTransferDialog({
             <>
               <div className="flex items-center justify-between gap-2">
                 {open_.length === 0
-                  ? <span className="inline-flex items-center gap-1.5 text-sm text-emerald-700"><PackageCheck className="h-4 w-4" />{s.nothingLeft}</span>
+                  ? <span className="inline-flex items-center gap-1.5 text-sm text-emerald-700"><PackageCheck className="h-4 w-4 shrink-0" />{restoreOnly ? restoreHint : s.nothingLeft}</span>
                   : <span className="text-xs text-slate-500">{payloadLines.length} / {open_.length}</span>}
                 <div className="flex gap-1.5">
                   <Button size="sm" variant="outline" onClick={fillAll} disabled={busy || open_.length === 0} data-testid="button-transfer-all-remaining">{s.allRemaining}</Button>
@@ -312,7 +316,7 @@ export function RecordTransferDialog({
           )}
         </div>
 
-        {open && fileChoices.length > 0 && (
+        {open && !restoreOnly && fileChoices.length > 0 && (
           <div className="px-6 pb-4 -mt-2" data-testid="transfer-file-choices">
             <div className="rounded-xl border border-sky-100 bg-sky-50/40 p-3 space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-slate-500"><FileText className="h-3.5 w-3.5" />{fileStr.title}</div>
@@ -342,7 +346,7 @@ export function RecordTransferDialog({
           </div>
         )}
 
-        {open && docsEnabled && (
+        {open && !restoreOnly && docsEnabled && (
           <div className="px-6 pb-4 -mt-2" data-testid="transfer-document-selections">
             <div className="rounded-xl border border-slate-200 p-3 space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-slate-500"><FileText className="h-3.5 w-3.5" />{ds.transferDocs}</div>
@@ -380,10 +384,10 @@ export function RecordTransferDialog({
           <Button
             className="bg-sky-600 hover:bg-sky-700 min-w-[120px]"
             onClick={submit}
-            disabled={busy || !data || preview.isFetching || payloadLines.length === 0 || invalidQty || missingFiles.length > 0 || ambiguousFiles.length > 0}
+            disabled={busy || !data || preview.isFetching || (!restoreOnly && (payloadLines.length === 0 || invalidQty || missingFiles.length > 0 || ambiguousFiles.length > 0))}
             data-testid="button-transfer-submit"
           >
-            {busy ? <><Loader2 className="h-4 w-4 me-1.5 animate-spin" />{s.submitting}</> : <><ArrowRightLeft className="h-4 w-4 me-1.5" />{s.submit}</>}
+            {busy ? <><Loader2 className="h-4 w-4 me-1.5 animate-spin" />{s.submitting}</> : <><ArrowRightLeft className="h-4 w-4 me-1.5" />{restoreOnly ? restoreText : s.submit}</>}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -278,6 +278,7 @@ async function createTarget(tx: Tx, req: Request, entityId: number, fields: Enti
 
 export async function performTransfer(req: Request, recordId: number, body: {
   requestKey: string; expectedVersion: number; policyRevision: number; pageId?: number;
+  restoreStatusOnly?: boolean;
   documentSelections?: Record<string, number>;
   fileSelections?: Record<string,string>;
   lines: { id: number; quantity: number }[];
@@ -287,6 +288,7 @@ export async function performTransfer(req: Request, recordId: number, body: {
     // Retries with the same key are serialized before looking up the receipt.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${body.requestKey}, 0))`);
     const [prior] = await tx.select().from(recordTransfersTable).where(eq(recordTransfersTable.requestKey, body.requestKey));
+    if(prior && body.restoreStatusOnly) fail(409,"Request key belongs to a transfer");
     if(prior && JSON.stringify(Object.entries(prior.fileSelections).sort())!==JSON.stringify(Object.entries(body.fileSelections??{}).sort()))
       fail(409,"Request key was already used with different file selections");
     if (prior && JSON.stringify(Object.entries(prior.documentSelections).sort()) !== JSON.stringify(Object.entries(body.documentSelections ?? {}).sort()))
@@ -306,8 +308,11 @@ export async function performTransfer(req: Request, recordId: number, body: {
     if (record.version !== body.expectedVersion || policy.revision !== body.policyRevision) fail(409, "Record or settings changed; reload before transferring");
     if (isManualStatusEditDisabled(access.entity.statusManualEditPolicy, access.entity.statusManualEditUserIds, req.user!.userId))
       fail(403, "Manual status changes are disabled");
+    if(body.restoreStatusOnly && (body.lines.length || !context.lines.length || context.lines.some(l=>l.remaining!==0) ||
+      Object.keys(body.fileSelections??{}).length || Object.keys(body.documentSelections??{}).length))
+      fail(422,"Status restoration requires fully transferred positions and no new selections");
     let allocation: ReturnType<typeof allocateQuantities>;
-    try { allocation = allocateQuantities(context.lines.map(l => ({ id: l.id, total: l.quantity, allocated: l.allocated })), body.lines); }
+    try { allocation = body.restoreStatusOnly ? {partial:false,rows:[]} : allocateQuantities(context.lines.map(l => ({ id: l.id, total: l.quantity, allocated: l.allocated })), body.lines); }
     catch (e) { fail(422, (e as Error).message); }
     const targetStatusId = allocation!.partial ? config.partialStatusId : config.transferStatusId;
     if (effectiveStatusVisibility(access.perms, record.entityId).hiddenStatusIds.includes(targetStatusId)
@@ -329,6 +334,21 @@ export async function performTransfer(req: Request, recordId: number, body: {
             fail(422, `Required before transfer: ${key}`);
         }
       }
+    }
+    if(body.restoreStatusOnly){
+      const receipts=await tx.select().from(recordTransfersTable).where(eq(recordTransfersTable.sourceRecordId,recordId));
+      const receipt=receipts.at(-1);
+      if(!receipt)fail(422,"No previous transfer exists");
+      if(!await activityAccess(req,config.targetEntityId,receipt.targetRecordId,undefined,tx))fail(403,"Target record is unavailable");
+      if(record.statusId!==targetStatusId){
+        await tx.execute(sql`SELECT set_config('erp.transfer_write', 'yes', true)`);
+        await applyMappedStatusTransition({tx,record,targetStatusId,fields:definition.sourceFields,permissions:access.perms,gdriveModuleEnabled:drive});
+        await tx.execute(sql`SELECT set_config('erp.transfer_write', '', true)`);
+        await tx.insert(auditLogTable).values({entityId:record.entityId,recordId,fieldKey:"__status__",oldValue:record.statusId==null?null:String(record.statusId),newValue:String(targetStatusId),userId:req.user!.userId});
+      }
+      const [source]=await tx.select().from(entityRecordsTable).where(eq(entityRecordsTable.id,recordId));
+      return {transferId:receipt.id,targetRecordId:receipt.targetRecordId,targetEntityId:config.targetEntityId,partial:false,
+        created:[],changedLines:[],previousStatusId:record.statusId,source,replay:record.statusId===targetStatusId};
     }
     const orderInput = await mappedInput(tx, req, record, definition.sourceFields,
       Object.fromEntries(Object.entries(config.headerMappings).filter(([key]) => definition.headerFields.find(f => f.fieldKey === key)?.fieldType !== "auto_number")), definition.headerFields);

@@ -1807,7 +1807,9 @@ export function initAutomations(): void {
   subscribe(EVENT_RECORD_CREATED, (ev) => scheduleDispatch("record.created", ev));
   subscribe(EVENT_RECORD_UPDATED, (ev) => scheduleDispatch("record.updated", ev));
   subscribe(EVENT_STATUS_CHANGED, async (ev) => {
-    scheduleDispatch("status.changed", ev);
+    // Restoring a completed transfer is not a second business transition.
+    // Keep history, but do not repeat documents or other external actions.
+    if((ev.payloadJson as {restoreStatusOnly?:boolean}|null)?.restoreStatusOnly !== true) scheduleDispatch("status.changed", ev);
     await recordStatusActivity(ev);
   });
   subscribe(EVENT_PAGE_FIELD_SAVED, (ev) => scheduleDispatch("page_field.saved", ev));

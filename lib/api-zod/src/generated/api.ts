@@ -343,6 +343,7 @@ export const createRecordTransferBodyRequestKeyMax = 100;
 
 export const createRecordTransferBodyLinesItemQuantityExclusiveMin = 0;
 
+export const createRecordTransferBodyLinesMin = 0;
 export const createRecordTransferBodyLinesMax = 200;
 
 
@@ -351,13 +352,14 @@ export const CreateRecordTransferBody = zod.object({
   "fileSelections": zod.record(zod.string(), zod.string()).optional(),
   "documentSelections": zod.record(zod.string(), zod.number().min(1)).optional().describe('Target file field key to explicitly selected current document REVISION id. Stale revisions are rejected.'),
   "requestKey": zod.string().min(createRecordTransferBodyRequestKeyMin).max(createRecordTransferBodyRequestKeyMax),
+  "restoreStatusOnly": zod.boolean().optional().describe('Restore the completed transfer status without creating records; requires an existing transfer and zero remaining quantities.'),
   "expectedVersion": zod.number(),
   "policyRevision": zod.number(),
   "pageId": zod.number().optional(),
   "lines": zod.array(zod.object({
   "id": zod.number(),
   "quantity": zod.number().gt(createRecordTransferBodyLinesItemQuantityExclusiveMin)
-})).min(1).max(createRecordTransferBodyLinesMax)
+})).min(createRecordTransferBodyLinesMin).max(createRecordTransferBodyLinesMax)
 })
 
 export const CreateRecordTransferResponse = zod.object({

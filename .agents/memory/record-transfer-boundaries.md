@@ -17,6 +17,12 @@ Use the built-in entity statuses for offer_products and existing automations to 
 
 Automatic numbering and VAT defaults need database guards as well as UI settings.
 
+**Rule:** Returning a fully allocated offer to the production status restores its status, not its transfer. Zero remaining quantities plus existing transfer evidence are required. Do not create orders, allocations or documents again.
+
+**Why:** Moving a card backwards does not cancel the production order. The user approved a separate status-restoration path rather than duplicate transfer.
+
+**How to apply:** Recheck quantities and permissions under the same transfer locks; preserve history and realtime updates, but do not rerun status-change business automations for this corrective restoration. Actual cancellation needs an explicit reversal process.
+
 **Why:** Automations and imports are independent write surfaces; new tax defaults must never rewrite historical VAT.
 
 **How to apply:** Deploy the SQL trigger migrations alongside schema changes. The generic operations are opt-in: do not enable them on imported production entities without configuring compatible relations, fields, permissions and transitions.

@@ -90,7 +90,7 @@ router.post("/records/:id/transfers", requireAuth, async (req, res) => {
     }
     await emitEvent({ eventName: result.previousStatusId === result.source.statusId ? EVENT_RECORD_UPDATED : EVENT_STATUS_CHANGED,
       entityId: result.source.entityId, recordId: result.source.id,
-      payload: { actorUserId: req.user!.userId, from: result.previousStatusId, to: result.source.statusId, transferId: result.transferId } }, req.log);
+      payload: { actorUserId: req.user!.userId, from: result.previousStatusId, to: result.source.statusId, transferId: result.transferId, restoreStatusOnly: body.data.restoreStatusOnly === true } }, req.log);
     for (const entityId of new Set([result.source.entityId, ...result.created.map(r => r.entityId)])) await invalidateEntityTables(entityId);
   }
   res.json({ transferId: result.transferId, targetRecordId: result.targetRecordId, targetEntityId: result.targetEntityId, partial: result.partial });

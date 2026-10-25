@@ -58,6 +58,7 @@ test("transfer creates linked order/items atomically, preserves original quantit
     const remaining = await transferContext(req, source.id);
     assert.equal(remaining.lines[0].quantity, 10);
     assert.equal(remaining.lines[0].remaining, 6);
+    await assert.rejects(performTransfer(req,source.id,{...input,requestKey:"restore-partial-fixture",expectedVersion:remaining.record.version,restoreStatusOnly:true,lines:[]}),/fully transferred/);
     await assert.rejects(performTransfer(req, source.id, { ...input, requestKey: "stale-transfer-fixture" }), /changed/);
     await assert.rejects(performTransfer(req, source.id, { ...input, requestKey: "excess-transfer-fixture", expectedVersion: remaining.record.version,
       lines: [{ id: sourceLine.id, quantity: 7 }] }), /exceeds/);
@@ -73,6 +74,16 @@ test("transfer creates linked order/items atomically, preserves original quantit
     assert.equal(last.partial, false);
     assert.equal((await transferContext(req, source.id)).lines[0].remaining, 0);
     assert.equal((await db.select().from(recordTransfersTable)).length, 3);
+    await db.update(entityRecordsTable).set({statusId:initial.id}).where(eq(entityRecordsTable.id,source.id));
+    const movedBack=await transferContext(req,source.id);
+    const beforeRestore=(await db.select().from(entityRecordsTable)).length;
+    const restored=await performTransfer(req,source.id,{...input,requestKey:"restore-complete-fixture",expectedVersion:movedBack.record.version,restoreStatusOnly:true,lines:[]});
+    assert.equal(restored.source.statusId,done.id);
+    assert.equal(restored.created.length,0);
+    assert.equal((await db.select().from(recordTransfersTable)).length,3);
+    assert.equal((await db.select().from(entityRecordsTable)).length,beforeRestore);
+    assert.equal((await transferContext(req,source.id)).lines[0].remaining,0);
+    await assert.rejects(performTransfer(req,source.id,{...input,requestKey:"restore-stale-fixture",expectedVersion:movedBack.record.version,restoreStatusOnly:true,lines:[]}),/changed/);
     const [limited] = await db.insert(rolesTable).values({ nameJson: {}, permissionsJson: NO_ACCESS_PERMS }).returning();
     const [outsider] = await db.insert(usersTable).values({ email: "outsider@example.test", firstName: "Test", lastName: "", roleId: limited.id }).returning();
     await assert.rejects(transferContext({ user: { userId: outsider.id, roleId: limited.id } } as any, source.id), /permission/);
