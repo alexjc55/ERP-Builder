@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { normalizeSelectOptions } from "@/lib/selectOptions";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getRecord,
   updateRecord,
@@ -183,9 +183,11 @@ export function CardRelatedRecordsTable({
   const showStatus = statusIndex >= 0;
   const needsProjection = cols.some(c => c.fieldType === "relation" || c.fieldType === "lookup");
   const idsKey = [...ids].sort((a, b) => a - b).join(",");
+  const queryClient = useQueryClient();
+  const tableQueryKey = ["card-related-table", user?.id, entityId, field.fieldKey, parentRecordId, relatedEntityId, idsKey, needsProjection] as const;
 
   const query = useQuery({
-    queryKey: ["card-related-table", relatedEntityId, idsKey, needsProjection, refreshKey],
+    queryKey: tableQueryKey,
     enabled: relatedEntityId != null && ids.length > 0,
     staleTime: 0,
     retry: false,
@@ -210,6 +212,17 @@ export function CardRelatedRecordsTable({
       return { records, denied, projections, projectedTypes };
     },
   });
+  // Refresh is not a new table identity. Retain rows while refreshing the same
+  // table, but never carry data across parent/user/selection boundaries.
+  const refreshIdentity = JSON.stringify(tableQueryKey);
+  const observedRefresh = useRef({ identity: refreshIdentity, value: refreshKey });
+  useEffect(() => {
+    const previous = observedRefresh.current;
+    observedRefresh.current = { identity: refreshIdentity, value: refreshKey };
+    if (previous.identity === refreshIdentity && previous.value !== refreshKey && ids.length) {
+      void query.refetch({ cancelRefetch: false });
+    }
+  }, [refreshIdentity, refreshKey, ids.length, query.refetch]);
 
   // ---- Inline editing capability (computed, never assumed) ----
   // The child's back-reference to the parent: the related entity's field on the same relation.
@@ -431,7 +444,11 @@ export function CardRelatedRecordsTable({
     const k = `${rec.id}:${c.fieldKey}`;
     setCellPending(k);
     try {
-      await updateRef.current({ id: rec.id, data: { valuesJson: { [c.fieldKey]: stored }, expectedVersion: rec.version } });
+      const saved = await updateRef.current({ id: rec.id, data: { valuesJson: { [c.fieldKey]: stored }, expectedVersion: rec.version } });
+      await queryClient.cancelQueries({ queryKey: tableQueryKey, exact: true });
+      queryClient.setQueryData<typeof query.data>(tableQueryKey, old => old ? {
+        ...old, records: old.records.map(row => row.id === saved.id && row.version <= saved.version ? saved : row),
+      } : old);
       onChangedRef.current?.();
     } catch (e) {
       toast({

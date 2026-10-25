@@ -31,10 +31,16 @@ test("related table: inline CAS edit, atomic multi-row create, read-only without
     if (url.endsWith("/entities/2/fields")) return route.fulfill({ json: childFields });
     if (url.endsWith("/entities/2/related-values")) return route.fulfill({ json: { columns: [{ fieldKey: "product", relatedFieldType: "text" }],
       values: [{ recordId: 101, fieldKey: "product", linkedRecordId: 77, value: "Valve DN50" }] } });
-    if (url.endsWith("/records/101") && method === "GET") return route.fulfill({ json: rec });
+    if (url.endsWith("/records/101") && method === "GET") {
+      if (state.puts.length) await new Promise(resolve => setTimeout(resolve, 600));
+      return route.fulfill({ json: rec });
+    }
     if (url.endsWith("/records/101") && method === "PUT") {
       state.puts.push(req.postDataJSON());
-      return state.conflict ? route.fulfill({ status: 409, json: { error: "version conflict" } }) : route.fulfill({ json: { ...rec, version: 4 } });
+      if (state.conflict) return route.fulfill({ status: 409, json: { error: "version conflict" } });
+      rec.valuesJson = { ...rec.valuesJson, ...req.postDataJSON().valuesJson };
+      rec.version += 1;
+      return route.fulfill({ json: rec });
     }
     if (url.endsWith("/entities/2/records") && method === "POST") {
       state.posts.push(req.postDataJSON());
@@ -63,12 +69,18 @@ test("related table: inline CAS edit, atomic multi-row create, read-only without
       const {AuthProvider} = await import(authUrl);
       const root = createRoot(document.getElementById("root"));
       const h = React.createElement;
+      function TableHarness(props) {
+        const [refreshKey, setRefreshKey] = React.useState(0);
+        return h(CardRelatedRecordsTable, {...props, refreshKey, onChanged: () => {
+          setRefreshKey(k => k + 1); props.onChanged?.();
+        }});
+      }
       let key = 0;
       window.changed = 0;
       window.renderTable = (props = {}) => {
         const client = new QueryClient({defaultOptions:{mutations:{retry:false}}});
         root.render(h(QueryClientProvider, {client}, h(AuthProvider, null, h(I18nProvider, null,
-          h(CardRelatedRecordsTable, {key: ++key, entityId: 1, relatedEntityIdHint: 2, ids: [101],
+          h(TableHarness, {key: ++key, entityId: 1, relatedEntityIdHint: 2, ids: [101],
             field: {id: 50, entityId: 1, fieldKey: "lines", fieldType: "relation", nameJson: {}, relationConfigJson: {relationId: 5, selectionMode: "multiple"}},
             columns: ["line_no", "description", "qty", "product"],
             renderValue: (_f, v) => v == null ? "—" : String(v),
@@ -87,9 +99,19 @@ test("related table: inline CAS edit, atomic multi-row create, read-only without
     assert.equal(await page.getByTestId("button-edit-related-cell-lines-101-line_no").count(), 0);
     await page.getByTestId("button-edit-related-cell-lines-101-qty").click();
     await page.getByTestId("input-related-cell-lines-101-qty").fill("5,5");
+    await page.evaluate(() => {
+      const row = document.querySelector('[data-testid="row-related-lines-101"]');
+      window.rowDisappeared = false;
+      window.rowWatch = new MutationObserver(() => { if (!row.isConnected) window.rowDisappeared = true; });
+      window.rowWatch.observe(document.body, { childList: true, subtree: true });
+    });
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => window.changed === 1);
     assert.deepEqual(state.puts[0], { valuesJson: { qty: 5.5 }, expectedVersion: 3 });
+    assert.equal(await page.getByTestId("row-related-lines-101").isVisible(), true);
+    await page.waitForTimeout(750);
+    assert.equal(await page.evaluate(() => window.rowDisappeared), false, "Row must stay mounted during parent refresh and slow GET");
+    await page.evaluate(() => window.rowWatch.disconnect());
 
     // Version conflict: surfaced, no crash, parent is not told about a change.
     state.conflict = true;
@@ -98,7 +120,7 @@ test("related table: inline CAS edit, atomic multi-row create, read-only without
     await page.keyboard.press("Enter");
     await page.getByTestId("button-edit-related-cell-lines-101-description").waitFor();
     assert.equal(state.puts.length, 2);
-    assert.equal(state.puts[1].expectedVersion, 3);
+    assert.equal(state.puts[1].expectedVersion, 4);
     assert.equal(await page.evaluate(() => window.changed), 1);
 
     // Multiple lines without a modal: Enter in the last row opens the next row.
