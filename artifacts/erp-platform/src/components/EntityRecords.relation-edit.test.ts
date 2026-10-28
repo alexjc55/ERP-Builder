@@ -8,6 +8,15 @@ const collaborationSource = readFileSync(
   "utf8",
 );
 
+test("quick-create never sends the parent entity page to the related record write", () => {
+  const quick = source.slice(source.indexOf("function QuickCreateRelatedRecordDialog("));
+  assert.match(quick, /const relatedPageId = pageId != null && relatedEntity\?\.pageId === pageId \? pageId : undefined;/);
+  assert.match(quick, /data: \{ valuesJson, \.\.\.statusPart, \.\.\.\(relatedPageId != null \? \{ pageId: relatedPageId \} : \{\}\)/);
+  assert.match(quick, /maybeRenameDriveFiles\(\{[^}]*pageId: relatedPageId \}\)/);
+  assert.match(quick, /CardTemplateSnapshot[\s\S]*?pageId=\{relatedPageId\}/);
+  assert.doesNotMatch(quick, /\.\.\.\(pageId != null \? \{ pageId \} : \{\}\)/);
+});
+
 test("relation edits forward the server version into the next record save", () => {
   assert.match(
     source,

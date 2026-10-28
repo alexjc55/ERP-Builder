@@ -12034,8 +12034,10 @@ function QuickCreateRelatedRecordDialog({
   const [quickRelationBusy, setQuickRelationBusy] = useState(false);
   const [contextLoading, setContextLoading] = useState(false);
   const [contextError, setContextError] = useState("");
-  // The caller's page may belong to the PARENT entity; only pass it to card
-  // resolution when it is genuinely this related entity's page.
+  // The caller's page may belong to the PARENT entity. Use the same related
+  // context for card resolution, creation and file operations, never the
+  // parent's page when writing a different entity.
+  const relatedPageId = pageId != null && relatedEntity?.pageId === pageId ? pageId : undefined;
 
   // The form's field set is computed EXACTLY like the main record form's
   // visibleFormFields (isActive + sortOrder above, field perms + per-role
@@ -12142,11 +12144,11 @@ function QuickCreateRelatedRecordDialog({
           : { statusId: statusValue };
       const created = await createMutation.mutateAsync({
         entityId: relatedEntityId,
-        data: { valuesJson, ...statusPart, ...(pageId != null ? { pageId } : {}),
+        data: { valuesJson, ...statusPart, ...(relatedPageId != null ? { pageId: relatedPageId } : {}),
           relationSelections: draftRelationSelections(formFields.filter(f => quickFieldAccess(f, relatedEntityId) === "edit" || lockedFieldKeys.has(f.fieldKey)), form) },
       });
       newId = created.id;
-      await maybeRenameDriveFiles({ recordId: newId, fields: formFields, values: valuesJson, uploaderEmail: quickUser?.email, pageId });
+      await maybeRenameDriveFiles({ recordId: newId, fields: formFields, values: valuesJson, uploaderEmail: quickUser?.email, pageId: relatedPageId });
     } catch (e) {
       setSubmitting(false);
       // A 409 here means the typed value duplicates an existing record's unique
@@ -12182,7 +12184,7 @@ function QuickCreateRelatedRecordDialog({
 
   return (
     <CardTemplateSnapshot open={open} entityId={relatedEntityId} mode="create"
-      pageId={pageId != null && relatedEntity?.pageId === pageId ? pageId : undefined}>
+      pageId={relatedPageId}>
     {cardSnapshot => <CardDialogShell open={open} onOpenChange={onOpenChange}
         presentation={cardSnapshot.layout ? layoutPresentation(cardSnapshot.layout) : null}
         wide={layoutIsWide(cardSnapshot.layout)} testId="quick-create-related-dialog"
