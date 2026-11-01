@@ -21,6 +21,7 @@ import type { PercentFieldConfig } from './percentFieldConfig';
 import type { RelationFieldConfig } from './relationFieldConfig';
 import type { SelectOption } from './selectOption';
 import type { TextDirection } from './textDirection';
+import type { TextFormatConfig } from './textFormatConfig';
 import type { UserFieldConfig } from './userFieldConfig';
 
 export interface FieldUpdate {
@@ -46,6 +47,7 @@ export interface FieldUpdate {
   formulaConfigJson?: FormulaFieldConfig;
   percentConfigJson?: PercentFieldConfig;
   dependencyConfigJson?: DependencyFieldConfig;
+  textFormatJson?: TextFormatConfig;
   relationConfigJson?: RelationFieldConfig;
   isKey?: boolean;
   lockAfterCreate?: boolean;

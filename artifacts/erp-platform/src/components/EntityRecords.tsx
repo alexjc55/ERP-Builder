@@ -22,6 +22,7 @@ import { columnGroupBodyStyle, resolveColumnGroupCellStyle } from "@/lib/columnG
 import { InlineListPicker } from "@/components/InlineListPicker";
 import { InlineStatusPicker } from "@/components/InlineStatusPicker";
 import { CompactStatus } from "@/components/CompactStatus";
+import { textFormatError } from "@workspace/db/text-format";
 import { orderMirrorColumns, moveMirrorColumn } from "@/lib/mirrorColumnOrder";
 import { bulkErrorLabel } from "@/lib/bulkErrorLabel";
 import {
@@ -13118,8 +13119,16 @@ function FieldInput({
           fieldNameTemplate={field.fileConfigJson?.nameTemplateJson as DriveNameSection[] | undefined}
         />
       );
-    case "textarea":
-      return <Textarea value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} disabled={disabled} />;
+    case "text":
+    case "textarea": {
+      const raw = String(value ?? "");
+      const error = raw && !disabled ? textFormatError(raw, field.textFormatJson) : null;
+      const Control = field.fieldType === "textarea" ? Textarea : Input;
+      return <div className="space-y-1 min-w-0">
+        <Control value={raw} onChange={e => onChange(e.target.value)} disabled={disabled} aria-invalid={!!error} />
+        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      </div>;
+    }
     case "boolean":
       return (
         <div className="flex items-center gap-2">

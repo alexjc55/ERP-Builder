@@ -208,6 +208,7 @@ export function FieldConfigDialog({
   const [allowCreateUser, setAllowCreateUser] = useState(false);
   const [formatRules, setFormatRules] = useState<FieldFormatRule[]>([]);
   const [formatInherit, setFormatInherit] = useState<FormatInheritSource[]>([]);
+  const [textFormat, setTextFormat] = useState<NonNullable<Field["textFormatJson"]>>({});
   // For a `user` field restricted to certain roles ("Доступные роли пользователей"),
   // the format-rule value picker must offer the SAME narrowed user list — otherwise
   // an admin can pick someone the field can never hold. Uses the LIVE allowedRoleIds
@@ -299,6 +300,7 @@ export function FieldConfigDialog({
       setFormatRules(Array.isArray(field.formatRulesJson) ? field.formatRulesJson : []);
       setFormatInherit(Array.isArray(field.formatInheritJson) ? [...field.formatInheritJson] : []);
       setValidationRules(Array.isArray(field.validationRulesJson) ? field.validationRulesJson : []);
+      setTextFormat(field.textFormatJson ?? {});
       const formulaConfig = field.formulaConfigJson as FormulaFieldConfig | null | undefined;
       setFormula(formulaConfig?.expression ?? "");
       setFormulaTotalMode(formulaConfig?.totalMode ?? "sum");
@@ -353,6 +355,7 @@ export function FieldConfigDialog({
       setIsRequired(false);
       setDefaultValue("");
       setDefaultToToday(false);
+      setTextFormat({});
       setOptions([]);
       setSortOrder(nextSortOrder);
       setIsActive(true);
@@ -587,6 +590,7 @@ export function FieldConfigDialog({
       defaultValueSource: vatSourceActive ? ERP_VAT_SOURCE : null,
       ...(isAutoNumber ? { numberingConfigJson: draftToNumberingConfig(numberingDraft) } : {}),
       defaultToToday: fieldType === "date" || fieldType === "datetime" ? defaultToToday : false,
+      textFormatJson: fieldType === "text" || fieldType === "textarea" ? textFormat : {},
       optionsJson: options,
       permissionsJson: permissions,
       sortOrder,
@@ -1022,6 +1026,29 @@ export function FieldConfigDialog({
             )}
             {isFilesField({ fieldType }) && (
               <DocumentTypesEditor t={t} entityId={entityId} value={documentTypes} onChange={setDocumentTypes} />
+            )}
+            {(fieldType === "text" || fieldType === "textarea") && (
+              <div className="space-y-3 rounded-md border p-3">
+                <Label>{t("fields.textFormat", "Формат значения")}</Label>
+                <Select value={textFormat.mode ?? "any"} onValueChange={(mode) => setTextFormat({ ...textFormat, mode: mode as typeof textFormat.mode })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="any">{t("fields.textAny", "Любой текст")}</SelectItem>
+                    <SelectItem value="digits">{t("fields.textDigits", "Только цифры")}</SelectItem>
+                    <SelectItem value="code">{t("fields.textCode", "Номер / код")}</SelectItem>
+                    <SelectItem value="mask">{t("fields.textMask", "Свой шаблон")}</SelectItem>
+                  </SelectContent>
+                </Select>
+                {textFormat.mode === "mask" && <>
+                  <Input aria-label="Шаблон значения" placeholder="AA-######" maxLength={200} value={textFormat.mask ?? ""} onChange={e => setTextFormat({ ...textFormat, mask: e.target.value })} />
+                  <p className="text-xs text-muted-foreground"># — цифра, A — буква, * — буква или цифра. Остальные символы должны совпадать точно.</p>
+                </>}
+                {textFormat.mode === "code" && <p className="text-xs text-muted-foreground">Буквы, цифры и разделители - / _. Без пробелов и ссылок. Например: ORD-004525.</p>}
+                <Label>{t("fields.textMaxLength", "Максимальное количество символов")}</Label>
+                <Input type="number" min={1} max={10000} value={textFormat.maxLength ?? ""} placeholder="Без ограничения" onChange={e => setTextFormat({ ...textFormat, maxLength: e.target.value ? Number(e.target.value) : undefined })} />
+                <Label>{t("fields.textExample", "Пример правильного значения для сообщения об ошибке")}</Label>
+                <Input maxLength={200} value={textFormat.example ?? ""} placeholder="ORD-004525" onChange={e => setTextFormat({ ...textFormat, example: e.target.value })} />
+              </div>
             )}
             {fieldType === "user" && (
               <div className="space-y-2">

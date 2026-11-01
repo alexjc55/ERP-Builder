@@ -260,6 +260,10 @@ importers:
         version: 4.21.0
 
   artifacts/erp-platform:
+    dependencies:
+      '@workspace/db':
+        specifier: workspace:*
+        version: link:../../lib/db
     devDependencies:
       '@hookform/resolvers':
         specifier: ^3.10.0

@@ -4213,6 +4213,29 @@ export interface PercentFieldConfig {
   decimals?: number | null;
 }
 
+export type TextFormatConfigMode = typeof TextFormatConfigMode[keyof typeof TextFormatConfigMode];
+
+
+export const TextFormatConfigMode = {
+  any: 'any',
+  digits: 'digits',
+  code: 'code',
+  mask: 'mask',
+} as const;
+
+export interface TextFormatConfig {
+  mode?: TextFormatConfigMode;
+  /**
+     * @minimum 1
+     * @maximum 10000
+     */
+  maxLength?: number;
+  /** @maxLength 200 */
+  mask?: string;
+  /** @maxLength 200 */
+  example?: string;
+}
+
 /**
  * Per-field configuration for a dependent ("cascading") field. When `dependsOnFieldKey` is set, this field is gated on the parent field: its picker is disabled until the parent has a value. For a `text` field, its option list is the distinct existing values of this field among records whose parent-chain matches the current row. For a `relation` field, `relatedFilterFieldKey` names a field on the RELATED entity; the candidate list is narrowed to related records whose that field matches the parent field's value in the row being edited.
  */
@@ -4382,6 +4405,7 @@ export interface Field {
   formulaConfigJson?: FormulaFieldConfig;
   percentConfigJson?: PercentFieldConfig;
   dependencyConfigJson?: DependencyFieldConfig;
+  textFormatJson?: TextFormatConfig;
   relationConfigJson?: RelationFieldConfig;
   isKey?: boolean;
   lockAfterCreate?: boolean;
@@ -4426,6 +4450,7 @@ export interface FieldInput {
   formulaConfigJson?: FormulaFieldConfig;
   percentConfigJson?: PercentFieldConfig;
   dependencyConfigJson?: DependencyFieldConfig;
+  textFormatJson?: TextFormatConfig;
   relationConfigJson?: RelationFieldConfig;
   isKey?: boolean;
   lockAfterCreate?: boolean;
@@ -4478,6 +4503,7 @@ export interface FieldUpdate {
   formulaConfigJson?: FormulaFieldConfig;
   percentConfigJson?: PercentFieldConfig;
   dependencyConfigJson?: DependencyFieldConfig;
+  textFormatJson?: TextFormatConfig;
   relationConfigJson?: RelationFieldConfig;
   isKey?: boolean;
   lockAfterCreate?: boolean;

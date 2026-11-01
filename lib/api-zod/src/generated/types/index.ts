@@ -537,6 +537,8 @@ export * from './tagsReorderInputItemsItem';
 export * from './tagUpdate';
 export * from './tagUpdateApplicableToItem';
 export * from './textDirection';
+export * from './textFormatConfig';
+export * from './textFormatConfigMode';
 export * from './transferConfig';
 export * from './transferConfigFileMappings';
 export * from './transferConfigHeaderMappings';

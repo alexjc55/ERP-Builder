@@ -296,6 +296,9 @@ router.post("/entities/:entityId/fields", requireAuth, requireAdmin("entities"),
   }
 
   const createName = parsed.data.nameJson as Record<string, unknown> | null | undefined;
+  if (parsed.data.textFormatJson?.mode === "mask" && !parsed.data.textFormatJson.mask?.trim()) {
+    res.status(400).json({ error: "Укажите шаблон значения, например AA-######, или выберите другой формат." }); return;
+  }
   if (!createName || !Object.values(createName).some((v) => typeof v === "string" && v.trim() !== "")) {
     res.status(400).json({ error: "Укажите название хотя бы на одном языке" });
     return;
@@ -548,6 +551,9 @@ router.put("/fields/:id", requireAuth, requireAdmin("entities"), async (req, res
   }
 
   const body = parsed.data;
+  if (body.textFormatJson?.mode === "mask" && !body.textFormatJson.mask?.trim()) {
+    res.status(400).json({ error: "Укажите шаблон значения, например AA-######, или выберите другой формат." }); return;
+  }
   const copyError = await validateCopyValueConfig(current.entityId, body.fieldKey ?? current.fieldKey,
     body.fieldType ?? current.fieldType, body.copyValueConfigJson === undefined ? current.copyValueConfigJson : body.copyValueConfigJson);
   if (copyError) { res.status(400).json({ error: copyError }); return; }
@@ -773,6 +779,7 @@ router.put("/fields/:id", requireAuth, requireAdmin("entities"), async (req, res
   if (body.percentConfigJson != null)
     updateData.percentConfigJson = clampFormulaDecimals(body.percentConfigJson);
   if ("dependencyConfigJson" in body) updateData.dependencyConfigJson = body.dependencyConfigJson ?? {};
+  if ("textFormatJson" in body) updateData.textFormatJson = body.textFormatJson ?? {};
   // Persist the validated relation config when this is/becomes a relation field;
   // reset it to {} when switching a former relation field away from that type.
   if (relationConfigToPersist !== undefined) {

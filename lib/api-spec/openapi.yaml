@@ -9144,6 +9144,22 @@ components:
           maximum: 10
           nullable: true
 
+    TextFormatConfig:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum: [any, digits, code, mask]
+        maxLength:
+          type: integer
+          minimum: 1
+          maximum: 10000
+        mask:
+          type: string
+          maxLength: 200
+        example:
+          type: string
+          maxLength: 200
     DependencyFieldConfig:
       type: object
       description: >-
@@ -9350,6 +9366,8 @@ components:
           $ref: "#/components/schemas/PercentFieldConfig"
         dependencyConfigJson:
           $ref: "#/components/schemas/DependencyFieldConfig"
+        textFormatJson:
+          $ref: "#/components/schemas/TextFormatConfig"
         relationConfigJson:
           $ref: "#/components/schemas/RelationFieldConfig"
         isKey:
@@ -9441,6 +9459,8 @@ components:
           $ref: "#/components/schemas/PercentFieldConfig"
         dependencyConfigJson:
           $ref: "#/components/schemas/DependencyFieldConfig"
+        textFormatJson:
+          $ref: "#/components/schemas/TextFormatConfig"
         relationConfigJson:
           $ref: "#/components/schemas/RelationFieldConfig"
         isKey:
@@ -9552,6 +9572,8 @@ components:
           $ref: "#/components/schemas/PercentFieldConfig"
         dependencyConfigJson:
           $ref: "#/components/schemas/DependencyFieldConfig"
+        textFormatJson:
+          $ref: "#/components/schemas/TextFormatConfig"
         relationConfigJson:
           $ref: "#/components/schemas/RelationFieldConfig"
         isKey:

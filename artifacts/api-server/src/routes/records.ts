@@ -7,6 +7,7 @@ import { createRecordRelationSelections, lockRecordRelationSelections } from "..
 import { recordLinkUniqueMessage } from "../lib/record-links";
 import { RelationSelectionError, clearDependentSelections } from "../lib/relation-selection-integrity";
 import { lockSelectionRelations, validateRecordDependencies } from "../lib/relation-reparent";
+import { textFormatError } from "@workspace/db";
 import { db, auditLogTable, entityRecordsTable, entityFieldsTable, entityStatusesTable, entitiesTable, usersTable, entityTransitionsTable, deletedFilesTable, pageFieldsTable, pageRecordValuesTable, pagesTable, relationsTable, recordLinksTable } from "@workspace/db";
 import { eq, asc, desc, and, or, sql, inArray, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -436,6 +437,8 @@ export function validateValues(
       case "text":
       case "textarea": {
         if (typeof raw !== "string") return { error: `Field "${field.fieldKey}" must be a string` };
+        const formatError = textFormatError(raw, field.textFormatJson);
+        if (formatError && raw !== prevValues[field.fieldKey]) return { error: `Поле «${fieldRuName(field)}»: ${formatError}` };
         cleaned[field.fieldKey] = raw;
         break;
       }
@@ -4018,6 +4021,11 @@ router.post(
       res.status(403).json({ error: "Нет прав на изменение этого поля" });
       return;
     }
+    const formatError = textFormatError(newValue, target.textFormatJson);
+    if (formatError) {
+      res.status(400).json({ error: `Поле «${fieldRuName(target)}»: ${formatError}` });
+      return;
+    }
 
     const visibleFields = fields.filter((f) => !hidden.has(f.fieldKey));
     const allowedParents = new Set(dependencyAncestorKeys(target, fields));
@@ -6063,6 +6071,10 @@ router.post("/records/merge", requireAuth, requireSuperAdmin(), async (req, res)
         const srcValues = (byId.get(srcId)!.valuesJson as Record<string, unknown>) ?? {};
         const v = srcValues[f.fieldKey];
         if (mergeValueEmpty(v)) continue;
+        if ((f.fieldType === "text" || f.fieldType === "textarea") && typeof v === "string") {
+          const error = textFormatError(v, f.textFormatJson);
+          if (error) throw new RelationSelectionError(`Поле «${fieldRuName(f)}»: ${error}`);
+        }
         targetValues[f.fieldKey] = v;
         filledFields += 1;
         filledFieldKeys.push(f.fieldKey);

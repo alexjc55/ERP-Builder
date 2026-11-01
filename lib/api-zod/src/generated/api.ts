@@ -5081,6 +5081,12 @@ export const listEntityFieldsResponseFormulaConfigJsonDisplayAffixMax = 100;
 export const listEntityFieldsResponsePercentConfigJsonDecimalsMin = 0;
 export const listEntityFieldsResponsePercentConfigJsonDecimalsMax = 10;
 
+export const listEntityFieldsResponseTextFormatJsonMaxLengthMax = 10000;
+
+export const listEntityFieldsResponseTextFormatJsonMaskMax = 200;
+
+export const listEntityFieldsResponseTextFormatJsonExampleMax = 200;
+
 
 
 export const ListEntityFieldsResponseItem = zod.object({
@@ -5260,6 +5266,12 @@ export const ListEntityFieldsResponseItem = zod.object({
   "dependsOnFieldKey": zod.string().optional(),
   "relatedFilterFieldKey": zod.string().optional().describe('Relation fields only. The field key on the related entity whose value must match the parent field\'s value for a record to be offered as a link candidate.')
 }).optional().describe('Per-field configuration for a dependent (\"cascading\") field. When `dependsOnFieldKey` is set, this field is gated on the parent field: its picker is disabled until the parent has a value. For a `text` field, its option list is the distinct existing values of this field among records whose parent-chain matches the current row. For a `relation` field, `relatedFilterFieldKey` names a field on the RELATED entity; the candidate list is narrowed to related records whose that field matches the parent field\'s value in the row being edited.'),
+  "textFormatJson": zod.object({
+  "mode": zod.enum(['any', 'digits', 'code', 'mask']).optional(),
+  "maxLength": zod.number().min(1).max(listEntityFieldsResponseTextFormatJsonMaxLengthMax).optional(),
+  "mask": zod.string().max(listEntityFieldsResponseTextFormatJsonMaskMax).optional(),
+  "example": zod.string().max(listEntityFieldsResponseTextFormatJsonExampleMax).optional()
+}).optional(),
   "relationConfigJson": zod.object({
   "countSuffixJson": zod.object({
   "ru": zod.string().optional(),
@@ -5343,6 +5355,12 @@ export const createEntityFieldBodyFormulaConfigJsonDisplayAffixMax = 100;
 
 export const createEntityFieldBodyPercentConfigJsonDecimalsMin = 0;
 export const createEntityFieldBodyPercentConfigJsonDecimalsMax = 10;
+
+export const createEntityFieldBodyTextFormatJsonMaxLengthMax = 10000;
+
+export const createEntityFieldBodyTextFormatJsonMaskMax = 200;
+
+export const createEntityFieldBodyTextFormatJsonExampleMax = 200;
 
 export const createEntityFieldBodyIsKeyDefault = false;
 export const createEntityFieldBodyLockAfterCreateDefault = false;
@@ -5521,6 +5539,12 @@ export const CreateEntityFieldBody = zod.object({
   "dependsOnFieldKey": zod.string().optional(),
   "relatedFilterFieldKey": zod.string().optional().describe('Relation fields only. The field key on the related entity whose value must match the parent field\'s value for a record to be offered as a link candidate.')
 }).optional().describe('Per-field configuration for a dependent (\"cascading\") field. When `dependsOnFieldKey` is set, this field is gated on the parent field: its picker is disabled until the parent has a value. For a `text` field, its option list is the distinct existing values of this field among records whose parent-chain matches the current row. For a `relation` field, `relatedFilterFieldKey` names a field on the RELATED entity; the candidate list is narrowed to related records whose that field matches the parent field\'s value in the row being edited.'),
+  "textFormatJson": zod.object({
+  "mode": zod.enum(['any', 'digits', 'code', 'mask']).optional(),
+  "maxLength": zod.number().min(1).max(createEntityFieldBodyTextFormatJsonMaxLengthMax).optional(),
+  "mask": zod.string().max(createEntityFieldBodyTextFormatJsonMaskMax).optional(),
+  "example": zod.string().max(createEntityFieldBodyTextFormatJsonExampleMax).optional()
+}).optional(),
   "relationConfigJson": zod.object({
   "countSuffixJson": zod.object({
   "ru": zod.string().optional(),
@@ -5600,6 +5624,12 @@ export const getFieldResponseFormulaConfigJsonDisplayAffixMax = 100;
 
 export const getFieldResponsePercentConfigJsonDecimalsMin = 0;
 export const getFieldResponsePercentConfigJsonDecimalsMax = 10;
+
+export const getFieldResponseTextFormatJsonMaxLengthMax = 10000;
+
+export const getFieldResponseTextFormatJsonMaskMax = 200;
+
+export const getFieldResponseTextFormatJsonExampleMax = 200;
 
 
 
@@ -5780,6 +5810,12 @@ export const GetFieldResponse = zod.object({
   "dependsOnFieldKey": zod.string().optional(),
   "relatedFilterFieldKey": zod.string().optional().describe('Relation fields only. The field key on the related entity whose value must match the parent field\'s value for a record to be offered as a link candidate.')
 }).optional().describe('Per-field configuration for a dependent (\"cascading\") field. When `dependsOnFieldKey` is set, this field is gated on the parent field: its picker is disabled until the parent has a value. For a `text` field, its option list is the distinct existing values of this field among records whose parent-chain matches the current row. For a `relation` field, `relatedFilterFieldKey` names a field on the RELATED entity; the candidate list is narrowed to related records whose that field matches the parent field\'s value in the row being edited.'),
+  "textFormatJson": zod.object({
+  "mode": zod.enum(['any', 'digits', 'code', 'mask']).optional(),
+  "maxLength": zod.number().min(1).max(getFieldResponseTextFormatJsonMaxLengthMax).optional(),
+  "mask": zod.string().max(getFieldResponseTextFormatJsonMaskMax).optional(),
+  "example": zod.string().max(getFieldResponseTextFormatJsonExampleMax).optional()
+}).optional(),
   "relationConfigJson": zod.object({
   "countSuffixJson": zod.object({
   "ru": zod.string().optional(),
@@ -5861,6 +5897,12 @@ export const updateFieldBodyFormulaConfigJsonDisplayAffixMax = 100;
 
 export const updateFieldBodyPercentConfigJsonDecimalsMin = 0;
 export const updateFieldBodyPercentConfigJsonDecimalsMax = 10;
+
+export const updateFieldBodyTextFormatJsonMaxLengthMax = 10000;
+
+export const updateFieldBodyTextFormatJsonMaskMax = 200;
+
+export const updateFieldBodyTextFormatJsonExampleMax = 200;
 
 
 
@@ -6031,6 +6073,12 @@ export const UpdateFieldBody = zod.object({
   "dependsOnFieldKey": zod.string().optional(),
   "relatedFilterFieldKey": zod.string().optional().describe('Relation fields only. The field key on the related entity whose value must match the parent field\'s value for a record to be offered as a link candidate.')
 }).optional().describe('Per-field configuration for a dependent (\"cascading\") field. When `dependsOnFieldKey` is set, this field is gated on the parent field: its picker is disabled until the parent has a value. For a `text` field, its option list is the distinct existing values of this field among records whose parent-chain matches the current row. For a `relation` field, `relatedFilterFieldKey` names a field on the RELATED entity; the candidate list is narrowed to related records whose that field matches the parent field\'s value in the row being edited.'),
+  "textFormatJson": zod.object({
+  "mode": zod.enum(['any', 'digits', 'code', 'mask']).optional(),
+  "maxLength": zod.number().min(1).max(updateFieldBodyTextFormatJsonMaxLengthMax).optional(),
+  "mask": zod.string().max(updateFieldBodyTextFormatJsonMaskMax).optional(),
+  "example": zod.string().max(updateFieldBodyTextFormatJsonExampleMax).optional()
+}).optional(),
   "relationConfigJson": zod.object({
   "countSuffixJson": zod.object({
   "ru": zod.string().optional(),
@@ -6102,6 +6150,12 @@ export const updateFieldResponseFormulaConfigJsonDisplayAffixMax = 100;
 
 export const updateFieldResponsePercentConfigJsonDecimalsMin = 0;
 export const updateFieldResponsePercentConfigJsonDecimalsMax = 10;
+
+export const updateFieldResponseTextFormatJsonMaxLengthMax = 10000;
+
+export const updateFieldResponseTextFormatJsonMaskMax = 200;
+
+export const updateFieldResponseTextFormatJsonExampleMax = 200;
 
 
 
@@ -6282,6 +6336,12 @@ export const UpdateFieldResponse = zod.object({
   "dependsOnFieldKey": zod.string().optional(),
   "relatedFilterFieldKey": zod.string().optional().describe('Relation fields only. The field key on the related entity whose value must match the parent field\'s value for a record to be offered as a link candidate.')
 }).optional().describe('Per-field configuration for a dependent (\"cascading\") field. When `dependsOnFieldKey` is set, this field is gated on the parent field: its picker is disabled until the parent has a value. For a `text` field, its option list is the distinct existing values of this field among records whose parent-chain matches the current row. For a `relation` field, `relatedFilterFieldKey` names a field on the RELATED entity; the candidate list is narrowed to related records whose that field matches the parent field\'s value in the row being edited.'),
+  "textFormatJson": zod.object({
+  "mode": zod.enum(['any', 'digits', 'code', 'mask']).optional(),
+  "maxLength": zod.number().min(1).max(updateFieldResponseTextFormatJsonMaxLengthMax).optional(),
+  "mask": zod.string().max(updateFieldResponseTextFormatJsonMaskMax).optional(),
+  "example": zod.string().max(updateFieldResponseTextFormatJsonExampleMax).optional()
+}).optional(),
   "relationConfigJson": zod.object({
   "countSuffixJson": zod.object({
   "ru": zod.string().optional(),

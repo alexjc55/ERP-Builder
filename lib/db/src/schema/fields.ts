@@ -256,6 +256,7 @@ export const entityFieldsTable = pgTable(
     fieldType: text("field_type").notNull().default("text"),
     isRequired: boolean("is_required").notNull().default(false),
     defaultValue: text("default_value"),
+    textFormatJson: jsonb("text_format_json").$type<import("../text-format").TextFormatConfig>().notNull().default({}),
     defaultValueSource: text("default_value_source"),
     copyValueConfigJson: jsonb("copy_value_config_json").$type<{ relationFieldKey: string; sourceFieldKey: string }>(),
     numberingConfigJson: jsonb("numbering_config_json").$type<{ prefix: string; nextNumber: number; minDigits: number }>().notNull().default({ prefix: "", nextNumber: 1, minDigits: 0 }),
