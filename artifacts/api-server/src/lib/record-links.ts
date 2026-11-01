@@ -1,8 +1,9 @@
 import { db, relationsTable, recordLinksTable, entityRecordsTable } from "@workspace/db";
-import { and, asc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { relationLinkLockViolation } from "./relation-lock";
 import { emitEvent, EVENT_RECORD_UPDATED } from "./events";
-import { assertSelectionDependencies, assertSelectedMemberParentChange, clearDependentSelections, collectDependentSelectionIds, RelationSelectionError, type SelectionTx } from "./relation-selection-integrity";
+import { assertSelectionDependencies, clearDependentSelections, collectDependentSelectionIds, RelationSelectionError, type SelectionTx } from "./relation-selection-integrity";
+import { applyDependentReparent, lockSelectionRelations, planDependentReparent, reparentRecordIds, type ReparentChange } from "./relation-reparent";
 
 /**
  * Shared core for every surface that WRITES record links. There are several
@@ -81,6 +82,7 @@ export async function replaceSingleRelationLink(opts: {
   linkedRecordId: number | null;
   linkedRecordIds?: number[];
   validate?: (tx: SelectionTx) => Promise<void>;
+  authorizeReparent?: (tx: SelectionTx, change: ReparentChange) => Promise<void>;
   expectedVersion?: number;
 }): Promise<ReplaceLinkResult> {
   const { relationId, entityId, baseRecordId, direction, linkedRecordId, expectedVersion } = opts;
@@ -91,12 +93,7 @@ export async function replaceSingleRelationLink(opts: {
   let versions: Record<string, number> = {};
   try {
     const lockMsg = await db.transaction(async (tx) => {
-      const lockedRelations = await tx
-        .select()
-        .from(relationsTable)
-        .where(or(eq(relationsTable.sourceEntityId, entityId), eq(relationsTable.targetEntityId, entityId)))
-        .orderBy(asc(relationsTable.id))
-        .for("update");
+      const lockedRelations = await lockSelectionRelations(tx, entityId);
       const locked = lockedRelations.find(relation => relation.id === relationId);
       if (!locked) throw new Error("relation_gone");
       const lockViolation = await relationLinkLockViolation(
@@ -117,11 +114,13 @@ export async function replaceSingleRelationLink(opts: {
         .from(recordLinksTable)
         .where(and(eq(recordLinksTable.relationId, relationId), eq(baseCol, baseRecordId)));
       previousLinkedIds = existing.map((row) => row.other);
+      const reparent = await planDependentReparent(tx, { entityId, recordId: baseRecordId, relationId, direction, selectedIds });
       const affectedIds = [
         baseRecordId,
         ...previousLinkedIds,
         ...selectedIds,
         ...await collectDependentSelectionIds(tx, entityId, baseRecordId, relationId),
+        ...reparentRecordIds(reparent),
       ];
       const lockedRecords = await lockRecordsStable(tx, affectedIds);
       const base = lockedRecords.find((record) => record.id === baseRecordId && record.entityId === entityId);
@@ -132,7 +131,6 @@ export async function replaceSingleRelationLink(opts: {
       }
       await opts.validate?.(tx);
       await assertSelectionDependencies(tx, entityId, baseRecordId, relationId, selectedIds);
-      await assertSelectedMemberParentChange(tx, entityId, baseRecordId, relationId, selectedIds);
       if (
         previousLinkedIds.length === selectedIds.length &&
         previousLinkedIds.every(id => selectedIds.includes(id))
@@ -153,6 +151,7 @@ export async function replaceSingleRelationLink(opts: {
         })));
       }
       const clearedIds = await clearDependentSelections(tx, entityId, baseRecordId, relationId);
+      await applyDependentReparent(tx, reparent, opts.authorizeReparent);
       affectedIds.push(...clearedIds);
       versions = await touchLockedRecords(tx, affectedIds);
       version = versions[String(baseRecordId)]!;

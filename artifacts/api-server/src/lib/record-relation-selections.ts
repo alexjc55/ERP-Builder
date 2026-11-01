@@ -3,7 +3,8 @@ import { entityFieldsTable, entityRecordsTable, relationsTable, recordLinksTable
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { canRecord, effectiveScope, effectiveStatusVisibility, getPermissions, getUserRoleIds, resolveFieldAccess, mostPermissiveFieldPerm } from "../middlewares/permissions";
 import { isRecordOwned } from "../routes/own-scope";
-import { assertSelectionDependencies, assertSelectedMemberParentChange, clearDependentSelections, collectDependentSelectionIds, RelationSelectionError, type SelectionTx } from "./relation-selection-integrity";
+import { assertSelectionDependencies, clearDependentSelections, collectDependentSelectionIds, RelationSelectionError, type SelectionTx } from "./relation-selection-integrity";
+import { applyDependentReparent, lockSelectionRelations, planDependentReparent, reparentRecordIds, type ReparentChange } from "./relation-reparent";
 import { normalizeSelection, selectionDirection } from "./relation-selection-policy";
 import { touchLockedRecords, lockRecordsStable } from "./record-links";
 import { relationLinkLockViolation } from "./relation-lock";
@@ -13,9 +14,7 @@ export async function lockRecordRelationSelections(
   tx: SelectionTx, entityId: number, recordId: number,
   selections: { fieldKey: string; linkedRecordIds: number[] }[],
 ) {
-  const relations = await tx.select().from(relationsTable)
-    .where(or(eq(relationsTable.sourceEntityId, entityId), eq(relationsTable.targetEntityId, entityId)))
-    .orderBy(asc(relationsTable.id)).for("update");
+  const relations = await lockSelectionRelations(tx, entityId);
   const links = await tx.select().from(recordLinksTable)
     .where(or(eq(recordLinksTable.sourceRecordId, recordId), eq(recordLinksTable.targetRecordId, recordId)));
   const ids = new Set([recordId, ...selections.flatMap(s => s.linkedRecordIds),
@@ -23,7 +22,32 @@ export async function lockRecordRelationSelections(
   for (const relation of relations) {
     for (const id of await collectDependentSelectionIds(tx, entityId, recordId, relation.id)) ids.add(id);
   }
+  const fields = await tx.select().from(entityFieldsTable).where(and(eq(entityFieldsTable.entityId, entityId), eq(entityFieldsTable.isActive, true)));
+  for (const selection of selections) {
+    const field = fields.find(f => f.fieldKey === selection.fieldKey);
+    const relation = relations.find(r => r.id === field?.relationConfigJson?.relationId);
+    const direction = relation && selectionDirection(relation, entityId, field?.relationConfigJson);
+    if (!relation || !direction) continue;
+    const plan = await planDependentReparent(tx, { entityId, recordId, relationId: relation.id, direction, selectedIds: selection.linkedRecordIds });
+    for (const id of reparentRecordIds(plan)) ids.add(id);
+  }
   await lockRecordsStable(tx, [...ids]);
+}
+
+/** Cascade is part of the requested edit, not an automation running as SYSTEM. */
+export async function authorizeDependentReparent(tx: SelectionTx, req: Request, change: ReparentChange) {
+  const perms = await getPermissions(req);
+  const roles = await getUserRoleIds(req);
+  if (!canRecord(perms, change.entityId, "update")) throw new RelationSelectionError("Нет прав на перенос связанных записей.", 403);
+  await validateVisibleSelection(tx, req, change.entityId, [change.recordId]);
+  const fields = await tx.select().from(entityFieldsTable).where(and(eq(entityFieldsTable.entityId, change.entityId), eq(entityFieldsTable.isActive, true)));
+  const changedFields = fields.filter(f => f.fieldType === "relation" && f.relationConfigJson?.relationId === change.relationId);
+  if (!changedFields.length || changedFields.some(f => resolveFieldAccess(f, perms, roles, change.entityId) !== "edit")) {
+    throw new RelationSelectionError("Нет прав на изменение родительского поля связанных записей.", 403);
+  }
+  const [relation] = await tx.select().from(relationsTable).where(eq(relationsTable.id, change.relationId));
+  if (!relation) throw new RelationSelectionError("Связь больше не существует");
+  await validateVisibleSelection(tx, req, change.direction === "source" ? relation.targetEntityId : relation.sourceEntityId, change.selectedIds);
 }
 
 export async function validateVisibleSelection(tx: SelectionTx, req: Request, entityId: number, ids: number[]) {
@@ -87,10 +111,11 @@ export async function createRecordRelationSelections(
     } else if (!label || resolveFieldAccess(label, perms, roles, targetEntity) === "hidden") throw new RelationSelectionError("Related field not available", 403);
     await validateVisibleSelection(tx, req, targetEntity, ids);
     await assertSelectionDependencies(tx, entityId, recordId, relation.id, ids);
+    let reparent: ReparentChange[] = [];
     if (replace) {
       const violation = await relationLinkLockViolation(tx, entityId, relation.id, recordId, direction, ids);
       if (violation) throw new RelationSelectionError(violation);
-      await assertSelectedMemberParentChange(tx, entityId, recordId, relation.id, ids);
+      reparent = await planDependentReparent(tx, { entityId, recordId, relationId: relation.id, direction, selectedIds: ids });
       const baseCol = direction === "source" ? recordLinksTable.sourceRecordId : recordLinksTable.targetRecordId;
       const otherCol = direction === "source" ? recordLinksTable.targetRecordId : recordLinksTable.sourceRecordId;
       const old = await tx.select({ id: otherCol }).from(recordLinksTable)
@@ -114,6 +139,12 @@ export async function createRecordRelationSelections(
       sourceRecordId: direction === "source" ? recordId : id,
       targetRecordId: direction === "source" ? id : recordId,
     })));
+    if (reparent.length) {
+      await applyDependentReparent(tx, reparent, (tx, change) => authorizeDependentReparent(tx, req, change));
+      const rows = await tx.select({ id: entityRecordsTable.id, entityId: entityRecordsTable.entityId }).from(entityRecordsTable)
+        .where(inArray(entityRecordsTable.id, reparentRecordIds(reparent)));
+      for (const row of rows) linkedEntities.set(row.id, row.entityId);
+    }
     seen.add(selection.fieldKey);
   }
   // A self-link is initial state of the new record, not a second update.

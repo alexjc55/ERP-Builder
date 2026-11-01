@@ -77,6 +77,7 @@
 - [Filter row scope](erp-filter-scope.md) — third record scope "filter" (rows where field value ∈ set): encoded as synthetic own-scope keys so all own-scope sites enforce it; lookup fields via EXISTS.
 - [Mirror-page grouping](mirror-page-grouping.md) — groupByFieldKey accordion groups: buckets computed WITHOUT groupValue; relation group label must re-apply the linked-entity field boundary (else header leaks); sums follow numericTotals raw-value invariant.
 - [Record merge](record-merge.md) — superAdmin duplicate merge: one tx repoints links (target's link wins on unique sides), fill-empty values, isKey re-check; sources deleted via shared delete core AFTER commit.
+- [Order/project moves](order-project-reparent.md) — смена проекта заказа переносит его изделия вместе с ним; зависимости проверяются атомарно без разрыва связей.
 - [User merge](user-merge.md) — superAdmin duplicate-account merge: rewrites user-field values/automations/authorship refs (regex prefilter), additive role inheritance; requireAuth now checks account liveness (60s cache).
 - [System date field](system-date-field.md) — read-only `created_at` field type backed by the record's system column; every read injects, every write drops, filters/sorts hit the column.
 - [AI agents module](ai-agents-module.md) — external-LLM API keys: agent = passwordless backing user + role + method-level mask (never widens); hand-maintained trimmed agent OpenAPI.

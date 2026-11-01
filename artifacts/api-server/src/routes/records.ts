@@ -5,7 +5,8 @@ import { pageStatusChangeAllowed } from "../lib/page-status-scope";
 import { transferPoliciesTable } from "@workspace/db";
 import { createRecordRelationSelections, lockRecordRelationSelections } from "../lib/record-relation-selections";
 import { recordLinkUniqueMessage } from "../lib/record-links";
-import { RelationSelectionError, guardedRelationRequiresFieldSurface, clearDependentSelections } from "../lib/relation-selection-integrity";
+import { RelationSelectionError, clearDependentSelections } from "../lib/relation-selection-integrity";
+import { lockSelectionRelations, validateRecordDependencies } from "../lib/relation-reparent";
 import { db, auditLogTable, entityRecordsTable, entityFieldsTable, entityStatusesTable, entitiesTable, usersTable, entityTransitionsTable, deletedFilesTable, pageFieldsTable, pageRecordValuesTable, pagesTable, relationsTable, recordLinksTable } from "@workspace/db";
 import { eq, asc, desc, and, or, sql, inArray, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -5951,12 +5952,7 @@ router.post("/records/merge", requireAuth, requireSuperAdmin(), async (req, res)
     // (ascending), then link/page rows.
     // Lock every relation that can involve this entity, not merely relations in
     // a pre-lock link snapshot, so a new source link cannot appear unnoticed.
-    await tx
-      .select()
-      .from(relationsTable)
-      .where(or(eq(relationsTable.sourceEntityId, entityId), eq(relationsTable.targetEntityId, entityId)))
-      .orderBy(asc(relationsTable.id))
-      .for("update");
+    await lockSelectionRelations(tx, entityId);
 
     const protectedLinkSnapshot = await tx
       .select()
@@ -6002,9 +5998,6 @@ router.post("/records/merge", requireAuth, requireSuperAdmin(), async (req, res)
       .for("update");
     const links = participantLinks.filter((link) =>
       sourceIdSet.has(link.sourceRecordId) || sourceIdSet.has(link.targetRecordId));
-    for (const relationId of new Set(links.map(link => link.relationId))) {
-      if (await guardedRelationRequiresFieldSurface(tx, relationId)) throw new RelationSelectionError("Merging records with configured dependent selections is not supported; clear their selections first");
-    }
     const changedLinkedSurvivors = new Set<number>();
 
     // The target's CURRENT links per relation, to enforce dedupe + the partial
@@ -6213,6 +6206,12 @@ router.post("/records/merge", requireAuth, requireSuperAdmin(), async (req, res)
       }
     }
 
+    // All project/order/item links have now been repointed and empty target
+    // values filled. Validate that final graph before deleting any duplicate.
+    await validateRecordDependencies(tx, [
+      { id: targetRecordId, entityId },
+      ...[...changedLinkedSurvivors].map(id => ({ id, entityId: byId.get(id)!.entityId })),
+    ]);
     if (auditEntries.length > 0) await writeAudit(auditEntries, req.log);
 
     // Delete while the relation and source-record locks are still held. A link

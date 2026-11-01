@@ -6,8 +6,10 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db, pool, entitiesTable, entityFieldsTable, entityRecordsTable, entityStatusesTable, relationsTable, recordLinksTable } from "@workspace/db";
 import { replaceSingleRelationLink } from "./record-links";
 import { RelationSelectionError, guardedRelationRequiresFieldSurface } from "./relation-selection-integrity";
-import { createRecordRelationSelections, validateVisibleSelection } from "./record-relation-selections";
+import { authorizeDependentReparent, createRecordRelationSelections, lockRecordRelationSelections, validateVisibleSelection } from "./record-relation-selections";
+import { validateRecordDependencies } from "./relation-reparent";
 import { loadCandidateRows } from "../routes/page-fields";
+import recordsRouter from "../routes/records";
 
 test("dependent selection persists >50 members; invalid/unauthorized/stale writes roll back; parent switch clears snapshot", {
   skip: process.env.RUN_RELATION_SELECTION_DB_TESTS !== "1",
@@ -106,6 +108,86 @@ test("dependent selection persists >50 members; invalid/unauthorized/stale write
     await db.update(entityRecordsTable).set({ statusId: hiddenStatus!.id }).where(eq(entityRecordsTable.id, members[0]!.id));
     const hiddenReq = { permissions: { superAdmin: false, records: { [member!.id]: { view: true, hiddenRowStatusIds: [hiddenStatus!.id] } } }, _roleIds: [], user: { userId: 0 } } as unknown as Request;
     await assert.rejects(db.transaction(tx => validateVisibleSelection(tx, hiddenReq, member!.id, [members[0]!.id])), /not available/);
+
+    // ERP shape: item.project + item.order (single) depends on order.project.
+    await db.update(entityFieldsTable).set({ isActive: false }).where(and(eq(entityFieldsTable.entityId, base!.id), eq(entityFieldsTable.fieldKey, "members")));
+    const [orderLink] = await db.insert(relationsTable).values({
+      relationKey: `${key}-single-order`, sourceEntityId: base!.id, targetEntityId: member!.id, relationType: "many_to_one",
+    }).returning();
+    await db.insert(entityFieldsTable).values({
+      entityId: base!.id, fieldKey: "order", fieldType: "relation",
+      relationConfigJson: { relationId: orderLink!.id, relatedFieldKey: "name" },
+      dependencyConfigJson: { dependsOnFieldKey: "parent", relatedFilterFieldKey: "parent" },
+    });
+    await db.update(entityRecordsTable).set({ statusId: null }).where(eq(entityRecordsTable.id, members[0]!.id));
+    const items = await db.insert(entityRecordsTable).values([{ entityId: base!.id }, { entityId: base!.id }]).returning();
+    await db.insert(recordLinksTable).values(items.flatMap(item => [
+      { relationId: baseParent!.id, relationType: "many_to_one", sourceRecordId: item.id, targetRecordId: parents[0]!.id },
+      { relationId: orderLink!.id, relationType: "many_to_one", sourceRecordId: item.id, targetRecordId: members[0]!.id },
+    ]));
+    const moveOrder = {
+      entityId: member!.id, baseRecordId: members[0]!.id, relationId: memberParent!.id,
+      direction: "source" as const, linkedRecordId: parents[1]!.id,
+      authorizeReparent: (tx: Parameters<typeof authorizeDependentReparent>[0], change: Parameters<typeof authorizeDependentReparent>[2]) => authorizeDependentReparent(tx, req, change),
+    };
+    const itemParents = () => db.select().from(recordLinksTable).where(and(eq(recordLinksTable.relationId, baseParent!.id), inArray(recordLinksTable.sourceRecordId, items.map(i => i.id))));
+    const deniedMove = await replaceSingleRelationLink({ ...moveOrder, authorizeReparent: (tx, c) => authorizeDependentReparent(tx, deniedReq, c) });
+    assert.equal(deniedMove.ok, false);
+    assert.ok((await itemParents()).every(l => l.targetRecordId === parents[0]!.id));
+    const moved = await replaceSingleRelationLink(moveOrder);
+    assert.equal(moved.ok, true, JSON.stringify(moved));
+    assert.ok((await itemParents()).every(l => l.targetRecordId === parents[1]!.id));
+    assert.equal((await db.select().from(recordLinksTable).where(eq(recordLinksTable.relationId, orderLink!.id))).length, 2, "Keep every item linked to the order");
+    if (moved.ok) for (const item of items) assert.ok(moved.versions[item.id]! > item.version, "Notify every moved item");
+    assert.equal((await replaceSingleRelationLink({ ...moveOrder, linkedRecordId: null })).ok, false, "Clearing must not orphan dependent items");
+    const noChange = await replaceSingleRelationLink(moveOrder);
+    assert.ok(noChange.ok && !noChange.changed);
+    await db.transaction(async tx => {
+      const selections = [{ fieldKey: "parent", linkedRecordIds: [parents[0]!.id] }];
+      await lockRecordRelationSelections(tx, member!.id, members[0]!.id, selections);
+      await createRecordRelationSelections(tx, req, member!.id, members[0]!.id, selections, true);
+    });
+    assert.ok((await itemParents()).every(l => l.targetRecordId === parents[0]!.id), "Full record edit uses the same cascade");
+    await db.update(entityFieldsTable).set({ lockAfterCreate: true }).where(and(eq(entityFieldsTable.entityId, base!.id), eq(entityFieldsTable.fieldKey, "parent")));
+    assert.equal((await replaceSingleRelationLink(moveOrder)).ok, false);
+    assert.ok((await itemParents()).every(l => l.targetRecordId === parents[0]!.id), "Locked field aborts the whole move");
+    await db.transaction(async tx => {
+      // Project merge rewrites BOTH order->project and item->project before validation.
+      await tx.update(recordLinksTable).set({ targetRecordId: parents[1]!.id })
+        .where(and(inArray(recordLinksTable.relationId, [baseParent!.id, memberParent!.id]), eq(recordLinksTable.targetRecordId, parents[0]!.id)));
+      await validateRecordDependencies(tx, items.map(i => ({ id: i.id, entityId: base!.id })));
+    });
+    assert.ok((await itemParents()).every(l => l.targetRecordId === parents[1]!.id));
+    // Exercise the actual merge handler using isolated fixture IDs only.
+    const mergeRoute = (recordsRouter as unknown as { stack: { route?: { path: string; stack: { handle: Function }[] } }[] }).stack
+      .find(layer => layer.route?.path === "/records/merge")!.route!;
+    let response: unknown;
+    let status = 200;
+    const mergeReq = {
+      ...req, body: { entityId: parent!.id, targetRecordId: parents[0]!.id, sourceRecordIds: [parents[1]!.id] },
+      log: { error() {}, warn() {}, info() {} },
+    };
+    const mergeRes = { status(code: number) { status = code; return this; }, json(value: unknown) { response = value; } };
+    await db.insert(entityFieldsTable).values([
+      { entityId: base!.id, fieldKey: "client" }, { entityId: parent!.id, fieldKey: "client" },
+    ]);
+    await db.update(entityFieldsTable).set({ dependencyConfigJson: { dependsOnFieldKey: "client", relatedFilterFieldKey: "client" } })
+      .where(and(eq(entityFieldsTable.entityId, base!.id), eq(entityFieldsTable.fieldKey, "parent")));
+    // All fixture base records point to the second project after the simulated merge.
+    await db.update(entityRecordsTable).set({ valuesJson: { client: "A" } }).where(eq(entityRecordsTable.entityId, base!.id));
+    await db.update(entityRecordsTable).set({ valuesJson: { client: "B" } }).where(eq(entityRecordsTable.id, parents[0]!.id));
+    await db.update(entityRecordsTable).set({ valuesJson: { client: "A" } }).where(eq(entityRecordsTable.id, parents[1]!.id));
+    await mergeRoute.stack.at(-1)!.handle(mergeReq, mergeRes);
+    assert.equal(status, 400, "Conflicting customer dependency must roll back the merge");
+    assert.equal((await db.select().from(entityRecordsTable).where(eq(entityRecordsTable.id, parents[1]!.id))).length, 1);
+    assert.ok((await itemParents()).every(l => l.targetRecordId === parents[1]!.id));
+    await db.update(entityRecordsTable).set({ valuesJson: { client: "A" } }).where(eq(entityRecordsTable.id, parents[0]!.id));
+    status = 200;
+    await mergeRoute.stack.at(-1)!.handle(mergeReq, mergeRes);
+    assert.equal(status, 200, JSON.stringify(response));
+    assert.equal((await db.select().from(entityRecordsTable).where(eq(entityRecordsTable.id, parents[1]!.id))).length, 0);
+    assert.ok((await itemParents()).every(l => l.targetRecordId === parents[0]!.id), "Merge moves items with their order");
+    assert.equal((await db.select().from(recordLinksTable).where(eq(recordLinksTable.relationId, orderLink!.id))).length, 2);
   } finally {
     if (entityIds.length) await db.delete(entitiesTable).where(inArray(entitiesTable.id, entityIds));
     await pool.end();

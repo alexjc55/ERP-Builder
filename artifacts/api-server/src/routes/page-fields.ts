@@ -28,7 +28,7 @@ import { eq, asc, desc, and, ne, inArray, or, sql, type SQL } from "drizzle-orm"
 import { replaceSingleRelationLink, emitLinkChangedEvents } from "../lib/record-links";
 import { selectionDirection, normalizeSelection, canShowRelationStatus } from "../lib/relation-selection-policy";
 import { enrichStatusTags } from "../lib/status-display";
-import { validateVisibleSelection } from "../lib/record-relation-selections";
+import { authorizeDependentReparent, validateVisibleSelection } from "../lib/record-relation-selections";
 import { sanitizeOptionsInput, normalizeOptions, optionValues, optionNumbers, mappedStatusForChangedValues, type SelectOption } from "../lib/selectOptions";
 import { validateSelectStatusMappings } from "../lib/select-status-mappings";
 import { requireAuth } from "../middlewares/auth";
@@ -3904,6 +3904,7 @@ router.put("/pages/:pageId/related-link", requireAuth, async (req, res): Promise
     direction,
     linkedRecordId,
     linkedRecordIds,
+    authorizeReparent: (tx, change) => authorizeDependentReparent(tx, req, change),
     validate: async tx => {
       await validateVisibleSelection(tx, req, relatedEntityId, linkedRecordIds);
       await validateVisibleSelection(tx, req, entityId, [baseRecordId]);
@@ -5075,6 +5076,7 @@ router.put("/entities/:entityId/related-link", requireAuth, async (req, res): Pr
     direction,
     linkedRecordId,
     linkedRecordIds,
+    authorizeReparent: (tx, change) => authorizeDependentReparent(tx, req, change),
     validate: async tx => {
       await validateVisibleSelection(tx, req, relatedEntityId, linkedRecordIds);
       await validateVisibleSelection(tx, req, entityId, [baseRecordId]);
