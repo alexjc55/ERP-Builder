@@ -7,6 +7,14 @@ description: How the ERP is deployed to the external Debian/FastPanel server (er
 
 Production runs OUTSIDE Replit on a Debian server with FastPanel (user `ordis_co_il_usr`, home `/var/www/ordis_co_il_usr/data`, project at `~/www/erp.davidov-k.co.il`, IP 178.236.17.141).
 
+## Isolated production hotfixes while CRM is pending
+
+Backport production fixes onto a fresh server source archive, not by replacing shared files with workspace versions. The user explicitly requires keeping the pending CRM changes off production.
+
+**Why:** record routes, generated API contracts and shared editors contain unrelated CRM changes; copying a whole workspace file silently deploys them.
+
+**How to apply:** preserve the server baseline, adapt only requested changes, regenerate contracts from that baseline's spec, build/test the isolated copy, and ship a separate migration plus checksum-guarded replacements/backups. Do not ship the cumulative CRM migration for an isolated ERP hotfix.
+
 ## Topology
 Production should expose ERP through nginx/HTTPS, not the direct API port.
 The user approved a loopback-only API listener on the external server.
