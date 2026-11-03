@@ -9,6 +9,12 @@ Production runs OUTSIDE Replit on a Debian server with FastPanel (user `ordis_co
 
 ## Replacement server OS choice
 
+During recovery, the user confirmed that domain email is not used. The main website also exists but its restoration can wait; restoring the ERP subdomain is the priority.
+
+**Why:** DNS migration should not be blocked on restoring unused email services or the non-critical main website.
+
+**How to apply:** prepare ERP DNS and HTTPS first, explicitly distinguish DNS delegation from restoring the main site's content, and avoid treating stale mail records as a required mail migration.
+
 For recovery after the provider outage, the user reports no other code backup beyond files available in this workspace and GitHub. They want the database and database user created through FastPanel and associated with the site, not manually through SQL/CLI.
 
 **Why:** recovery must not assume an accessible old server or an additional full filesystem backup.
