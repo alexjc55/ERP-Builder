@@ -7,6 +7,14 @@ description: How the ERP is deployed to the external Debian/FastPanel server (er
 
 Production runs OUTSIDE Replit on a Debian server with FastPanel (user `ordis_co_il_usr`, home `/var/www/ordis_co_il_usr/data`, project at `~/www/erp.davidov-k.co.il`, IP 178.236.17.141).
 
+## Replacement server OS choice
+
+The user chose Debian 12 with FastPanel for the replacement VPS after the old provider incident, rather than Ubuntu or a panel-free setup.
+
+**Why:** retaining FastPanel is the user's priority, despite the shorter remaining Debian 12 support window and the panel's lag behind new OS releases.
+
+**How to apply:** use a clean Debian 12 installation for this recovery; do not assume the old server's address or paths identify the replacement. Plan OS migration before Debian 12 LTS ends on 30 June 2028, checking panel compatibility first.
+
 ## Isolated production hotfixes while CRM is pending
 
 Backport production fixes onto a fresh server source archive, not by replacing shared files with workspace versions. The user explicitly requires keeping the pending CRM changes off production.
