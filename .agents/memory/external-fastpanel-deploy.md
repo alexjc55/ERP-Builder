@@ -5,7 +5,7 @@ description: How the ERP is deployed to the external Debian/FastPanel server (er
 
 # External deploy: erp.davidov-k.co.il (Beget shared server, FastPanel)
 
-Production runs OUTSIDE Replit on a Debian server with FastPanel (user `ordis_co_il_usr`, home `/var/www/ordis_co_il_usr/data`, project at `~/www/erp.davidov-k.co.il`, IP 178.236.17.141).
+Production runs OUTSIDE Replit on Debian with FastPanel. The old unavailable server used `~/www/erp.davidov-k.co.il`; replacement deployment uses `~/apps/erp`. Do not apply old server paths to the replacement.
 
 ## Replacement server OS choice
 
@@ -57,6 +57,15 @@ production port is closed until the user deploys and an external check confirms 
 - DB: local Postgres, db `erp_davidov`, user `erp_davidov_usr` (in `.env`).
 
 ## Nginx (the recurring problem)
+### Replacement deployment: separate application routing from panel configuration
+
+Keep ERP routing in a separate loopback-only Nginx server, with FastPanel managing the external reverse proxy and HTTPS. The user approved this separation and confirmed successful frontend/API HTTP checks after saving the panel settings.
+
+**Why:** FastPanel regenerates its site configuration; repeatedly restoring a manually edited generated file is not an acceptable maintenance strategy.
+
+**How to apply:** the replacement uses the internal listener `127.0.0.1:10001` for static frontend/SPA routing and `/api/` forwarding to the loopback API. FastPanel proxies to that listener with its own static handling disabled. Preserve forwarded client/protocol headers through both hops and disable buffering with a long read timeout at both layers for SSE. Keep panel-side timeout settings in the site's additional include. Do not treat successful health checks as proof that HTTPS, forwarded headers, uploads, SSE, or reboot persistence have all been verified.
+
+### Legacy server configuration (not the replacement's maintenance procedure)
 - Config file: `/etc/nginx/fastpanel2-available/ordis_co_il_usr/erp.davidov-k.co.il.conf`.
 - **FastPanel REGENERATES this file** on any site-settings change in the panel, reverting it to proxy-everything. Fix = restore from backup `~/erp-nginx-backup.conf` (`/var/www/ordis_co_il_usr/data/erp-nginx-backup.conf`), then `sudo nginx -t && sudo systemctl reload nginx`.
 - Required edits vs the panel default:
