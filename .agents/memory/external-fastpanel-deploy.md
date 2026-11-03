@@ -13,7 +13,7 @@ For recovery after the provider outage, the user reports no other code backup be
 
 **Why:** recovery must not assume an accessible old server or an additional full filesystem backup.
 
-**How to apply:** use the uploaded production source baseline plus isolated fixes, not the newer CRM workspace wholesale. Confirm availability of uploaded documents and original encryption settings separately; code and a database dump do not establish their recoverability.
+**How to apply:** the user subsequently selected the GitHub version without unfinished CRM as the recovery baseline, with missing manual production fixes reapplied selectively. Compare that baseline before adapting patches; the old archive-specific installer is not automatically compatible. Do not deploy the newer CRM workspace wholesale. Confirm availability of uploaded documents and original encryption settings separately; code and a database dump do not establish their recoverability.
 
 The user chose Debian 12 with FastPanel for the replacement VPS after the old provider incident, rather than Ubuntu or a panel-free setup.
 
