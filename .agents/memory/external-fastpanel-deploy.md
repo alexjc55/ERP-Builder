@@ -30,6 +30,12 @@ Backport production fixes onto a fresh server source archive, not by replacing s
 **How to apply:** preserve the server baseline, adapt only requested changes, regenerate contracts from that baseline's spec, build/test the isolated copy, and ship a separate migration plus checksum-guarded replacements/backups. Do not ship the cumulative CRM migration for an isolated ERP hotfix.
 
 ## Topology
+For the replacement server, the user accepted one administrative SSH login with switching to separate site users for deployments, instead of one shared runtime user for all sites.
+
+**Why:** preserve convenient SSH updates without granting every site access to all other sites' files.
+
+**How to apply:** build and run ERP/PM2 under its site owner; use the administrative account only for system administration. Do not recreate the site solely to share a system user.
+
 Production should expose ERP through nginx/HTTPS, not the direct API port.
 The user approved a loopback-only API listener on the external server.
 
