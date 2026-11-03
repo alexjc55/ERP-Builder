@@ -9,6 +9,12 @@ Production runs OUTSIDE Replit on a Debian server with FastPanel (user `ordis_co
 
 ## Replacement server OS choice
 
+For recovery after the provider outage, the user reports no other code backup beyond files available in this workspace and GitHub. They want the database and database user created through FastPanel and associated with the site, not manually through SQL/CLI.
+
+**Why:** recovery must not assume an accessible old server or an additional full filesystem backup.
+
+**How to apply:** use the uploaded production source baseline plus isolated fixes, not the newer CRM workspace wholesale. Confirm availability of uploaded documents and original encryption settings separately; code and a database dump do not establish their recoverability.
+
 The user chose Debian 12 with FastPanel for the replacement VPS after the old provider incident, rather than Ubuntu or a panel-free setup.
 
 **Why:** retaining FastPanel is the user's priority, despite the shorter remaining Debian 12 support window and the panel's lag behind new OS releases.
