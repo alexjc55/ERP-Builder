@@ -59,6 +59,12 @@ production port is closed until the user deploys and an external check confirms 
 ## Nginx (the recurring problem)
 ### Replacement deployment: separate application routing from panel configuration
 
+The user chose the standard FastPanel site directory for ERP so the normal site-plus-database backup includes application files, rather than relying on a user-wide differential backup for an app outside the site root.
+
+**Why:** the standard site backup omitted the application under apps; backup completeness and familiar panel operations outweigh retaining that source location.
+
+**How to apply:** migrate deliberately with a private file backup, PM2 working-directory and upload-path checks. Keep only the compiled public frontend web-accessible through the internal listener; moving sources under the site's directory must not expose `.env`, Git, or backups. Verify the resulting panel backup, and back up external Nginx configuration separately.
+
 Keep ERP routing in a separate loopback-only Nginx server, with FastPanel managing the external reverse proxy and HTTPS. The user approved this separation and confirmed successful frontend/API HTTP checks after saving the panel settings.
 
 **Why:** FastPanel regenerates its site configuration; repeatedly restoring a manually edited generated file is not an acceptable maintenance strategy.
