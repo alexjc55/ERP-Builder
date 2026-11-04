@@ -5,7 +5,7 @@ description: How the ERP is deployed to the external Debian/FastPanel server (er
 
 # External deploy: erp.davidov-k.co.il (Beget shared server, FastPanel)
 
-Production runs OUTSIDE Replit on Debian with FastPanel. The old unavailable server used `~/www/erp.davidov-k.co.il`; replacement deployment uses `~/apps/erp`. Do not apply old server paths to the replacement.
+Production runs OUTSIDE Replit on Debian with FastPanel. The replacement now uses the standard site directory `~/www/erp.davidov-k.co.il` under its own site user, not the old server's user. The initial `~/apps/erp` placement was superseded to support standard site backups.
 
 ## Replacement server OS choice
 
