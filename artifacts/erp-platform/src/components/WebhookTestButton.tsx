@@ -3,8 +3,9 @@ import { useTestEntityWebhook, type WebhookTestResult } from "@workspace/api-cli
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 
-export function WebhookTestButton({ entityId, url, includeRecord, language }: {
+export function WebhookTestButton({ entityId, url, includeRecord, language, selectedFields }: {
   entityId: number; url: string; includeRecord: boolean; language: "ru" | "en" | "he";
+  selectedFields?: string[];
 }) {
   const t = useT();
   const mutation = useTestEntityWebhook({ mutation: { retry: false } });
@@ -15,7 +16,7 @@ export function WebhookTestButton({ entityId, url, includeRecord, language }: {
     generation.current++;
     setResult(null);
     return () => { generation.current++; };
-  }, [entityId, url, includeRecord, language]);
+  }, [entityId, url, includeRecord, language, selectedFields]);
   let valid = false;
   try { const u = new URL(url); valid = ["http:", "https:"].includes(u.protocol) && !u.username && !u.password; } catch { /* invalid draft */ }
   const run = async () => {
@@ -24,7 +25,7 @@ export function WebhookTestButton({ entityId, url, includeRecord, language }: {
     setResult(null);
     const current = generation.current;
     try {
-      const outcome = await mutation.mutateAsync({ entityId, data: { url, includeRecord, language } });
+      const outcome = await mutation.mutateAsync({ entityId, data: { url, includeRecord, language, selectedFields } });
       if (current === generation.current) setResult(outcome);
     } catch {
       if (current === generation.current) setResult({ ok: false, error: "request_error" });

@@ -5,7 +5,7 @@ import { eq, inArray } from "drizzle-orm";
 import {
   db, pool, entitiesTable, entityFieldsTable, entityRecordsTable, usersTable,
   pagesTable, pageFieldsTable, pageRecordValuesTable, relationsTable, recordLinksTable,
-  automationActionSchema,
+  automationActionSchema, entityAutomationsTable,
 } from "@workspace/db";
 import { buildAutomationWebhookPayload } from "./automation-webhook-payload";
 import { buildWebhookTestPayload } from "./webhook-test-payload";
@@ -163,6 +163,49 @@ test("versioned webhook latest values, projections and backward compatibility", 
     });
     assert.deepEqual(configuredPayload.files!.attachment, [{ ...file!.resolvedValue as object, fileId: "" }]);
     assert.equal(configuredPayload.displayValues!.attachment, "https://configured-origin.example.test/api/storage/local/files/test.pdf");
+    // Selection excludes report-only grouped formulas before record loading.
+    await db.insert(pageFieldsTable).values({
+      pageId: secondPage!.id, fieldKey: "report_only", fieldType: "function",
+      formulaConfigJson: { expression: "1", groupResult: { enabled: true, fields: [{ scope: "entity", fieldKey: "name" }] } },
+    });
+    await db.insert(entityRecordsTable).values(Array.from({ length: 511 }, (_, i) => ({
+      entityId: a!.id, valuesJson: { name: `Unrelated ${i}` },
+    })));
+    await assert.rejects(() => buildAutomationWebhookPayload(a!.id, record!.id, { includeRecord: true }), /grouped formulas exceed/);
+    const selectedFields = [`entity:${a!.id}.text_result`, `entity:${a!.id}.order_file`, `page:${page!.id}.name`];
+    const filtered = await buildAutomationWebhookPayload(a!.id, record!.id, { includeRecord: true, selectedFields });
+    assert.ok("fields" in filtered && filtered.fields);
+    assert.deepEqual(filtered.fields.map(f => f.key).sort(), [...selectedFields].sort());
+    assert.equal(filtered.fields.find(f => f.fieldKey === "text_result")!.resolvedValue, "After");
+    assert.equal("name" in filtered.values!, false, "internal formula operand is not exported");
+    assert.equal("attachment" in (filtered.files ?? {}), false);
+    assert.ok(filtered.files!.order_file, "selected lookup keeps its target dependency");
+    const synthetic = await buildWebhookTestPayload(a!.id, { includeRecord: true, selectedFields });
+    assert.ok("fields" in synthetic);
+    assert.deepEqual(synthetic.fields!.map(f => f.key).sort(), [...selectedFields].sort());
+    const empty = await buildAutomationWebhookPayload(a!.id, record!.id, { includeRecord: true, selectedFields: [] });
+    assert.ok("fields" in empty);
+    assert.deepEqual(empty.fields, []);
+    assert.deepEqual(empty.values, {});
+    await assert.rejects(() => buildAutomationWebhookPayload(a!.id, record!.id, {
+      includeRecord: true, selectedFields: [`entity:${b!.id}.order_file`],
+    }), /does not belong/);
+    await assert.rejects(() => buildAutomationWebhookPayload(a!.id, record!.id, {
+      includeRecord: true, selectedFields: [`entity:${a!.id}.deleted_field`],
+    }), /does not belong|missing/);
+    const actionWithSelection = automationActionSchema.parse({
+      type: "webhook", url: "https://example.test", includeRecord: true, selectedFields,
+    });
+    assert.ok(actionWithSelection.type === "webhook");
+    assert.deepEqual(actionWithSelection.selectedFields, selectedFields);
+    const [saved] = await db.insert(entityAutomationsTable).values({
+      entityId: a!.id, nameJson: { en: "Selection persistence test" }, isActive: false,
+      triggerJson: { type: "record_created" }, actionsJson: [actionWithSelection],
+    }).returning();
+    const [reloaded] = await db.select().from(entityAutomationsTable).where(eq(entityAutomationsTable.id, saved!.id));
+    const restored = automationActionSchema.parse((reloaded!.actionsJson as unknown[])[0]);
+    assert.ok(restored.type === "webhook");
+    assert.deepEqual(restored.selectedFields, selectedFields);
   } finally {
     if (pageIds.length) await db.delete(pagesTable).where(inArray(pagesTable.id, pageIds));
     if (entityIds.length) await db.delete(entitiesTable).where(inArray(entitiesTable.id, entityIds));

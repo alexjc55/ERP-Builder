@@ -1,4 +1,12 @@
 [
+  { "key": "auto.webhookComposition", "ru": "Состав данных", "en": "Payload fields", "he": "שדות לשליחה" },
+  { "key": "auto.webhookChooseFields", "ru": "Передавать только выбранные поля", "en": "Send only selected fields", "he": "שליחת השדות שנבחרו בלבד" },
+  { "key": "auto.webhookAllFields", "ru": "Все поля сущности и всех её страниц — прежний режим.", "en": "All entity fields and all its page fields — legacy mode.", "he": "כל שדות הישות וכל הדפים שלה — המצב הקודם." },
+  { "key": "auto.webhookSelectedHint", "ru": "ID записи, ID сущности и статус передаются всегда. Зависимости выбранных формул рассчитываются, но отдельно не отправляются. Поля страниц добавляются только по вашему выбору.", "en": "Record ID, entity ID and status are always sent. Formula dependencies are computed but not exported separately. Page fields are included only when selected.", "he": "מזהה הרשומה, מזהה הישות והסטטוס נשלחים תמיד. תלויות נוסחאות מחושבות אך אינן נשלחות בנפרד. שדות דפים נכללים רק כאשר נבחרו." },
+  { "key": "auto.webhookSelectedCount", "ru": "Выбрано", "en": "Selected", "he": "נבחרו" },
+  { "key": "auto.webhookClear", "ru": "Снять выбор", "en": "Clear selection", "he": "ניקוי הבחירה" },
+  { "key": "auto.webhookEntityFields", "ru": "Поля сущности", "en": "Entity fields", "he": "שדות הישות" },
+  { "key": "auto.webhookNoFields", "ru": "Поля не выбраны: будут отправлены только служебные данные записи.", "en": "No fields selected: only record metadata will be sent.", "he": "לא נבחרו שדות: יישלחו רק נתוני המטא של הרשומה." },
   { "key": "records.viewStatusEditable", "ru": "Поля доступны для просмотра. Изменение статуса сохраняется сразу.", "en": "Fields are read-only. Status changes are saved immediately.", "he": "השדות לקריאה בלבד. שינויי סטטוס נשמרים מיד." },
   { "key": "activity.noStatus", "ru": "Без статуса", "en": "No status", "he": "ללא סטטוס" },
   { "key": "activity.statusUnavailable", "ru": "Статус недоступен", "en": "Status unavailable", "he": "הסטטוס אינו זמין" },

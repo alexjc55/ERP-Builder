@@ -10,6 +10,7 @@ import { applyFormulaGroupResults, formulaGroupResultWinners, secureFormulaGroup
 import { aggregateLinkedValues } from "./linked-formula-resolver";
 import { webhookFileAliases } from "./automation-webhook-files";
 import { webhookDisplayValues } from "./automation-webhook-values";
+import { planWebhookFields, webhookFieldKey } from "./webhook-field-selection";
 
 type Field = EntityField | PageField;
 type RecordRow = typeof entityRecordsTable.$inferSelect;
@@ -36,9 +37,12 @@ export async function buildAutomationWebhookPayload(
   recordId: number,
   // pageId remains accepted because persisted actions may still contain it.
   // Exports intentionally ignore it and always include every mirror context.
-  options: { includeRecord?: boolean; pageId?: number; language?: WebhookLanguage; baseUrl?: string },
+  options: { includeRecord?: boolean; pageId?: number; language?: WebhookLanguage; baseUrl?: string; selectedFields?: string[] },
 ) {
   if (!options.includeRecord) return { entityId, recordId };
+  const selection = await planWebhookFields(entityId, options.selectedFields);
+  const needed = (f: Field) => !selection || selection.required.has(webhookFieldKey(f));
+  const selected = (f: Field) => !selection || selection.selected.has(webhookFieldKey(f));
   const language = options.language ?? "ru";
   const baseUrl = options.baseUrl || process.env.WEBHOOK_ORIGIN;
   const [current] = await db.select().from(entityRecordsTable).where(and(eq(entityRecordsTable.id, recordId), eq(entityRecordsTable.entityId, entityId)));
@@ -64,15 +68,20 @@ export async function buildAutomationWebhookPayload(
         db.select().from(pagesTable).where(inArray(pagesTable.mirrorEntityId, missing)),
         db.select().from(relationsTable).where(or(inArray(relationsTable.sourceEntityId, missing), inArray(relationsTable.targetEntityId, missing))),
       ]);
-      for (const id of missing) fields.set(id, defs.filter((f) => f.entityId === id));
-      for (const p of pageRows) pages.set(p.id, p);
+      for (const id of missing) fields.set(id, defs.filter((f) => f.entityId === id && needed(f)));
       for (const rel of rels) relations.set(rel.id, rel);
       if (pageRows.length) {
         const pdefs = await db.select().from(pageFieldsTable).where(and(inArray(pageFieldsTable.pageId, pageRows.map((p) => p.id)), eq(pageFieldsTable.isActive, true)));
-        for (const p of pageRows) pageFields.set(p.id, pdefs.filter((f) => f.pageId === p.id));
-        fieldCount += pdefs.length;
+        for (const p of pageRows) {
+          const kept = pdefs.filter((f) => f.pageId === p.id && needed(f));
+          if (!selection || kept.length) {
+            pages.set(p.id, p);
+            pageFields.set(p.id, kept);
+          }
+        }
+        fieldCount += pdefs.filter(needed).length;
       }
-      fieldCount += defs.length;
+      fieldCount += defs.filter(needed).length;
       if (fieldCount > MAX_FIELDS) throw new Error(`Webhook projection exceeds ${MAX_FIELDS} fields`);
     }
     const ids = frontier.map((r) => r.id);
@@ -274,16 +283,17 @@ export async function buildAutomationWebhookPayload(
     result.displayValue = webhookDisplay(value, field, language, formulaOptions.timeZone);
     return result;
   };
-  const entityFields = (fields.get(entityId) ?? []).map((f) => project(current, f, undefined, new Set()));
+  const entityFields = (fields.get(entityId) ?? []).filter(selected).map((f) => project(current, f, undefined, new Set()));
   const entityPages = [...pages.values()].filter((p) => p.mirrorEntityId === entityId);
   const contextualEntityFormulas = entityPages.flatMap((p) => (fields.get(entityId) ?? [])
-    .filter((f) => f.fieldType === "function")
+    .filter((f) => f.fieldType === "function" && !selection)
     .map((f) => project(current, f, undefined, new Set(), p.id)));
   const localFields = entityPages
-    .flatMap((p) => (pageFields.get(p.id) ?? []).map((f) => project(current, f, p.id, new Set())));
+    .flatMap((p) => (pageFields.get(p.id) ?? []).filter(selected).map((f) => project(current, f, p.id, new Set())));
   // Keep the historical values map; derived relation values retain the old string[] shape.
-  const legacyValues = { ...(current.valuesJson as Record<string, unknown>) };
-  for (const f of fields.get(entityId) ?? []) if (f.fieldType === "relation" || f.fieldType === "lookup") {
+  const legacyValues = Object.fromEntries(Object.entries(current.valuesJson as Record<string, unknown>)
+    .filter(([key]) => !selection || selection.selected.has(`entity:${entityId}.${key}`)));
+  for (const f of (fields.get(entityId) ?? []).filter(selected)) if (f.fieldType === "relation" || f.fieldType === "lookup") {
     const cfg = f.relationConfigJson;
     const rel = cfg.relationId == null ? undefined : relations.get(cfg.relationId);
     if (!rel || !cfg.relatedFieldKey || cfg.relatedPageId != null) continue;

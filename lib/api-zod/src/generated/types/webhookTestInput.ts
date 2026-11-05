@@ -10,5 +10,7 @@ import type { WebhookTestInputLanguage } from './webhookTestInputLanguage';
 export interface WebhookTestInput {
   url: string;
   includeRecord: boolean;
+  /** @maxItems 500 */
+  selectedFields?: string[];
   language?: WebhookTestInputLanguage;
 }

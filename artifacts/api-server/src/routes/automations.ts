@@ -30,6 +30,7 @@ import { requireAdmin } from "../middlewares/permissions";
 import { validateDocumentOutput } from "../lib/document-generation";
 import { relatedStatusTarget } from "../lib/automation-related-status";
 import { buildWebhookTestPayload } from "../lib/webhook-test-payload";
+import { planWebhookFields } from "../lib/webhook-field-selection";
 import { deliverWebhook, validWebhookUrl } from "../lib/webhook-delivery";
 import {
   ListEntityAutomationsParams,
@@ -109,6 +110,12 @@ async function validateSpec(
   conditions: AutomationCondition[],
   actions: AutomationAction[],
 ): Promise<string | null> {
+  for (const action of actions) {
+    if (action.type === "webhook" && action.includeRecord && action.selectedFields !== undefined) {
+      try { await planWebhookFields(entityId, action.selectedFields); }
+      catch (error) { return error instanceof Error ? error.message : "Invalid webhook field selection"; }
+    }
+  }
   const transfers = actions.filter(a => a.type === "transfer_records");
   if (trigger.type === "status_transition_requested") {
     if (actions.length !== 1 || transfers.length !== 1) return "Interactive transfer requires exactly one transfer action";

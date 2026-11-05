@@ -3,6 +3,7 @@ import { useParams, useLocation } from "wouter";
 import { RecordTagPicker } from "@/components/RecordTagPicker";
 import { useListTags } from "@workspace/api-client-react";
 import { WebhookTestButton } from "@/components/WebhookTestButton";
+import { WebhookFieldSelector } from "@/components/WebhookFieldSelector";
 import {
   useListEntityAutomationFolders,
   getListEntityAutomationFoldersQueryKey,
@@ -197,6 +198,7 @@ type ActionDraft = {
   match: ConditionDraft[];
   url: string;
   includeRecord: boolean;
+  selectedFields?: string[];
   webhookLanguage: "ru" | "en" | "he";
   /** For set_field: "entity" = triggering record's field; "page" = a page-local field on a mirror page. */
   targetFieldSource: "entity" | "page";
@@ -738,6 +740,7 @@ export default function EntityAutomationsPage() {
     match: (a.match ?? []).map(conditionToDraft),
     url: a.url ?? "",
     includeRecord: a.includeRecord ?? true,
+    selectedFields: a.selectedFields,
     webhookLanguage: a.language ?? "ru",
     targetFieldSource: a.type === "set_field" && a.targetFieldSource === "page" ? "page" : "entity",
     targetPageId: a.type === "set_field" && a.targetPageId != null ? String(a.targetPageId) : "",
@@ -914,6 +917,7 @@ export default function EntityAutomationsPage() {
       } else if (a.type === "webhook") {
         if (!a.url) { toast({ title: t("auto.specifyUrl", "Укажите URL"), variant: "destructive" }); return; }
         builtActions.push({ type: "webhook", url: a.url, includeRecord: a.includeRecord,
+          selectedFields: a.selectedFields,
           language: a.webhookLanguage,
           baseUrl: window.location.origin,
         });
@@ -2128,12 +2132,14 @@ function ActionCard({
         <div className="space-y-2 pl-7">
           <Input value={draft.url} onChange={(e) => onChange({ url: e.target.value })} placeholder="https://example.com/hook" />
           <WebhookTestButton entityId={currentEntityId} url={draft.url}
-            includeRecord={draft.includeRecord} language={draft.webhookLanguage} />
+            includeRecord={draft.includeRecord} language={draft.webhookLanguage} selectedFields={draft.selectedFields} />
           <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
             <Checkbox checked={draft.includeRecord} onCheckedChange={(v) => onChange({ includeRecord: v === true })} />
             {t("auto.includeRecord", "Передавать данные записи")}
           </label>
           {draft.includeRecord && <>
+            <WebhookFieldSelector entityId={currentEntityId} fields={currentFields} pages={mirrorPages}
+              value={draft.selectedFields} onChange={selectedFields => onChange({ selectedFields })} label={ml} />
             <Label>{t("auto.webhookLanguage", "Язык отображения")}</Label>
             <Select value={draft.webhookLanguage} onValueChange={(value) => onChange({ webhookLanguage: value as "ru" | "en" | "he" })}>
               <SelectTrigger data-testid="webhook-display-language"><SelectValue /></SelectTrigger>

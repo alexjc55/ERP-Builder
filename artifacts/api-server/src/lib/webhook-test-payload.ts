@@ -3,9 +3,10 @@ import { and, eq, inArray } from "drizzle-orm";
 import { webhookDisplay, webhookFile, webhookLabel, type WebhookLanguage } from "./automation-webhook-display";
 import { webhookFileAliases } from "./automation-webhook-files";
 import { webhookDisplayValues } from "./automation-webhook-values";
+import { planWebhookFields, webhookFieldKey } from "./webhook-field-selection";
 
 type Field = typeof entityFieldsTable.$inferSelect | typeof pageFieldsTable.$inferSelect;
-type Options = { includeRecord: boolean; language?: WebhookLanguage };
+type Options = { includeRecord: boolean; language?: WebhookLanguage; selectedFields?: string[] };
 const selectOptions = (value: unknown): { value: string; labelJson?: unknown }[] =>
   Array.isArray(value) ? value.map(o => typeof o === "string" ? { value: o } : o) : [];
 
@@ -28,6 +29,8 @@ export function syntheticFieldValue(field: Pick<Field, "fieldType" | "optionsJso
 
 export async function buildWebhookTestPayload(entityId: number, options: Options) {
   if (!options.includeRecord) return { test: true, entityId, recordId: 0 };
+  const selection = await planWebhookFields(entityId, options.selectedFields);
+  const selected = (f: Field) => !selection || selection.selected.has(webhookFieldKey(f));
   const language = options.language ?? "ru";
   const [defs, mirrors, relations] = await Promise.all([
     db.select().from(entityFieldsTable).where(and(eq(entityFieldsTable.entityId, entityId), eq(entityFieldsTable.isActive, true))),
@@ -83,12 +86,12 @@ export async function buildWebhookTestPayload(entityId: number, options: Options
     };
   };
   const fields = [];
-  for (const f of defs) fields.push(await project(f, entityId, null));
+  for (const f of defs.filter(selected)) fields.push(await project(f, entityId, null));
   for (const p of mirrors) {
-    for (const f of defs.filter(f => f.fieldType === "function")) fields.push(await project(f, entityId, null, p.id));
-    for (const f of localDefs.filter(f => f.pageId === p.id)) fields.push(await project(f, entityId, p.id));
+    for (const f of defs.filter(f => f.fieldType === "function" && !selection)) fields.push(await project(f, entityId, null, p.id));
+    for (const f of localDefs.filter(f => f.pageId === p.id && selected(f))) fields.push(await project(f, entityId, p.id));
   }
   return { test: true, entityId, recordId: 0,
-    values: Object.fromEntries(defs.map(f => [f.fieldKey, ["relation", "lookup"].includes(f.fieldType) ? ["TEST"] : syntheticFieldValue(f)])),
+    values: Object.fromEntries(defs.filter(selected).map(f => [f.fieldKey, ["relation", "lookup"].includes(f.fieldType) ? ["TEST"] : syntheticFieldValue(f)])),
     statusId: null, schemaVersion: 2, language, pageId: null, fields, ...webhookFileAliases(fields), ...webhookDisplayValues(fields) };
 }

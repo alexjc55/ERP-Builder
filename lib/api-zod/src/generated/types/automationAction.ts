@@ -56,6 +56,11 @@ export interface AutomationAction {
   url?: string;
   includeRecord?: boolean;
   /**
+     * Explicit qualified entity/page field keys. Omitted preserves all fields; empty exports only record metadata.
+     * @maxItems 500
+     */
+  selectedFields?: string[];
+  /**
      * Optional webhook mirror-page context; omitted includes all applicable page-local fields in distinct namespaces.
      * @minimum 1
      */

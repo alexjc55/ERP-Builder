@@ -8670,9 +8670,15 @@ export const TestEntityWebhookParams = zod.object({
   "entityId": zod.coerce.number()
 })
 
+export const testEntityWebhookBodySelectedFieldsItemRegExp = new RegExp('^(entity|page):[1-9]\\d\*\\.[^\\s]+$');
+export const testEntityWebhookBodySelectedFieldsMax = 500;
+
+
+
 export const TestEntityWebhookBody = zod.object({
   "url": zod.string().url(),
   "includeRecord": zod.boolean(),
+  "selectedFields": zod.array(zod.string().regex(testEntityWebhookBodySelectedFieldsItemRegExp)).max(testEntityWebhookBodySelectedFieldsMax).optional(),
   "language": zod.enum(['ru', 'en', 'he']).optional()
 })
 
@@ -8711,6 +8717,9 @@ export const listEntityAutomationsResponseActionsJsonItemDescriptionMax = 10000;
 
 export const listEntityAutomationsResponseActionsJsonItemDueInHoursMin = 0;
 
+
+export const listEntityAutomationsResponseActionsJsonItemSelectedFieldsItemRegExp = new RegExp('^(entity|page):[1-9]\\d\*\\.[^\\s]+$');
+export const listEntityAutomationsResponseActionsJsonItemSelectedFieldsMax = 500;
 
 
 
@@ -8875,6 +8884,7 @@ export const ListEntityAutomationsResponseItem = zod.object({
 })).optional(),
   "url": zod.string().optional(),
   "includeRecord": zod.boolean().optional(),
+  "selectedFields": zod.array(zod.string().regex(listEntityAutomationsResponseActionsJsonItemSelectedFieldsItemRegExp)).max(listEntityAutomationsResponseActionsJsonItemSelectedFieldsMax).optional().describe('Explicit qualified entity\/page field keys. Omitted preserves all fields; empty exports only record metadata.'),
   "pageId": zod.number().min(1).optional().describe('Optional webhook mirror-page context; omitted includes all applicable page-local fields in distinct namespaces.'),
   "language": zod.enum(['ru', 'en', 'he']).optional().describe('Webhook display language, defaults to ru.'),
   "baseUrl": zod.string().url().optional().describe('HTTP(S) application origin for protected local file links; falls back to WEBHOOK_ORIGIN. Does not make files public.'),
@@ -8971,6 +8981,9 @@ export const createEntityAutomationBodyActionsJsonItemDescriptionMax = 10000;
 
 export const createEntityAutomationBodyActionsJsonItemDueInHoursMin = 0;
 
+
+export const createEntityAutomationBodyActionsJsonItemSelectedFieldsItemRegExp = new RegExp('^(entity|page):[1-9]\\d\*\\.[^\\s]+$');
+export const createEntityAutomationBodyActionsJsonItemSelectedFieldsMax = 500;
 
 
 
@@ -9133,6 +9146,7 @@ export const CreateEntityAutomationBody = zod.object({
 })).optional(),
   "url": zod.string().optional(),
   "includeRecord": zod.boolean().optional(),
+  "selectedFields": zod.array(zod.string().regex(createEntityAutomationBodyActionsJsonItemSelectedFieldsItemRegExp)).max(createEntityAutomationBodyActionsJsonItemSelectedFieldsMax).optional().describe('Explicit qualified entity\/page field keys. Omitted preserves all fields; empty exports only record metadata.'),
   "pageId": zod.number().min(1).optional().describe('Optional webhook mirror-page context; omitted includes all applicable page-local fields in distinct namespaces.'),
   "language": zod.enum(['ru', 'en', 'he']).optional().describe('Webhook display language, defaults to ru.'),
   "baseUrl": zod.string().url().optional().describe('HTTP(S) application origin for protected local file links; falls back to WEBHOOK_ORIGIN. Does not make files public.'),
@@ -9245,6 +9259,9 @@ export const getAutomationResponseActionsJsonItemDescriptionMax = 10000;
 
 export const getAutomationResponseActionsJsonItemDueInHoursMin = 0;
 
+
+export const getAutomationResponseActionsJsonItemSelectedFieldsItemRegExp = new RegExp('^(entity|page):[1-9]\\d\*\\.[^\\s]+$');
+export const getAutomationResponseActionsJsonItemSelectedFieldsMax = 500;
 
 
 
@@ -9409,6 +9426,7 @@ export const GetAutomationResponse = zod.object({
 })).optional(),
   "url": zod.string().optional(),
   "includeRecord": zod.boolean().optional(),
+  "selectedFields": zod.array(zod.string().regex(getAutomationResponseActionsJsonItemSelectedFieldsItemRegExp)).max(getAutomationResponseActionsJsonItemSelectedFieldsMax).optional().describe('Explicit qualified entity\/page field keys. Omitted preserves all fields; empty exports only record metadata.'),
   "pageId": zod.number().min(1).optional().describe('Optional webhook mirror-page context; omitted includes all applicable page-local fields in distinct namespaces.'),
   "language": zod.enum(['ru', 'en', 'he']).optional().describe('Webhook display language, defaults to ru.'),
   "baseUrl": zod.string().url().optional().describe('HTTP(S) application origin for protected local file links; falls back to WEBHOOK_ORIGIN. Does not make files public.'),
@@ -9502,6 +9520,9 @@ export const updateAutomationBodyActionsJsonItemDescriptionMax = 10000;
 
 export const updateAutomationBodyActionsJsonItemDueInHoursMin = 0;
 
+
+export const updateAutomationBodyActionsJsonItemSelectedFieldsItemRegExp = new RegExp('^(entity|page):[1-9]\\d\*\\.[^\\s]+$');
+export const updateAutomationBodyActionsJsonItemSelectedFieldsMax = 500;
 
 
 
@@ -9664,6 +9685,7 @@ export const UpdateAutomationBody = zod.object({
 })).optional(),
   "url": zod.string().optional(),
   "includeRecord": zod.boolean().optional(),
+  "selectedFields": zod.array(zod.string().regex(updateAutomationBodyActionsJsonItemSelectedFieldsItemRegExp)).max(updateAutomationBodyActionsJsonItemSelectedFieldsMax).optional().describe('Explicit qualified entity\/page field keys. Omitted preserves all fields; empty exports only record metadata.'),
   "pageId": zod.number().min(1).optional().describe('Optional webhook mirror-page context; omitted includes all applicable page-local fields in distinct namespaces.'),
   "language": zod.enum(['ru', 'en', 'he']).optional().describe('Webhook display language, defaults to ru.'),
   "baseUrl": zod.string().url().optional().describe('HTTP(S) application origin for protected local file links; falls back to WEBHOOK_ORIGIN. Does not make files public.'),
@@ -9747,6 +9769,9 @@ export const updateAutomationResponseActionsJsonItemDescriptionMax = 10000;
 
 export const updateAutomationResponseActionsJsonItemDueInHoursMin = 0;
 
+
+export const updateAutomationResponseActionsJsonItemSelectedFieldsItemRegExp = new RegExp('^(entity|page):[1-9]\\d\*\\.[^\\s]+$');
+export const updateAutomationResponseActionsJsonItemSelectedFieldsMax = 500;
 
 
 
@@ -9911,6 +9936,7 @@ export const UpdateAutomationResponse = zod.object({
 })).optional(),
   "url": zod.string().optional(),
   "includeRecord": zod.boolean().optional(),
+  "selectedFields": zod.array(zod.string().regex(updateAutomationResponseActionsJsonItemSelectedFieldsItemRegExp)).max(updateAutomationResponseActionsJsonItemSelectedFieldsMax).optional().describe('Explicit qualified entity\/page field keys. Omitted preserves all fields; empty exports only record metadata.'),
   "pageId": zod.number().min(1).optional().describe('Optional webhook mirror-page context; omitted includes all applicable page-local fields in distinct namespaces.'),
   "language": zod.enum(['ru', 'en', 'he']).optional().describe('Webhook display language, defaults to ru.'),
   "baseUrl": zod.string().url().optional().describe('HTTP(S) application origin for protected local file links; falls back to WEBHOOK_ORIGIN. Does not make files public.'),

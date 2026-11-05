@@ -10847,6 +10847,13 @@ components:
           type: string
         includeRecord:
           type: boolean
+        selectedFields:
+          type: array
+          maxItems: 500
+          description: Explicit qualified entity/page field keys. Omitted preserves all fields; empty exports only record metadata.
+          items:
+            type: string
+            pattern: '^(entity|page):[1-9]\d*\.[^\s]+$'
         pageId:
           type: integer
           minimum: 1
@@ -10999,6 +11006,12 @@ components:
       properties:
         url: { type: string, format: uri }
         includeRecord: { type: boolean }
+        selectedFields:
+          type: array
+          maxItems: 500
+          items:
+            type: string
+            pattern: '^(entity|page):[1-9]\d*\.[^\s]+$'
         language: { type: string, enum: [ru, en, he] }
     WebhookTestResult:
       type: object
