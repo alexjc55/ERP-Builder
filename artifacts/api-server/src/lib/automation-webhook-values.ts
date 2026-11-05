@@ -34,11 +34,16 @@ function surfaceValue(input: unknown, depth = 0): SurfaceValue {
 
 export function webhookDisplayValues(projections: readonly unknown[]) {
   const entityEntries: [string, SurfaceValue][] = [];
+  const relatedEntries: [string, SurfaceValue][] = [];
   const pages = new Map<string, { contextual: [string, SurfaceValue][]; local: [string, SurfaceValue][] }>();
   for (const input of projections) {
     const field = object(input);
     if (!field || typeof field.fieldKey !== "string") continue;
     const entry: [string, SurfaceValue] = [field.fieldKey, surfaceValue(field)];
+    if (typeof field.key === "string" && field.key.startsWith("relation:")) {
+      relatedEntries.push([field.key, entry[1]]);
+      continue;
+    }
     const pageId = field.pageId ?? field.contextPageId;
     if (pageId == null) entityEntries.push(entry);
     else if (typeof pageId === "number") {
@@ -48,6 +53,7 @@ export function webhookDisplayValues(projections: readonly unknown[]) {
     }
   }
   return {
+    ...(relatedEntries.length ? { relatedDisplayValues: Object.fromEntries(relatedEntries) } : {}),
     displayValues: Object.fromEntries(entityEntries),
     pageDisplayValues: Object.fromEntries([...pages].map(([key, values]) =>
       [key, Object.fromEntries([...values.contextual, ...values.local])])),

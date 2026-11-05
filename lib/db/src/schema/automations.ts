@@ -226,7 +226,7 @@ export const automationActionSchema = z.discriminatedUnion("type", [
     type: z.literal("webhook"),
     url: z.string().url(),
     includeRecord: z.boolean().optional(),
-    selectedFields: z.array(z.string().regex(/^(entity|page):[1-9]\d*\.[^\s]+$/)).max(500).optional(),
+    selectedFields: z.array(z.string().regex(/^(relation:[1-9]\d*:(source|target)\/)?(entity|page):[1-9]\d*\.[^\s]+$/)).max(500).optional(),
     pageId: z.number().int().positive().optional(),
     language: z.enum(["ru", "en", "he"]).optional(),
     baseUrl: z.string().url().refine((value) => {

@@ -182,6 +182,74 @@ test("versioned webhook latest values, projections and backward compatibility", 
       return true;
     });
     const selectedFields = [`entity:${a!.id}.text_result`, `entity:${a!.id}.order_file`, `page:${page!.id}.name`];
+    // Direct fields require no lookup field. Explicit paths must not traverse
+    // back into hundreds of sibling records.
+    const relatedKey = `relation:${relation!.id}:source/entity:${b!.id}.computed`;
+    const relatedPageKey = `relation:${relation!.id}:source/page:${pageB!.id}.computed`;
+    const direct = await buildAutomationWebhookPayload(a!.id, record!.id, {
+      includeRecord: true, selectedFields: [relatedKey, relatedPageKey],
+    });
+    assert.ok("fields" in direct);
+    assert.deepEqual(direct.fields.map(f => f.key), [relatedKey, relatedPageKey]);
+    const values = direct.fields[0]!.resolvedValue as { recordId: number; resolvedValue: unknown }[];
+    assert.deepEqual(values.map(v => [v.recordId, v.resolvedValue]), [[linked!.id, "linked text"]]);
+    assert.deepEqual(direct.values, {});
+    assert.deepEqual(direct.displayValues, {}, "related fields must not overwrite root aliases");
+    assert.equal(direct.relatedDisplayValues?.[relatedKey], "linked text");
+    const relatedFileKey = `relation:${relation!.id}:source/entity:${b!.id}.order_file`;
+    const fileSelection = await buildAutomationWebhookPayload(a!.id, record!.id, {
+      includeRecord: true, selectedFields: [`entity:${a!.id}.order_file`, relatedFileKey],
+    });
+    assert.ok("fields" in fileSelection);
+    assert.equal(fileSelection.files.order_file?.[0]?.url, "https://example.test/order.pdf");
+    assert.equal(fileSelection.relatedFiles?.[relatedFileKey]?.[0]?.url, "https://example.test/order.pdf");
+    assert.equal(automationActionSchema.parse({ type: "webhook", url: "https://example.invalid",
+      includeRecord: true, selectedFields: [relatedFileKey] }).type, "webhook");
+    const directTest = await buildWebhookTestPayload(a!.id, { includeRecord: true, selectedFields: [relatedKey] });
+    assert.ok("fields" in directTest);
+    assert.equal(directTest.fields[0]!.key, relatedKey);
+    const reverse = await buildAutomationWebhookPayload(b!.id, linked!.id, {
+      includeRecord: true, selectedFields: [`relation:${relation!.id}:target/entity:${a!.id}.name`],
+    });
+    assert.ok("fields" in reverse);
+    assert.equal((reverse.fields[0]!.resolvedValue as { recordId: number }[])[0]!.recordId, record!.id);
+    await assert.rejects(() => buildAutomationWebhookPayload(a!.id, record!.id, {
+      includeRecord: true, selectedFields: [`relation:${relation!.id}:target/entity:${b!.id}.computed`],
+    }), /relation does not belong/);
+    await assert.rejects(() => buildAutomationWebhookPayload(a!.id, record!.id, {
+      includeRecord: true, selectedFields: [`relation:${relation!.id}:source/entity:${a!.id}.name`],
+    }), /field does not belong/);
+    const [otherRelation] = await db.insert(relationsTable).values({
+      sourceEntityId: a!.id, targetEntityId: b!.id, relationKey: `${key}-other`, relationType: "many_to_many",
+    }).returning();
+    relationIds.push(otherRelation!.id);
+    const otherKey = `relation:${otherRelation!.id}:source/entity:${b!.id}.computed`;
+    const emptyRelated = await buildAutomationWebhookPayload(a!.id, record!.id, {
+      includeRecord: true, selectedFields: [relatedKey, otherKey],
+    });
+    assert.ok("fields" in emptyRelated);
+    assert.deepEqual(emptyRelated.fields[1]!.resolvedValue, []);
+    const [secondLinked] = await db.insert(entityRecordsTable).values({
+      entityId: b!.id, valuesJson: { person: userId },
+    }).returning();
+    await db.insert(recordLinksTable).values([
+      { relationId: relation!.id, relationType: "many_to_many", sourceRecordId: record!.id, targetRecordId: secondLinked!.id },
+      { relationId: otherRelation!.id, relationType: "many_to_many", sourceRecordId: record!.id, targetRecordId: secondLinked!.id },
+    ]);
+    const siblings = await db.insert(entityRecordsTable).values(Array.from({ length: 501 }, () => ({
+      entityId: a!.id, valuesJson: { name: "Not the triggering record" },
+    }))).returning({ id: entityRecordsTable.id });
+    await db.insert(recordLinksTable).values(siblings.map(row => ({
+      relationId: relation!.id, relationType: "many_to_many" as const, sourceRecordId: row.id, targetRecordId: linked!.id,
+    })));
+    const manyRelated = await buildAutomationWebhookPayload(a!.id, record!.id, {
+      includeRecord: true, selectedFields: [relatedKey, otherKey],
+    });
+    assert.ok("fields" in manyRelated);
+    assert.deepEqual((manyRelated.fields[0]!.resolvedValue as { recordId: number }[]).map(v => v.recordId),
+      [linked!.id, secondLinked!.id]);
+    assert.deepEqual((manyRelated.fields[1]!.resolvedValue as { recordId: number }[]).map(v => v.recordId),
+      [secondLinked!.id], "parallel relations keep separate selections");
     const filtered = await buildAutomationWebhookPayload(a!.id, record!.id, { includeRecord: true, selectedFields });
     assert.ok("fields" in filtered && filtered.fields);
     assert.deepEqual(filtered.fields.map(f => f.key).sort(), [...selectedFields].sort());

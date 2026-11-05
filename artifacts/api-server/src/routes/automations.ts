@@ -25,7 +25,7 @@ import {
   documentTemplateRevisionsTable,
   documentTemplatesTable,
 } from "@workspace/db";
-import { eq, and, asc, desc, inArray } from "drizzle-orm";
+import { eq, and, or, asc, desc, inArray } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/permissions";
 import { validateDocumentOutput } from "../lib/document-generation";
@@ -35,6 +35,7 @@ import { planWebhookFields } from "../lib/webhook-field-selection";
 import { deliverWebhook, validWebhookUrl } from "../lib/webhook-delivery";
 import {
   ListEntityAutomationsParams,
+  ListWebhookRelationsParams,
   CreateEntityAutomationParams,
   CreateEntityAutomationBody,
   ListEntityAutomationRunsParams,
@@ -56,6 +57,14 @@ import {
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
+router.get("/entities/:entityId/webhook-relations", requireAuth, requireAdmin("automations"), async (req, res): Promise<void> => {
+  const params = ListWebhookRelationsParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: "Invalid entity" }); return; }
+  const id = params.data.entityId;
+  res.json(await db.select().from(relationsTable)
+    .where(or(eq(relationsTable.sourceEntityId, id), eq(relationsTable.targetEntityId, id)))
+    .orderBy(asc(relationsTable.id)));
+});
 
 router.post("/entities/:entityId/webhook-test", requireAuth, requireAdmin("automations"), async (req, res): Promise<void> => {
   const params = TestEntityWebhookParams.safeParse(req.params);

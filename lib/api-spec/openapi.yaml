@@ -4061,6 +4061,26 @@ paths:
                 $ref: "#/components/schemas/RenameFieldValueResult"
 
   # RELATIONS
+  /entities/{entityId}/webhook-relations:
+    get:
+      operationId: listWebhookRelations
+      tags: [automations]
+      summary: List outgoing and incoming relations for webhook field selection
+      parameters:
+        - name: entityId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Relations touching the triggering entity
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Relation"
+
   /entities/{entityId}/relations:
     get:
       operationId: listEntityRelations
@@ -10850,10 +10870,10 @@ components:
         selectedFields:
           type: array
           maxItems: 500
-          description: Explicit qualified entity/page field keys. Omitted preserves all fields; empty exports only record metadata.
+          description: Qualified entity/page keys, optionally prefixed with relation:ID:source/ or relation:ID:target/ for a direct related entity. Related selections export arrays of linked projections, preserving each record ID. Omitted preserves all fields; empty exports only record metadata.
           items:
             type: string
-            pattern: '^(entity|page):[1-9]\d*\.[^\s]+$'
+            pattern: '^(relation:[1-9]\d*:(source|target)/)?(entity|page):[1-9]\d*\.[^\s]+$'
         pageId:
           type: integer
           minimum: 1
@@ -11011,7 +11031,7 @@ components:
           maxItems: 500
           items:
             type: string
-            pattern: '^(entity|page):[1-9]\d*\.[^\s]+$'
+            pattern: '^(relation:[1-9]\d*:(source|target)/)?(entity|page):[1-9]\d*\.[^\s]+$'
         language: { type: string, enum: [ru, en, he] }
     WebhookTestResult:
       type: object

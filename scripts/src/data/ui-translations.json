@@ -1,4 +1,8 @@
 [
+  { "key": "auto.webhookRelation", "ru": "Связь", "en": "Relation", "he": "קשר" },
+  { "key": "auto.webhookRelatedFields", "ru": "Поля связанных сущностей", "en": "Related entity fields", "he": "שדות של ישויות מקושרות" },
+  { "key": "auto.webhookRelatedHint", "ru": "Выберите связь и нужные поля. Если связанных записей несколько, передаются все с их ID; если нет — пустой список.", "en": "Choose a relation and fields. Multiple linked records are sent with their IDs; no links produces an empty list.", "he": "בחרו קשר ושדות. רשומות מקושרות נשלחות עם המזהים שלהן; אם אין קשרים נשלחת רשימה ריקה." },
+  { "key": "auto.webhookNoRelations", "ru": "Связи для этой сущности не настроены.", "en": "No relations configured for this entity.", "he": "לא הוגדרו קשרים לישות זו." },
   { "key": "auto.diag.preparation", "ru": "Подготовка данных", "en": "Data preparation", "he": "הכנת נתונים" },
   { "key": "auto.diag.delivery", "ru": "Доставка HTTP", "en": "HTTP delivery", "he": "שליחת HTTP" },
   { "key": "auto.diag.field", "ru": "Поле", "en": "Field", "he": "שדה" },

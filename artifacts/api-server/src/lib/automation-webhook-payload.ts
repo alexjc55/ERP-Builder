@@ -95,8 +95,17 @@ export async function buildAutomationWebhookPayload(
       ...entityIds.flatMap((id) => fields.get(id) ?? []),
       ...applicablePages.flatMap((p) => pageFields.get(p.id) ?? []),
     ].filter((f) => f.fieldType === "relation" || f.fieldType === "lookup").flatMap((f) => f.relationConfigJson.relationId ? [f.relationConfigJson.relationId] : []))];
-    if (!relationIds.length) break;
-    const batch = await db.select().from(recordLinksTable).where(and(inArray(recordLinksTable.relationId, relationIds), or(inArray(recordLinksTable.sourceRecordId, ids), inArray(recordLinksTable.targetRecordId, ids)))).limit(MAX_RECORDS * 10 + 1);
+    // Explicit edges are followed only from the triggering record, never back
+    // from its order/project to all sibling records.
+    const explicitEdges = depth === 0 ? (selection?.related ?? []).map(r => and(
+      eq(recordLinksTable.relationId, r.relationId),
+      eq(r.direction === "source" ? recordLinksTable.sourceRecordId : recordLinksTable.targetRecordId, recordId),
+    )) : [];
+    if (!relationIds.length && !explicitEdges.length) break;
+    const batch = await db.select().from(recordLinksTable).where(or(
+      ...(relationIds.length ? [and(inArray(recordLinksTable.relationId, relationIds), or(inArray(recordLinksTable.sourceRecordId, ids), inArray(recordLinksTable.targetRecordId, ids)))] : []),
+      ...explicitEdges,
+    )).limit(MAX_RECORDS * 10 + 1);
     if (batch.length > MAX_RECORDS * 10) throw new Error("Webhook projection exceeds link limit");
     for (const link of batch) links.set(link.id, link);
     const nextIds = [...new Set(batch.flatMap((l) => [l.sourceRecordId, l.targetRecordId]))].filter((id) => !records.has(id));
@@ -314,7 +323,26 @@ export async function buildAutomationWebhookPayload(
       .filter((v) => v != null && v !== "")
       .map((v) => typeof v === "object" ? JSON.stringify(v) : String(v));
   }
-  const allFields = [...entityFields, ...contextualEntityFormulas, ...localFields];
+  const relatedFields: Projection[] = (selection?.related ?? []).map(choice => {
+    const field = choice.field;
+    const pageId = "pageId" in field ? field.pageId : undefined;
+    const values = [...links.values()]
+      .filter(l => l.relationId === choice.relationId &&
+        (choice.direction === "source" ? l.sourceRecordId : l.targetRecordId) === recordId)
+      .sort((a, b) => a.id - b.id)
+      .flatMap(link => {
+        const row = records.get(choice.direction === "source" ? link.targetRecordId : link.sourceRecordId);
+        if (!row || row.entityId !== choice.targetEntityId) return [];
+        const projection = project(row, field, pageId, new Set());
+        return [{ relationId: choice.relationId, linkId: link.id, entityId: row.entityId, recordId: row.id,
+          pageId: pageId ?? null, field: projection, resolvedValue: projection.resolvedValue, displayValue: projection.displayValue }];
+      });
+    return { key: choice.key, fieldKey: field.fieldKey, entityId: choice.targetEntityId, pageId: pageId ?? null,
+      contextPageId: pageId ?? null, name: webhookLabel(field.nameJson, language), nameJson: field.nameJson,
+      type: "relation", rawValue: null, resolvedValue: values,
+      displayValue: values.map(v => v.displayValue).filter(Boolean).join(", ") };
+  });
+  const allFields = [...entityFields, ...contextualEntityFormulas, ...localFields, ...relatedFields];
   const payload = { entityId, recordId, values: legacyValues, statusId: current.statusId, schemaVersion: 2,
     language, pageId: null, fields: allFields, ...webhookFileAliases(allFields), ...webhookDisplayValues(allFields) };
   if (Buffer.byteLength(JSON.stringify(payload)) > 2_000_000) throw new Error("Webhook payload exceeds 2 MB");

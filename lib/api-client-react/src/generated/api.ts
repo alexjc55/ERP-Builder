@@ -15196,6 +15196,83 @@ export const useRenameFieldValue = <TError = ErrorType<unknown>,
       return useMutation(getRenameFieldValueMutationOptions(options));
     }
 
+export const getListWebhookRelationsUrl = (entityId: number,) => {
+
+
+
+
+  return `/api/entities/${entityId}/webhook-relations`
+}
+
+/**
+ * @summary List outgoing and incoming relations for webhook field selection
+ */
+export const listWebhookRelations = async (entityId: number, options?: RequestInit): Promise<Relation[]> => {
+
+  return customFetch<Relation[]>(getListWebhookRelationsUrl(entityId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListWebhookRelationsQueryKey = (entityId: number,) => {
+    return [
+    `/api/entities/${entityId}/webhook-relations`
+    ] as const;
+    }
+
+
+export const getListWebhookRelationsQueryOptions = <TData = Awaited<ReturnType<typeof listWebhookRelations>>, TError = ErrorType<unknown>>(entityId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWebhookRelations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListWebhookRelationsQueryKey(entityId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listWebhookRelations>>> = ({ signal }) => listWebhookRelations(entityId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(entityId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWebhookRelations>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListWebhookRelationsQueryResult = NonNullable<Awaited<ReturnType<typeof listWebhookRelations>>>
+export type ListWebhookRelationsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List outgoing and incoming relations for webhook field selection
+ */
+
+export function useListWebhookRelations<TData = Awaited<ReturnType<typeof listWebhookRelations>>, TError = ErrorType<unknown>>(
+ entityId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWebhookRelations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListWebhookRelationsQueryOptions(entityId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
 export const getListEntityRelationsUrl = (entityId: number,) => {
 
 

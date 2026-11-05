@@ -23,6 +23,7 @@ export async function planWebhookFields(entityId: number, selection?: string[]) 
     return f && ("pageId" in f ? pages.find(p => p.id === f.pageId)?.mirrorEntityId : f.entityId);
   };
   const required = new Set<string>();
+  const related: { key: string; relationId: number; direction: "source" | "target"; targetEntityId: number; field: (typeof entityFields)[number] | (typeof localFields)[number] }[] = [];
   const visit = (key: string) => {
     if (required.has(key)) return;
     const f = all.get(key);
@@ -57,8 +58,22 @@ export async function planWebhookFields(entityId: number, selection?: string[]) 
     }
   };
   for (const key of selection) {
+    const match = /^relation:([1-9]\d*):(source|target)\/((?:entity|page):[1-9]\d*\.[^\s]+)$/.exec(key);
+    if (match) {
+      const relationId = Number(match[1]);
+      const direction = match[2] as "source" | "target";
+      const fieldKey = match[3]!;
+      const relation = relations.find(r => r.id === relationId);
+      if (!relation || (direction === "source" ? relation.sourceEntityId : relation.targetEntityId) !== entityId)
+        throw new Error("Webhook relation does not belong to the triggering entity");
+      const targetEntityId = direction === "source" ? relation.targetEntityId : relation.sourceEntityId;
+      if (owner(fieldKey) !== targetEntityId) throw new Error("Webhook field does not belong to the related entity");
+      visit(fieldKey);
+      if (!related.some(r => r.key === key)) related.push({ key, relationId, direction, targetEntityId, field: all.get(fieldKey)! });
+      continue;
+    }
     if (owner(key) !== entityId) throw new Error(`Webhook field does not belong to the triggering entity: ${key}`);
     visit(key);
   }
-  return { required, selected: new Set(selection) };
+  return { required, selected: new Set(selection), related };
 }

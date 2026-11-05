@@ -91,6 +91,18 @@ export async function buildWebhookTestPayload(entityId: number, options: Options
     for (const f of defs.filter(f => f.fieldType === "function" && !selection)) fields.push(await project(f, entityId, null, p.id));
     for (const f of localDefs.filter(f => f.pageId === p.id && selected(f))) fields.push(await project(f, entityId, p.id));
   }
+  for (const choice of selection?.related ?? []) {
+    const field = choice.field;
+    const pageId = "pageId" in field ? field.pageId : null;
+    const projection = await project(field, choice.targetEntityId, pageId);
+    fields.push({
+      key: choice.key, fieldKey: field.fieldKey, entityId: choice.targetEntityId, pageId, contextPageId: pageId,
+      name: webhookLabel(field.nameJson, language), nameJson: field.nameJson, type: "relation", rawValue: null,
+      resolvedValue: [{ relationId: choice.relationId, linkId: 0, entityId: choice.targetEntityId, recordId: 0,
+        pageId, field: projection, resolvedValue: projection.resolvedValue, displayValue: projection.displayValue }],
+      displayValue: projection.displayValue,
+    });
+  }
   return { test: true, entityId, recordId: 0,
     values: Object.fromEntries(defs.filter(selected).map(f => [f.fieldKey, ["relation", "lookup"].includes(f.fieldType) ? ["TEST"] : syntheticFieldValue(f)])),
     statusId: null, schemaVersion: 2, language, pageId: null, fields, ...webhookFileAliases(fields), ...webhookDisplayValues(fields) };

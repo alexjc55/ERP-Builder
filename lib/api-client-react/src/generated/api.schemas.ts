@@ -5411,7 +5411,7 @@ export interface AutomationAction {
   url?: string;
   includeRecord?: boolean;
   /**
-     * Explicit qualified entity/page field keys. Omitted preserves all fields; empty exports only record metadata.
+     * Qualified entity/page keys, optionally prefixed with relation:ID:source/ or relation:ID:target/ for a direct related entity. Related selections export arrays of linked projections, preserving each record ID. Omitted preserves all fields; empty exports only record metadata.
      * @maxItems 500
      */
   selectedFields?: string[];

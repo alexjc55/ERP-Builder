@@ -35,12 +35,17 @@ function fileLinks(input: unknown, depth = 0): FileLink[] | null {
 
 export function webhookFileAliases(projections: readonly unknown[]) {
   const entityEntries: [string, FileLink[]][] = [];
+  const relatedEntries: [string, FileLink[]][] = [];
   const pageEntries = new Map<string, [string, FileLink[]][]>();
   for (const input of projections) {
     const field = object(input);
     if (!field || typeof field.fieldKey !== "string") continue;
     const files = fileLinks(field);
     if (files === null) continue;
+    if (typeof field.key === "string" && field.key.startsWith("relation:")) {
+      relatedEntries.push([field.key, files]);
+      continue;
+    }
     if (field.pageId == null && field.contextPageId == null) {
       entityEntries.push([field.fieldKey, files]);
     } else if (typeof field.pageId === "number") {
@@ -50,6 +55,7 @@ export function webhookFileAliases(projections: readonly unknown[]) {
     }
   }
   return {
+    ...(relatedEntries.length ? { relatedFiles: Object.fromEntries(relatedEntries) } : {}),
     files: Object.fromEntries(entityEntries),
     pageFiles: Object.fromEntries([...pageEntries].map(([pageId, entries]) => [pageId, Object.fromEntries(entries)])),
   };
