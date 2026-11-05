@@ -1,10 +1,10 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { deliverWebhook } from "./webhook-delivery";
+import { preparationDiagnostic, type WebhookDiagnostic } from "./webhook-diagnostics";
 import { lockStatusTagReferences } from "./status-tag-lock";
 import { createHash } from "node:crypto";
 import { runActivityAction, runActivityRule, runActivityReminders, claimActivitySchedule, recordStatusActivity } from "./activity-automation";
 import { lockAndValidateUserReferences, referencedUserIds } from "./user-reference-barrier";
-import { isIP } from "node:net";
-import { lookup } from "node:dns/promises";
 import {
   db,
   tagsTable,
@@ -839,70 +839,6 @@ export async function systemSetRelatedStatus(
 // Webhook (SSRF-guarded)
 // ---------------------------------------------------------------------------
 
-function isPrivateIp(ip: string): boolean {
-  const v = isIP(ip);
-  if (v === 4) {
-    const p = ip.split(".").map(Number);
-    if (p[0] === 10) return true;
-    if (p[0] === 127) return true;
-    if (p[0] === 0) return true;
-    if (p[0] === 169 && p[1] === 254) return true;
-    if (p[0] === 172 && p[1]! >= 16 && p[1]! <= 31) return true;
-    if (p[0] === 192 && p[1] === 168) return true;
-    return false;
-  }
-  if (v === 6) {
-    const lc = ip.toLowerCase();
-    if (lc === "::1" || lc === "::") return true;
-    if (lc.startsWith("fe80") || lc.startsWith("fc") || lc.startsWith("fd")) return true;
-    // IPv4-mapped
-    const m = lc.match(/::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-    if (m) return isPrivateIp(m[1]!);
-    return false;
-  }
-  return false;
-}
-
-async function sendWebhook(url: string, payload: unknown, log: Log): Promise<boolean> {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    log.error({ url }, "Automation webhook: invalid URL");
-    return false;
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    log.error({ url }, "Automation webhook: only http/https allowed");
-    return false;
-  }
-  try {
-    const addrs = await lookup(parsed.hostname, { all: true });
-    if (addrs.length === 0 || addrs.some((a) => isPrivateIp(a.address))) {
-      log.error({ host: parsed.hostname }, "Automation webhook: host resolves to a private/loopback address");
-      return false;
-    }
-  } catch (err) {
-    log.error({ err, host: parsed.hostname }, "Automation webhook: DNS lookup failed");
-    return false;
-  }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-      redirect: "error",
-    });
-    return res.ok;
-  } catch (err) {
-    log.error({ err, url }, "Automation webhook: request failed");
-    return false;
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Action execution
@@ -1248,12 +1184,13 @@ async function runActions(
     notificationKey: string;
   },
   log: Log,
-): Promise<{ type: string; ok: boolean; matched?: number; error?: string }[]> {
-  const summary: { type: string; ok: boolean; matched?: number; error?: string }[] = [];
+): Promise<{ type: string; ok: boolean; matched?: number; error?: string; diagnostic?: WebhookDiagnostic }[]> {
+  const summary: { type: string; ok: boolean; matched?: number; error?: string; diagnostic?: WebhookDiagnostic }[] = [];
   for (const [actionIndex, action] of actions.entries()) {
     let ok = false;
     let matched: number | undefined;
     let error: string | undefined;
+    let diagnostic: WebhookDiagnostic | undefined;
     switch (action.type) {
       case "notify":
       case "create_task": {
@@ -1363,8 +1300,19 @@ async function runActions(
         break;
       }
       case "webhook": {
-        const payload = await buildAutomationWebhookPayload(ctx.entityId, ctx.recordId, action);
-        ok = await sendWebhook(action.url, payload, log);
+        let payload: unknown;
+        try {
+          payload = await buildAutomationWebhookPayload(ctx.entityId, ctx.recordId, action);
+        } catch (err) {
+          diagnostic = preparationDiagnostic(err);
+          // Preserve fail-fast semantics for preparation failures.
+          summary.push({ type: action.type, ok: false, diagnostic });
+          return summary;
+        }
+        const delivery = await deliverWebhook(action.url, payload);
+        ok = delivery.ok;
+        if (!ok) diagnostic = { stage: "delivery", code: delivery.error ?? "network_error",
+          ...(delivery.statusCode ? { statusCode: delivery.statusCode } : {}) };
         break;
       }
       case "generate_document": {
@@ -1387,7 +1335,7 @@ async function runActions(
         break;
       }
     }
-    summary.push({ type: action.type, ok, ...(matched != null ? { matched } : {}), ...(error ? { error } : {}) });
+    summary.push({ type: action.type, ok, ...(matched != null ? { matched } : {}), ...(error ? { error } : {}), ...(diagnostic ? { diagnostic } : {}) });
   }
   return summary;
 }

@@ -1,3 +1,4 @@
+import { safeRunDetail } from "../lib/webhook-diagnostics";
 import { UpdateTransferPolicyBody } from "@workspace/api-zod";
 import { transferDefinition } from "../lib/record-transfers";
 import { Router, type IRouter } from "express";
@@ -655,7 +656,7 @@ router.get("/entities/:entityId/automation-runs", requireAuth, requireAdmin("aut
     .where(eq(entityAutomationRunsTable.entityId, params.data.entityId))
     .orderBy(desc(entityAutomationRunsTable.createdAt))
     .limit(200);
-  res.json(runs);
+  res.json(runs.map(run => ({ ...run, detailJson: safeRunDetail(run.detailJson) })));
 });
 
 router.get("/automations/:id", requireAuth, requireAdmin("automations"), async (req, res): Promise<void> => {

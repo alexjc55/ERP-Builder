@@ -11,6 +11,7 @@ import { aggregateLinkedValues } from "./linked-formula-resolver";
 import { webhookFileAliases } from "./automation-webhook-files";
 import { webhookDisplayValues } from "./automation-webhook-values";
 import { planWebhookFields, webhookFieldKey } from "./webhook-field-selection";
+import { WebhookPreparationError } from "./webhook-diagnostics";
 
 type Field = EntityField | PageField;
 type RecordRow = typeof entityRecordsTable.$inferSelect;
@@ -151,7 +152,16 @@ export async function buildAutomationWebhookPayload(
     if ([...defs, ...entityPages.flatMap((p) => pageFields.get(p.id) ?? [])].some((f) => f.formulaConfigJson.groupResult?.enabled)) {
       const candidates = await db.select().from(entityRecordsTable).where(and(eq(entityRecordsTable.entityId, id), isNull(entityRecordsTable.archivedAt))).limit(MAX_RECORDS + 1);
       const combined = new Map([...candidates, ...rows].map((r) => [r.id, r]));
-      if (combined.size > MAX_RECORDS) throw new Error(`Webhook grouped formulas exceed ${MAX_RECORDS} candidate records`);
+      if (combined.size > MAX_RECORDS) {
+        const page = entityPages.find(p => (pageFields.get(p.id) ?? []).some(f => f.formulaConfigJson.groupResult?.enabled));
+        const field = defs.find(f => f.formulaConfigJson.groupResult?.enabled)
+          ?? (page ? (pageFields.get(page.id) ?? []).find(f => f.formulaConfigJson.groupResult?.enabled) : undefined);
+        const failure = new WebhookPreparationError({ stage: "preparation", code: "group_limit",
+          ...(field ? { fieldId: field.id } : {}),
+          ...(field && "pageId" in field ? { pageId: field.pageId } : {}) });
+        failure.message = `Webhook grouped formulas exceed ${MAX_RECORDS} candidate records`;
+        throw failure;
+      }
       rows = [...combined.values()];
       if (entityPages.length && rows.length) {
         const locals = await db.select().from(pageRecordValuesTable).where(and(inArray(pageRecordValuesTable.pageId, entityPages.map((p) => p.id)), inArray(pageRecordValuesTable.recordId, rows.map((r) => r.id))));

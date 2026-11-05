@@ -1,3 +1,4 @@
+import { AutomationRunDetails } from "@/components/AutomationRunDetails";
 import { useState, useEffect, useCallback, type ReactElement } from "react";
 import { useParams, useLocation } from "wouter";
 import { RecordTagPicker } from "@/components/RecordTagPicker";
@@ -1574,6 +1575,7 @@ export default function EntityAutomationsPage() {
                       <td className="py-1.5 px-2 text-slate-500">{r.recordId == null ? "—" : `#${r.recordId}`}</td>
                       <td className="py-1.5 px-2">
                         <RunStatusBadge status={r.status} t={t} />
+                        <AutomationRunDetails detail={r.detailJson} status={r.status} />
                       </td>
                     </tr>
                   );

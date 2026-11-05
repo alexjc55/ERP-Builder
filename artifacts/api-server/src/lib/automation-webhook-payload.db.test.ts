@@ -9,6 +9,7 @@ import {
 } from "@workspace/db";
 import { buildAutomationWebhookPayload } from "./automation-webhook-payload";
 import { buildWebhookTestPayload } from "./webhook-test-payload";
+import { preparationDiagnostic, safeRunDetail } from "./webhook-diagnostics";
 
 // Explicit opt-in: this suite inserts and removes isolated fixtures, never migrates.
 test("versioned webhook latest values, projections and backward compatibility", {
@@ -171,7 +172,15 @@ test("versioned webhook latest values, projections and backward compatibility", 
     await db.insert(entityRecordsTable).values(Array.from({ length: 511 }, (_, i) => ({
       entityId: a!.id, valuesJson: { name: `Unrelated ${i}` },
     })));
-    await assert.rejects(() => buildAutomationWebhookPayload(a!.id, record!.id, { includeRecord: true }), /grouped formulas exceed/);
+    await assert.rejects(() => buildAutomationWebhookPayload(a!.id, record!.id, { includeRecord: true }), (error: unknown) => {
+      const diagnostic = preparationDiagnostic(error);
+      assert.equal(diagnostic.code, "group_limit");
+      assert.equal(diagnostic.pageId, secondPage!.id);
+      assert.ok(diagnostic.fieldId);
+      assert.deepEqual(safeRunDetail({ actions: [{ ok: false, diagnostic }] }),
+        { actions: [{ ok: false, diagnostic }] });
+      return true;
+    });
     const selectedFields = [`entity:${a!.id}.text_result`, `entity:${a!.id}.order_file`, `page:${page!.id}.name`];
     const filtered = await buildAutomationWebhookPayload(a!.id, record!.id, { includeRecord: true, selectedFields });
     assert.ok("fields" in filtered && filtered.fields);
