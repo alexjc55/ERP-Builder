@@ -219,3 +219,31 @@ mtime_ms = 1793891829506
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/855cfb6c-c185-4c32-8096-27a3896dd51e/dff0f834-0cd7-4341-b17c-b2809c141963"
 storage_version_token = "1793891847775422"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "SY-6iVF45QUnilTad6pz6"
+uri = "file://generated-artifacts/erp-webhook-related.tar.gz"
+type = "unspecified"
+title = "Обновление: поля связанных сущностей в вебхуке"
+description = "Изолированный пакет без CRM. Проверка совместимости, установка, сборка, откат и инструкция README."
+logical_id = "48fe3eed-ee71-458b-a423-167db7c1d326"
+content_hash = "sha256:4432d79ef671a780cb3c75055003d9bd2b6976abbe00878ac27c162cd64e1331"
+size = 290612
+mtime_ms = 1793895272874
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/48fe3eed-ee71-458b-a423-167db7c1d326/6b6ef7db-839b-40ce-9589-9fcfa18ec41c"
+storage_version_token = "1793895298362506"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "PTKgZDLYpHpsnwv7eRT73"
+uri = "file://generated-artifacts/erp-webhook-related.tar.gz.sha256"
+type = "unspecified"
+title = "Контрольная сумма архива"
+description = "Скачать рядом с архивом; проверяется командой sha256sum -c."
+logical_id = "39d37e14-a121-4a7e-9da6-6dcc036f1dad"
+content_hash = "sha256:73610403566dcde46fe9a455c9507a53d847007e6e6e833906219b82a7e7a0b7"
+size = 93
+mtime_ms = 1793895272898
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/39d37e14-a121-4a7e-9da6-6dcc036f1dad/5b28d7b7-34c1-439f-9d03-e8f1d3efb313"
+storage_version_token = "1793895299639204"
+content_type = "application/octet-stream"

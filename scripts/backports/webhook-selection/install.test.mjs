@@ -7,8 +7,8 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const workspace = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const bundle = path.join(workspace, "generated-artifacts/erp-webhook-selection");
-const baseline = path.join(workspace, "generated-artifacts/server-hotfix/source");
+const bundle = path.resolve(workspace, process.env.WEBHOOK_TEST_BUNDLE ?? "generated-artifacts/erp-webhook-selection");
+const baseline = path.resolve(workspace, process.env.WEBHOOK_TEST_BASELINE ?? "generated-artifacts/server-hotfix/source");
 const manifest = JSON.parse(fs.readFileSync(path.join(bundle, "manifest.json")));
 function fixture() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "webhook-install-test-"));
