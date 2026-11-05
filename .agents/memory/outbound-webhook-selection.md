@@ -5,6 +5,12 @@ description: User requirements for outgoing payload composition and dependency p
 
 The user confirmed report fields are not used by the outgoing webhook receiver. Payload composition must be explicitly configurable per webhook, not implicitly tied to whichever page created the record.
 
+Related-field selection must be universal: derive available related entities and their fields from the triggering entity's configured relations, not a hardcoded Orders section. Projects and other configured relations must be selectable without creating lookup fields just for the webhook.
+
+**Why:** The user already received related values in the legacy webhook and rejected adding ERP fields merely to recover those values in selected-field mode.
+
+**How to apply:** Model the selected relationship path as well as the target field, so different relationships to the same entity remain distinguishable; continue pruning unselected dependencies before record loading.
+
 **Why:** The old export included all mirror-page report formulas and failed when the unarchived item population exceeded its 500-record grouped-formula guard. Normal business volume includes thousands of active items; raising that guard alone does not remove unnecessary work.
 
 **How to apply:** Preserve existing all-fields integrations until edited. In explicit selection mode resolve necessary dependencies before fetching record graphs; do not merely filter the final JSON. Internal formula operands must not become additional output fields. Retain guarded, correct grouped calculations when users explicitly select fields that need them. Never test against the user's live receiver without authorization. External-server fixes must remain separate from unfinished CRM deployment.
