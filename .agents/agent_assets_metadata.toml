@@ -191,3 +191,31 @@ mtime_ms = 1791326039928
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/87d8aebb-f5e1-4ff9-abc9-1820dcaaee8e/564cb0b0-bdd6-4a98-80d3-6494edc2623d"
 storage_version_token = "1791326068318097"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "-hX6iGzisfm_LHabnV9bB"
+uri = "file://generated-artifacts/erp-webhook-selection.tar.gz"
+type = "unspecified"
+title = "ERP — выбор полей вебхука без CRM"
+description = "Проверяемый комплект: 14 файлов, контроль версий, резервная копия, сборка и откат. Сначала выполнить только install.mjs check."
+logical_id = "c68ee4fe-4d21-48de-8d6c-8bfe2910ae3f"
+content_hash = "sha256:7e59b33828b57ce5a7cf880c993ae0ec1ae4ce57ba7083d764a78bf92efe3fc7"
+size = 311023
+mtime_ms = 1793891829478
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/c68ee4fe-4d21-48de-8d6c-8bfe2910ae3f/10bd97ae-15fe-4aeb-8ac4-89859436349b"
+storage_version_token = "1793891846324806"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "FENp7pBWF7laryi9MDuaz"
+uri = "file://generated-artifacts/erp-webhook-selection.tar.gz.sha256"
+type = "unspecified"
+title = "Контрольная сумма архива"
+description = "Сохранить рядом с erp-webhook-selection.tar.gz для проверки sha256sum."
+logical_id = "855cfb6c-c185-4c32-8096-27a3896dd51e"
+content_hash = "sha256:60ec6bea8a83f7622a6c2a6a87f5de14844d1c31c2994ebe58c186d8fe145dc3"
+size = 95
+mtime_ms = 1793891829506
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/855cfb6c-c185-4c32-8096-27a3896dd51e/dff0f834-0cd7-4341-b17c-b2809c141963"
+storage_version_token = "1793891847775422"
+content_type = "application/octet-stream"
