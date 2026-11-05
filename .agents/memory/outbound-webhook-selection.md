@@ -7,6 +7,12 @@ The user confirmed report fields are not used by the outgoing webhook receiver. 
 
 Related-field selection must be universal: derive available related entities and their fields from the triggering entity's configured relations, not a hardcoded Orders section. Projects and other configured relations must be selectable without creating lookup fields just for the webhook.
 
+The user distinguishes an item's own comment from the linked order's comment. Never treat equally labelled “Комментарий” fields as interchangeable or infer current server configuration from an older payload.
+
+**Why:** A historical payload can contain lookup and page-local comments simultaneously; the user explicitly corrected conflation with the item's own comment.
+
+**How to apply:** Identify each field by entity/page ownership and relationship source before recommending webhook selections or receiver mappings.
+
 **Why:** The user already received related values in the legacy webhook and rejected adding ERP fields merely to recover those values in selected-field mode.
 
 **How to apply:** Model the selected relationship path as well as the target field, so different relationships to the same entity remain distinguishable; continue pruning unselected dependencies before record loading.
