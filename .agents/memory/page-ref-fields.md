@@ -2,6 +2,12 @@
 name: page_ref page fields
 description: live page-field alias that reads and permission-gated writes another mirror page's local field for the same record
 ---
+On “Бухгалтерия — Джеки”, the user expects “К оплате” to subtract “Оплачено” from the displayed page's “Стоимость покраски”, not from an identically named entity-level calculated cost.
+
+**Why:** The page cost can be a separately entered accounting amount, while the entity cost calculates quantity × rate. Equal labels/keys do not imply interchangeable amounts.
+
+**How to apply:** Preserve the page-owned source when adjusting this formula; prefer an explicitly qualified page reference. Treat an empty payment as zero, and distinguish rounding of displayed payments from stored fractional amounts.
+
 A `page_ref` page field on mirror page B is a live alias of a page-local field from another page A with the SAME effective entity — same record, no relation/link involved. Its value may be edited from B, but A remains the only storage authority.
 
 Rules that must stay consistent:
