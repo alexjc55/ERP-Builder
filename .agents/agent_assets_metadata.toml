@@ -247,3 +247,17 @@ mtime_ms = 1793895272898
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/39d37e14-a121-4a7e-9da6-6dcc036f1dad/5b28d7b7-34c1-439f-9d03-e8f1d3efb313"
 storage_version_token = "1793895299639204"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "8ikCC7OVV7bWdXCkUDnpU"
+uri = "file://generated-artifacts/erp-formula-page-ref.tar.gz"
+type = "unspecified"
+title = "Исправление формулы «К оплате» для VPS"
+description = "Точечный пакет без CRM: один исходный файл, проверка версии, резервная копия, сборка API и инструкция отката."
+logical_id = "6d26a309-0800-48fe-ae2d-f6feedba08e3"
+content_hash = "sha256:2d3550a362887b96a8b027333b1e175ee78cd875e12fd4c8b28e31b1b89c8cbd"
+size = 23449
+mtime_ms = 1795005881255
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/6d26a309-0800-48fe-ae2d-f6feedba08e3/7a08f6c2-c37b-482b-9f55-866a997cffd8"
+storage_version_token = "1795005895097262"
+content_type = "application/octet-stream"
