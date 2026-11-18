@@ -35,6 +35,38 @@ const managerLookup = {
   fieldType: "lookup",
   relationConfigJson: { relationId: 25, relatedFieldKey: "project_manager" },
 };
+
+test("page-ref arithmetic discovers its source and preserves the page scalar namespace", () => {
+  for (const key of ["stoimost_pokraski", "stoimost_pokraski_buh"]) {
+    const alias = { fieldKey: key, fieldType: "page_ref", scope: "page" as const, pageId: 95,
+      pageRefConfigJson: { sourcePageId: 87, sourceFieldKey: "stoimost_pokraski" } };
+    const due = { fieldKey: "due", fieldType: "function", scope: "page" as const, pageId: 95,
+      formulaConfigJson: { expression: `{${key}}-{paid}` } };
+    assert.deepEqual(legacyFormulaSourcesFromFields([alias, due], [], 72), [
+      { kind: "pageLocal", key, pageId: 87, fieldKey: "stoimost_pokraski" },
+    ]);
+    const pageFields = [alias, due, { fieldKey: "paid", fieldType: "number" }];
+    const rows = [
+      { id: 1, entityValues: {}, pageValues: {} },
+      { id: 2, entityValues: {}, pageValues: { paid: 465 } },
+      { id: 3, entityValues: {}, pageValues: { paid: 414.4 } },
+    ];
+    const inputs = new Map([[1, { [key]: 300 }], [2, { [key]: 465.5 }], [3, { [key]: 414.4 }]]);
+    const values = materializeVisiblePageFormulas({
+      entityId: 72, pageId: 95, rows, pageFields,
+      entityFields: [{ fieldKey: "stoimost_pokraski", fieldType: "function", formulaConfigJson: { expression: "999" } }],
+      hiddenEntity: new Set(), hiddenPage: new Set(), linkedInputs: inputs,
+    });
+    assert.deepEqual(rows.map(row => values.get(row.id)?.due), [300, 0.5, 0]);
+    const denied = { [key]: 300 };
+    markDeniedFormulaProjection(denied, key);
+    const blocked = materializeVisiblePageFormulas({
+      entityId: 72, pageId: 95, rows: [rows[0]], pageFields, entityFields: [],
+      hiddenEntity: new Set(), hiddenPage: new Set(), linkedInputs: new Map([[1, denied]]),
+    });
+    assert.equal(blocked.get(1)?.due, null);
+  }
+});
 const managerFormula = {
   fieldKey: "manager",
   fieldType: "function",

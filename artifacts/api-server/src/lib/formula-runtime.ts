@@ -47,7 +47,7 @@ export async function loadFormulaOptions(): Promise<FormulaEvaluationOptions> {
   };
 }
 
-type FormulaConfiguredField = { fieldType: string; formulaConfigJson?: unknown; relationConfigJson?: unknown };
+type FormulaConfiguredField = { fieldType: string; formulaConfigJson?: unknown; relationConfigJson?: unknown; pageRefConfigJson?: unknown };
 type FormulaDependencyField = FormulaConfiguredField & {
   fieldKey: string;
   relationConfigJson?: unknown;
@@ -157,6 +157,7 @@ function deniedFormulaCachePaths(
 type LegacyRelationField = {
   fieldKey: string;
   fieldType: string;
+  pageRefConfigJson?: unknown;
   formulaConfigJson?: unknown;
   relationConfigJson?: unknown;
   scope: "entity" | "page";
@@ -331,6 +332,13 @@ export function legacyFormulaSourcesFromFields(
   for (const key of references) {
     const qualifiedFieldKey = sameEntityQualifiedFieldKey(key, entityId);
     const field = qualifiedFieldKey == null ? effectiveFields.get(key) : entityFields.get(qualifiedFieldKey);
+    if (field?.scope === "page" && field.fieldType === "page_ref") {
+      const config = field.pageRefConfigJson as { sourcePageId?: number; sourceFieldKey?: string } | undefined;
+      if (Number.isInteger(config?.sourcePageId) && config!.sourcePageId! > 0 && config?.sourceFieldKey) {
+        result.push({ kind: "pageLocal", key, pageId: config.sourcePageId!, fieldKey: config.sourceFieldKey });
+      }
+      continue;
+    }
     if (!field || (field.fieldType !== "relation" && field.fieldType !== "lookup")) continue;
     const config = field.relationConfigJson as {
       relationId?: unknown; relatedFieldKey?: unknown; relatedPageId?: unknown;
@@ -403,7 +411,7 @@ function legacySourceKeysOf(
   return [...references].filter((key) => {
     const qualifiedFieldKey = sameEntityQualifiedFieldKey(key, entityId);
     const field = qualifiedFieldKey == null ? byKey.get(key) : entityByKey.get(qualifiedFieldKey);
-    return field?.fieldType === "relation" || field?.fieldType === "lookup";
+    return field?.fieldType === "relation" || field?.fieldType === "lookup" || field?.fieldType === "page_ref";
   });
 }
 
@@ -895,6 +903,7 @@ export async function mergeLinkedFormulaInputs(options: {
           fieldKey: pageFieldsTable.fieldKey,
           fieldType: pageFieldsTable.fieldType,
           relationConfigJson: pageFieldsTable.relationConfigJson,
+          pageRefConfigJson: pageFieldsTable.pageRefConfigJson,
         }).from(pageFieldsTable).where(and(
           eq(pageFieldsTable.pageId, options.pageId),
           eq(pageFieldsTable.isActive, true),
@@ -953,6 +962,8 @@ export async function mergeLinkedFormulaInputs(options: {
   // without suppressing unrelated allowed inputs.
   const sourceRequirements = sourcesToConsider.map((source) => {
     const resources: LinkedFormulaResource[] = [...baseResources];
+    const legacyBase = legacyBaseResources.get(source.key);
+    if (legacyBase && !explicitKeys.has(source.key)) resources.push(legacyBase);
     if (source.kind === "pageLocal") {
       resources.push(
         { kind: "page", pageId: source.pageId, entityId: options.entityId },
@@ -960,8 +971,6 @@ export async function mergeLinkedFormulaInputs(options: {
       );
     } else {
       resources.push({ kind: "entity", entityId: source.targetEntityId });
-      const legacyBase = legacyBaseResources.get(source.key);
-      if (legacyBase && !explicitKeys.has(source.key)) resources.push(legacyBase);
       if (source.value) resources.push({ kind: "field", entityId: source.targetEntityId, ...source.value });
       if (source.targetPageId != null) resources.push({ kind: "page", pageId: source.targetPageId, entityId: source.targetEntityId });
       if (source.join.kind === "equality") for (const pair of source.join.on) {
@@ -1514,7 +1523,7 @@ function prepareMaterializationValues(options: {
     // any same-key entity scalar for qualified {entity:<id>.<key>} reads.
     if (
       pageField
-      && (pageField.fieldType === "relation" || pageField.fieldType === "lookup")
+      && (pageField.fieldType === "relation" || pageField.fieldType === "lookup" || pageField.fieldType === "page_ref")
       && hasLinkedValue
     ) {
       scopePageValues[sourceKey] = options.linkedValues[sourceKey];

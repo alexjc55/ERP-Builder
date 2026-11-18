@@ -8,6 +8,12 @@ On “Бухгалтерия — Джеки”, the user expects “К опла�
 
 **How to apply:** Preserve the page-owned source when adjusting this formula. Validate any proposed qualified reference through the save-boundary validator, not just the arithmetic evaluator: a current-page page_ref can be rejected as a colliding external source. Treat an empty payment as zero, and distinguish rounding of displayed payments from stored fractional amounts.
 
+Users must be able to use the visible current-page alias in formulas without learning internal source-page IDs or renaming fields to work around resolution bugs.
+
+**Why:** The user rejected manually finding page IDs; renaming the accounting cost alias did not fix the missing dependency. A separately materialized formula result can overwrite the correct page-values calculation when its input-loading path omits aliases.
+
+**How to apply:** Check both the page-values response and the records-query formula response before blaming a same-key collision. Resolve alias inputs through the permission-aware dependency path and preserve checks on both alias and source.
+
 A `page_ref` page field on mirror page B is a live alias of a page-local field from another page A with the SAME effective entity — same record, no relation/link involved. Its value may be edited from B, but A remains the only storage authority.
 
 Rules that must stay consistent:
