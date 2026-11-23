@@ -6,6 +6,21 @@ description: Durable realtime-presence, privacy, optimistic-concurrency, and loc
 Use authenticated streaming `fetch` for SSE so the bearer token stays in the
 Authorization header; never put the token in the URL. Presence is ephemeral,
 per page, soft (not a lock), and must remain privacy-safe for restricted roles.
+
+Users limited to their own or filtered rows must receive no other page
+participants, names, avatars or counts. Viewers with all-row access may still
+see restricted participants; restrictions on field visibility alone must not
+hide the participant list.
+
+**Why:** Manufacturers mistook seeing other manufacturers' avatars for shared
+access to their orders. The user explicitly requires asymmetric disclosure
+based on effective record visibility, not role names or cosmetic hiding.
+
+**How to apply:** Gate outgoing snapshots and updates on fresh recipient row
+permissions. Clear stale presence after permission changes, but keep opaque
+record invalidations active. Do not remove restricted users from the registry
+needed by unrestricted viewers.
+
 Mutation notifications are opaque page/table invalidations; record IDs, field
 keys, versions, values, and emails must not be broadcast to recipients that may
 have different row or field visibility. Editing coordinates are shown only when

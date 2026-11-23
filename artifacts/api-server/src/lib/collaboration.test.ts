@@ -6,6 +6,7 @@ import {
   PRESENCE_TTL_MS,
   STREAM_AUTHORIZATION_TIMEOUT_MS,
   addStream,
+  canViewPagePresence,
   broadcast,
   disposeCollaboration,
   globalPresenceSnapshot,
@@ -14,8 +15,52 @@ import {
 } from "./collaboration";
 
 type FakeInterval = { callback: () => void; delay: number; cleared: boolean; unref(): void };
-const authorized = async () => ({ canSeeEditing: true });
+const authorized = async () => ({ canSeeEditing: true, canSeePresence: true });
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+test("page presence requires unrestricted rows, independently of field visibility", () => {
+  assert.equal(canViewPagePresence("all", 0), true);
+  assert.equal(canViewPagePresence("own", 0), false);
+  assert.equal(canViewPagePresence("filter", 0), false);
+  assert.equal(canViewPagePresence("all", 1), false);
+});
+
+test("restricted recipients receive no identities while unrestricted viewers see everyone", async () => {
+  const pageId = 9_876_550;
+  const maker = fakeResponse(), manager = fakeResponse(), another = fakeResponse();
+  let managerAllowed = true;
+  try {
+    putPresence(pageId, "maker", { id: 801, name: "Maker One" }, null);
+    putPresence(pageId, "another", { id: 802, name: "Maker Two" }, null);
+    addStream(pageId, "maker", maker, false, 801, async () => ({ canSeeEditing: false, canSeePresence: false }));
+    addStream(pageId, "another", another, false, 802, async () => ({ canSeeEditing: false }));
+    addStream(pageId, "manager", manager, false, 803, async () => ({
+      canSeeEditing: false, canSeePresence: managerAllowed,
+    }));
+    await settle();
+    assert.ok(manager.writes.some(f => f.includes("Maker One") && f.includes("Maker Two")));
+    putPresence(pageId, "manager", { id: 803, name: "Manager" }, null);
+    await settle();
+    for (const res of [maker, another]) {
+      assert.ok(res.writes.some(f => f.includes('event:snapshot') && f.includes('"presence":[]')));
+      assert.ok(res.writes.some(f => f.includes('event:presence') && f.includes('"presence":[]')));
+      assert.ok(res.writes.every(f => !/Maker|Manager|userId|color|editing/.test(f)));
+    }
+    managerAllowed = false;
+    broadcast(pageId, "table_changed", {});
+    await settle();
+    assert.ok(manager.writes.at(-2)?.includes('event:presence\ndata:{"presence":[]}'));
+    assert.ok(manager.writes.at(-1)?.includes('event:table_changed'));
+    assert.equal(maker.writableEnded, false, "row restrictions must not stop realtime refresh");
+    assert.ok(maker.writes.at(-1)?.includes('event:table_changed'));
+    managerAllowed = true;
+    broadcast(pageId, "table_changed", {});
+    await settle();
+    assert.ok(manager.writes.at(-2)?.includes("Maker One"));
+  } finally {
+    disposeCollaboration();
+  }
+});
 
 function fakeResponse(acceptWrites = true): Response & { writes: string[]; endCalls: number } {
   const response: {
@@ -127,7 +172,7 @@ test("open stream rechecks access before changes and presence; revoked participa
   try {
     addStream(pageId, "alice", alice, true, 601, async () => {
       checks += 1;
-      return allowed ? { canSeeEditing: true } : null;
+      return allowed ? { canSeeEditing: true, canSeePresence: true } : null;
     });
     addStream(pageId, "bob", bob, true, 602, authorized);
     putPresence(pageId, "alice", { id: 601, name: "Alice" }, null);
@@ -163,7 +208,7 @@ test("presence coordinates use fresh field/row visibility and failed checks fail
   try {
     addStream(pageId, "viewer", response, true, 603, async () => {
       if (fail) throw new Error("Authorization unavailable");
-      return { canSeeEditing };
+      return { canSeeEditing, canSeePresence: true };
     });
     await settle();
     canSeeEditing = false;
@@ -210,8 +255,8 @@ test("in-flight checks cannot write after stream replacement; pending frames are
 
 test("distinct record invalidations coalesce into a full opaque refresh without losing snapshot coverage", async () => {
   const pageId = 9_876_513;
-  let release!: (value: { canSeeEditing: boolean }) => void;
-  const gate = new Promise<{ canSeeEditing: boolean }>(resolve => { release = resolve; });
+  let release!: (value: { canSeeEditing: boolean; canSeePresence: boolean }) => void;
+  const gate = new Promise<{ canSeeEditing: boolean; canSeePresence: boolean }>(resolve => { release = resolve; });
   const response = fakeResponse();
   let checks = 0;
   try {
@@ -220,7 +265,7 @@ test("distinct record invalidations coalesce into a full opaque refresh without 
     broadcast(pageId, "record_changed", { recordId: 2, version: 3 });
     broadcast(pageId, "page_changed", { recordId: 3 });
     broadcast(pageId, "delete", { recordId: 4 });
-    release({ canSeeEditing: true });
+    release({ canSeeEditing: true, canSeePresence: true });
     await settle();
     assert.equal(response.writes.length, 2);
     assert.ok(response.writes[0].startsWith("event:snapshot"));

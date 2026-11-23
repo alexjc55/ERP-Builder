@@ -12,7 +12,7 @@ import {
   mostPermissiveFieldPerm,
   resolveFieldAccess,
 } from "../middlewares/permissions";
-import { addStream, initCollaborationBridge, isUnrestrictedVisibilityProfile, putPresence, type Editing } from "../lib/collaboration";
+import { addStream, canViewPagePresence, initCollaborationBridge, isUnrestrictedVisibilityProfile, putPresence, type Editing } from "../lib/collaboration";
 import { isRecordOwned } from "./own-scope";
 
 const router: IRouter = Router();
@@ -142,7 +142,10 @@ router.get("/collaboration/pages/:pageId/stream", requireAuth, async (req, res):
       .where(eq(usersTable.id, fresh.user.userId)).limit(1);
     if (!account?.isActive) return null;
     const current = await visibilityProfile(fresh, deniedResponse, pageId);
-    return current ? { canSeeEditing: current.unrestricted } : null;
+    return current ? {
+      canSeeEditing: current.unrestricted,
+      canSeePresence: canViewPagePresence(current.rowScope.scope, current.hiddenRowStatusIds.length),
+    } : null;
   });
   req.on("close", close);
 });

@@ -35,8 +35,9 @@ export type GlobalUserPresence = {
 type StreamEntry = {
   res: Response;
   canSeeEditing: boolean;
-  authorize: () => Promise<{ canSeeEditing: boolean } | null>;
-  pending: Map<string, (canSeeEditing: boolean) => unknown>;
+  canSeePresence?: boolean;
+  authorize: () => Promise<{ canSeeEditing: boolean; canSeePresence?: boolean } | null>;
+  pending: Map<string, (canSeeEditing: boolean, canSeePresence: boolean) => unknown>;
   draining: boolean;
   cancelAuthorization?: () => void;
   userId?: number;
@@ -58,6 +59,10 @@ let stopBridge: (() => void) | undefined;
 export function deterministicPresenceColor(userId: number): string {
   const palette = ["#2563eb", "#7c3aed", "#db2777", "#ea580c", "#16a34a", "#0891b2", "#4f46e5", "#ca8a04"];
   return palette[Math.abs(userId) % palette.length]!;
+}
+
+export function canViewPagePresence(scope: string, hiddenRowStatusCount: number): boolean {
+  return scope === "all" && hiddenRowStatusCount === 0;
 }
 
 /** Pure privacy boundary used for every recipient-specific presence snapshot. */
@@ -249,7 +254,7 @@ function writeStream(pageId: number, clientId: string, stream: StreamEntry, fram
   }
 }
 
-function writeEvent(pageId: number, clientId: string, stream: StreamEntry, event: string, data: (canSeeEditing: boolean) => unknown): void {
+function writeEvent(pageId: number, clientId: string, stream: StreamEntry, event: string, data: (canSeeEditing: boolean, canSeePresence: boolean) => unknown): void {
   if (streams.get(pageId)?.get(clientId) !== stream) return;
   // Coalesce invalidations/presence while authorization is in flight. Do not
   // retain an unbounded promise/frame backlog for a slow database or recipient.
@@ -266,7 +271,7 @@ async function drainStream(pageId: number, clientId: string, stream: StreamEntry
     while (stream.pending.size && streams.get(pageId)?.get(clientId) === stream) {
       const [event, data] = stream.pending.entries().next().value!;
       stream.pending.delete(event);
-      let permission: { canSeeEditing: boolean } | null = null;
+      let permission: { canSeeEditing: boolean; canSeePresence?: boolean } | null = null;
       let authorizationTimer: ReturnType<typeof setTimeout> | undefined;
       try {
         permission = await Promise.race([
@@ -292,8 +297,17 @@ async function drainStream(pageId: number, clientId: string, stream: StreamEntry
         return;
       }
       stream.canSeeEditing = permission.canSeeEditing;
+      const canSeePresence = permission.canSeePresence === true;
+      // Clear stale avatars even when a permission change is discovered by a
+      // keepalive/invalidation rather than a participant entering or leaving.
+      if (stream.canSeePresence !== undefined && stream.canSeePresence !== canSeePresence) {
+        writeStream(pageId, clientId, stream, `event:presence\ndata:${JSON.stringify({
+          presence: canSeePresence ? presenceSnapshot(pageId, permission.canSeeEditing) : [],
+        })}\n\n`);
+      }
+      stream.canSeePresence = canSeePresence;
       writeStream(pageId, clientId, stream, event === ":ping" ? ":ping\n\n"
-        : `event:${event}\ndata:${JSON.stringify(data(permission.canSeeEditing))}\n\n`);
+        : `event:${event}\ndata:${JSON.stringify(data(permission.canSeeEditing, canSeePresence))}\n\n`);
     }
   } finally {
     stream.draining = false;
@@ -311,7 +325,7 @@ export function addStream(
   streams.set(pageId, activeRoom);
   const stream: StreamEntry = { res, canSeeEditing, userId, authorize, pending: new Map(), draining: false };
   activeRoom.set(clientId, stream);
-  writeEvent(pageId, clientId, stream, "snapshot", (allowed) => ({ presence: presenceSnapshot(pageId, allowed) }));
+  writeEvent(pageId, clientId, stream, "snapshot", (allowed, visible) => ({ presence: visible ? presenceSnapshot(pageId, allowed) : [] }));
   if (activeRoom.get(clientId) === stream) {
     stream.ping = setInterval(() => writeEvent(pageId, clientId, stream, ":ping", () => null), 20_000);
     stream.ping.unref?.();
@@ -335,7 +349,7 @@ export function broadcast(pageId: number, event: string, data: unknown): void {
 }
 function broadcastPresence(pageId: number): void {
   for (const [clientId, stream] of [...(streams.get(pageId) ?? [])]) {
-    writeEvent(pageId, clientId, stream, "presence", (allowed) => ({ presence: presenceSnapshot(pageId, allowed) }));
+    writeEvent(pageId, clientId, stream, "presence", (allowed, visible) => ({ presence: visible ? presenceSnapshot(pageId, allowed) : [] }));
   }
 }
 
