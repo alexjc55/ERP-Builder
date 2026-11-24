@@ -261,3 +261,17 @@ mtime_ms = 1795005881255
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/6d26a309-0800-48fe-ae2d-f6feedba08e3/7a08f6c2-c37b-482b-9f55-866a997cffd8"
 storage_version_token = "1795005895097262"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Pe7S0K59nrrdjcwll3GsR"
+uri = "file://generated-artifacts/erp-presence-privacy.tar.gz"
+type = "unspecified"
+title = "Исправление приватности присутствия для VPS"
+description = "Только два серверных файла, без CRM. Включены проверка версии, резервная копия, сборка API и откат."
+logical_id = "8cd452a9-32c4-4114-a359-956c1bb8dab4"
+content_hash = "sha256:f29b98459f39c6f4a29aca6f0e236df5f6edb4ee2ab373fea0d24d073f5b0f2f"
+size = 12149
+mtime_ms = 1795510216576
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/8cd452a9-32c4-4114-a359-956c1bb8dab4/330bb8ff-340d-472f-bbcc-9278222ae835"
+storage_version_token = "1795510235482245"
+content_type = "application/octet-stream"
