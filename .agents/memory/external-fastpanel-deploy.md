@@ -136,3 +136,9 @@ If `.env` changed, source it before restarting: `set -a; source .env; set +a;` t
 ## Schema drift after code-only deploy (Aug 2026)
 - Symptom set: "values disappeared" / empty admin lists / "Аккаунт —" right after a git-pull deploy = missing `db push` on prod (Drizzle selects new columns → queries 500 → UI renders empty; data is intact). Check `pm2 logs erp-api` for `column ... does not exist`.
 - Resolve drift from the canonical Drizzle schema/migration after checking the production ledger; do not recreate a persistent catch-all sync SQL.
+
+## HTTP/2 and asset caching (Nov 2026)
+- HTTP/2 is enabled via the FastPanel site HTTPS setting «Включить HTTP2»; verified `curl --http2` → 2.
+- Long immutable cache for hashed `/assets/` lives in the internal listener config (`location ^~ /assets/`); index.html stays no-cache. Hotfix build.sh keeps old hashed assets, which this cache relies on.
+
+**Why:** page opens were waiting on HTTP/1.1 connection limits (SSE holds one) and on revalidation of a 4.3 MB bundle.
