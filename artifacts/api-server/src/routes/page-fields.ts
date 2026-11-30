@@ -29,7 +29,8 @@ import { replaceSingleRelationLink, emitLinkChangedEvents } from "../lib/record-
 import { selectionDirection, normalizeSelection, canShowRelationStatus } from "../lib/relation-selection-policy";
 import { enrichStatusTags } from "../lib/status-display";
 import { authorizeDependentReparent, validateVisibleSelection } from "../lib/record-relation-selections";
-import { sanitizeOptionsInput, normalizeOptions, optionValues, optionNumbers, mappedStatusForChangedValues, type SelectOption } from "../lib/selectOptions";
+import { sanitizeOptionsInput, normalizeOptions, optionValues, optionNumbers, mappedStatusForChangedValues, isAllowedSelectValue, type SelectOption } from "../lib/selectOptions";
+import { removedOptions, pageOptionUsage, usedOptionsError } from "../lib/select-option-usage";
 import { validateSelectStatusMappings } from "../lib/select-status-mappings";
 import { requireAuth } from "../middlewares/auth";
 import {
@@ -506,7 +507,7 @@ export function validatePageValues(
       }
       case "select": {
         if (typeof raw !== "string") return { error: `Field "${field.fieldKey}" must be a string` };
-        if (!optionValues(field.optionsJson).has(raw)) return { error: `Field "${field.fieldKey}" must be one of the allowed options` };
+        if (!isAllowedSelectValue(field.optionsJson, raw, prevValues[field.fieldKey])) return { error: `Поле «${(field.nameJson as { ru?: string } | null)?.ru || field.fieldKey}»: вариант недоступен для выбора (удалён или в архиве)` };
         cleaned[field.fieldKey] = raw;
         break;
       }
@@ -925,6 +926,17 @@ router.put("/page-fields/:id", requireAuth, requireAdmin("pages"), async (req, r
   if ("optionsJson" in body || body.fieldType != null) {
     if (nextType === "select" && nextOptions.length === 0) {
       res.status(400).json({ error: "Select fields require at least one option" });
+      return;
+    }
+  }
+  if (sanitizedOptions && nextType === "select" && current.fieldType === "select") {
+    const removed = removedOptions(current.optionsJson, sanitizedOptions);
+    const usageError = usedOptionsError(
+      removed,
+      await pageOptionUsage(current.pageId, current.fieldKey, removed.map((o) => o.value)),
+    );
+    if (usageError) {
+      res.status(409).json({ error: usageError });
       return;
     }
   }

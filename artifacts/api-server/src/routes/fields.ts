@@ -18,6 +18,7 @@ import { eq, asc, and, ne, inArray, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/permissions";
 import { sanitizeOptionsInput, normalizeOptions } from "../lib/selectOptions";
+import { removedOptions, entityOptionUsage, usedOptionsError } from "../lib/select-option-usage";
 import { validateSelectStatusMappings } from "../lib/select-status-mappings";
 import { validateFormatInherit, withInheritedFormatRules } from "../lib/format-inherit";
 import { normalizeFormulaFieldConfig, validateFormulaFieldConfig } from "../lib/formula-field-config";
@@ -619,6 +620,17 @@ router.put("/fields/:id", requireAuth, requireAdmin("entities"), async (req, res
   if ("optionsJson" in body || body.fieldType != null) {
     if (nextType === "select" && nextOptions.length === 0) {
       res.status(400).json({ error: "Select fields require at least one option" });
+      return;
+    }
+  }
+  if (sanitizedOptions && nextType === "select" && current.fieldType === "select") {
+    const removed = removedOptions(current.optionsJson, sanitizedOptions);
+    const usageError = usedOptionsError(
+      removed,
+      await entityOptionUsage(current.entityId, current.fieldKey, removed.map((o) => o.value)),
+    );
+    if (usageError) {
+      res.status(409).json({ error: usageError });
       return;
     }
   }

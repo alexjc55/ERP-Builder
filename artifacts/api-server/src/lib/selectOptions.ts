@@ -7,7 +7,7 @@
 // normalizing them to `{ value: "a", labelJson: { ru: "a" } }`.
 
 type MLText = { ru?: string | null; en?: string | null; he?: string | null };
-export type SelectOption = { value: string; labelJson: MLText; statusId?: number };
+export type SelectOption = { value: string; labelJson: MLText; statusId?: number; archived?: boolean };
 
 function cleanLabel(raw: unknown): MLText {
   const lj = (raw && typeof raw === "object" ? raw : {}) as MLText;
@@ -37,7 +37,12 @@ export function normalizeOptions(raw: unknown): SelectOption[] {
         typeof o.statusId === "number" && Number.isInteger(o.statusId) && o.statusId > 0
           ? o.statusId
           : undefined;
-      out.push({ value, labelJson: cleanLabel(o.labelJson), ...(statusId ? { statusId } : {}) });
+      out.push({
+        value,
+        labelJson: cleanLabel(o.labelJson),
+        ...(statusId ? { statusId } : {}),
+        ...(o.archived === true ? { archived: true } : {}),
+      });
     }
   }
   return out;
@@ -46,6 +51,17 @@ export function normalizeOptions(raw: unknown): SelectOption[] {
 /** Set of valid stored values for a select field. */
 export function optionValues(raw: unknown): Set<string> {
   return new Set(normalizeOptions(raw).map((o) => o.value));
+}
+
+/**
+ * Whether `raw` may be stored in a select field. Active options are always
+ * allowed; archived (or no longer listed) values only when the record already
+ * holds exactly that value, so history survives and unrelated edits still save.
+ */
+export function isAllowedSelectValue(optionsJson: unknown, raw: string, previous: unknown): boolean {
+  const option = normalizeOptions(optionsJson).find((o) => o.value === raw);
+  if (option && !option.archived) return true;
+  return previous === raw;
 }
 
 /**
@@ -95,6 +111,7 @@ export function sanitizeOptionsInput(raw: unknown): SelectOption[] {
     let value = "";
     let labelJson: MLText = {};
     let statusId: number | undefined;
+    let archived = false;
     if (typeof el === "string") {
       value = el.trim();
       labelJson = { ru: el.trim() };
@@ -106,6 +123,7 @@ export function sanitizeOptionsInput(raw: unknown): SelectOption[] {
         typeof o.statusId === "number" && Number.isInteger(o.statusId) && o.statusId > 0
           ? o.statusId
           : undefined;
+      archived = o.archived === true;
     } else {
       continue;
     }
@@ -117,7 +135,7 @@ export function sanitizeOptionsInput(raw: unknown): SelectOption[] {
     let n = 2;
     while (used.has(v)) v = `${value}_${n++}`;
     used.add(v);
-    out.push({ value: v, labelJson, ...(statusId ? { statusId } : {}) });
+    out.push({ value: v, labelJson, ...(statusId ? { statusId } : {}), ...(archived ? { archived: true } : {}) });
   }
   return out;
 }

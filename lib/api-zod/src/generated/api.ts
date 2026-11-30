@@ -5125,7 +5125,8 @@ export const ListEntityFieldsResponseItem = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }),
-  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.')
+  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.'),
+  "archived": zod.boolean().optional().describe('Archived options stay valid on records that already hold them (display, filters, reports) but can no longer be newly chosen.')
 })),
   "permissionsJson": zod.record(zod.string(), zod.enum(['hidden', 'view', 'edit'])).optional(),
   "fileConfigJson": zod.object({
@@ -5406,7 +5407,8 @@ export const CreateEntityFieldBody = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }),
-  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.')
+  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.'),
+  "archived": zod.boolean().optional().describe('Archived options stay valid on records that already hold them (display, filters, reports) but can no longer be newly chosen.')
 })).optional(),
   "permissionsJson": zod.record(zod.string(), zod.enum(['hidden', 'view', 'edit'])).optional(),
   "fileConfigJson": zod.object({
@@ -5669,7 +5671,8 @@ export const GetFieldResponse = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }),
-  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.')
+  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.'),
+  "archived": zod.boolean().optional().describe('Archived options stay valid on records that already hold them (display, filters, reports) but can no longer be newly chosen.')
 })),
   "permissionsJson": zod.record(zod.string(), zod.enum(['hidden', 'view', 'edit'])).optional(),
   "fileConfigJson": zod.object({
@@ -5940,7 +5943,8 @@ export const UpdateFieldBody = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }),
-  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.')
+  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.'),
+  "archived": zod.boolean().optional().describe('Archived options stay valid on records that already hold them (display, filters, reports) but can no longer be newly chosen.')
 })).optional(),
   "permissionsJson": zod.record(zod.string(), zod.enum(['hidden', 'view', 'edit'])).optional(),
   "fileConfigJson": zod.object({
@@ -6195,7 +6199,8 @@ export const UpdateFieldResponse = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }),
-  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.')
+  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.'),
+  "archived": zod.boolean().optional().describe('Archived options stay valid on records that already hold them (display, filters, reports) but can no longer be newly chosen.')
 })),
   "permissionsJson": zod.record(zod.string(), zod.enum(['hidden', 'view', 'edit'])).optional(),
   "fileConfigJson": zod.object({
@@ -6477,7 +6482,8 @@ export const ListPageFieldsResponseItem = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }),
-  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.')
+  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.'),
+  "archived": zod.boolean().optional().describe('Archived options stay valid on records that already hold them (display, filters, reports) but can no longer be newly chosen.')
 })),
   "formatRulesJson": zod.array(zod.object({
   "operator": zod.enum(['equals', 'notEquals', 'contains', 'notContains', 'empty', 'notEmpty', 'gt', 'lt', 'gte', 'lte', 'between']),
@@ -6721,7 +6727,8 @@ export const CreatePageFieldBody = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }),
-  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.')
+  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.'),
+  "archived": zod.boolean().optional().describe('Archived options stay valid on records that already hold them (display, filters, reports) but can no longer be newly chosen.')
 })).optional(),
   "formatRulesJson": zod.array(zod.object({
   "operator": zod.enum(['equals', 'notEquals', 'contains', 'notContains', 'empty', 'notEmpty', 'gt', 'lt', 'gte', 'lte', 'between']),
@@ -6948,7 +6955,8 @@ export const UpdatePageFieldBody = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }),
-  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.')
+  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.'),
+  "archived": zod.boolean().optional().describe('Archived options stay valid on records that already hold them (display, filters, reports) but can no longer be newly chosen.')
 })).optional(),
   "formatRulesJson": zod.array(zod.object({
   "operator": zod.enum(['equals', 'notEquals', 'contains', 'notContains', 'empty', 'notEmpty', 'gt', 'lt', 'gte', 'lte', 'between']),
@@ -7169,7 +7177,8 @@ export const UpdatePageFieldResponse = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }),
-  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.')
+  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.'),
+  "archived": zod.boolean().optional().describe('Archived options stay valid on records that already hold them (display, filters, reports) but can no longer be newly chosen.')
 })),
   "formatRulesJson": zod.array(zod.object({
   "operator": zod.enum(['equals', 'notEquals', 'contains', 'notContains', 'empty', 'notEmpty', 'gt', 'lt', 'gte', 'lte', 'between']),
@@ -7508,7 +7517,8 @@ export const GetPageRelatedValuesResponse = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }),
-  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.')
+  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.'),
+  "archived": zod.boolean().optional().describe('Archived options stay valid on records that already hold them (display, filters, reports) but can no longer be newly chosen.')
 })).optional().describe('Select options of the related field (for inline editing).'),
   "editableColumn": zod.boolean().describe('Whether the viewer\'s role may edit the related field at all (before per-row scope).'),
   "relatedEntityId": zod.number().optional().describe('The id of the related entity this column projects from (set by the entity-keyed endpoint; used to open the linked record\'s editor for write-through lookups).'),
@@ -7836,7 +7846,8 @@ export const GetEntityRelatedValuesResponse = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }),
-  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.')
+  "statusId": zod.number().min(1).optional().describe('When this entity-select value is chosen, synchronize the record\'s system status to this status.'),
+  "archived": zod.boolean().optional().describe('Archived options stay valid on records that already hold them (display, filters, reports) but can no longer be newly chosen.')
 })).optional().describe('Select options of the related field (for inline editing).'),
   "editableColumn": zod.boolean().describe('Whether the viewer\'s role may edit the related field at all (before per-row scope).'),
   "relatedEntityId": zod.number().optional().describe('The id of the related entity this column projects from (set by the entity-keyed endpoint; used to open the linked record\'s editor for write-through lookups).'),

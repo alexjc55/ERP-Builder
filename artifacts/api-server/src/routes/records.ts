@@ -59,7 +59,7 @@ import {
   MergeRecordsBody,
 } from "@workspace/api-zod";
 import type { EntityField, InsertAuditLog, FileSource, FileFieldConfig, FieldValidationRule } from "@workspace/db";
-import { mappedStatusForChangedValues, optionValues, optionNumbers } from "../lib/selectOptions";
+import { mappedStatusForChangedValues, optionValues, optionNumbers, isAllowedSelectValue } from "../lib/selectOptions";
 import { resolveCustomFilterClauses, type CustomFilterPick } from "./custom-filter-apply";
 import {
   buildRecordQuery,
@@ -488,7 +488,7 @@ export function validateValues(
       }
       case "select": {
         if (typeof raw !== "string") return { error: `Field "${field.fieldKey}" must be a string` };
-        if (!optionValues(field.optionsJson).has(raw)) return { error: `Field "${field.fieldKey}" must be one of the allowed options` };
+        if (!isAllowedSelectValue(field.optionsJson, raw, prevValues[field.fieldKey])) return { error: `Поле «${fieldRuName(field)}»: вариант недоступен для выбора (удалён или в архиве)` };
         cleaned[field.fieldKey] = raw;
         break;
       }

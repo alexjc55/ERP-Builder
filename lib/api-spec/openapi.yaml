@@ -6562,6 +6562,9 @@ components:
           type: integer
           minimum: 1
           description: When this entity-select value is chosen, synchronize the record's system status to this status.
+        archived:
+          type: boolean
+          description: Archived options stay valid on records that already hold them (display, filters, reports) but can no longer be newly chosen.
 
     # Platform branding / general settings (singleton row).
     TextDirection:

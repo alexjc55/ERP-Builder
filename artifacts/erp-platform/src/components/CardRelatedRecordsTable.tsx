@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { normalizeSelectOptions } from "@/lib/selectOptions";
+import { normalizeSelectOptions, choosableSelectOptions } from "@/lib/selectOptions";
 import { DataDirectionContent } from "./DataDirectionContent";
 import { resolveDataDirection, type DataDirection } from "@/lib/dataDirection";
 import type { ComponentProps } from "react";
@@ -591,8 +591,8 @@ export function CardRelatedRecordsTable({
   /** Native single-select over stable option values with localized labels. */
   const renderOptionSelect = (c: Field, value: string, onPick: (v: string) => void,
     o: { autoFocus?: boolean; testId: string; onBlur?: () => void; onEscape?: () => void }) => {
-    const opts = normalizeSelectOptions(c.optionsJson);
-    const known = value === "" || opts.some(x => x.value === value);
+    const opts = choosableSelectOptions(c.optionsJson, value);
+    const archivedTag = t("fields.optionArchivedTag", "архив");
     return (
       <select
         autoFocus={o.autoFocus}
@@ -605,8 +605,7 @@ export function CardRelatedRecordsTable({
         onKeyDown={e => { if (e.key === "Escape" && o.onEscape) { e.preventDefault(); e.stopPropagation(); o.onEscape(); } }}
       >
         <option value="">{c.isRequired ? `— ${ml(c.nameJson)} —` : "—"}</option>
-        {!known && <option value={value} disabled>{value}</option>}
-        {opts.map(x => <option key={x.value} value={x.value}>{ml(x.labelJson) || x.value}</option>)}
+        {opts.map(x => <option key={x.value} value={x.value}>{ml(x.labelJson) || x.value}{x.unavailable ? ` (${archivedTag})` : ""}</option>)}
       </select>
     );
   };

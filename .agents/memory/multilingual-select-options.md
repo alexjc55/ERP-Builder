@@ -36,3 +36,8 @@ resolve labels from the projected field's optionsJson.
 (`r.label`/`c.label`) so they show the value (= ru text), not the viewer's locale.
 `recordLabel()` returns the raw stored value for the same reason. Both are
 acceptable because the value equals the ru label.
+
+## Archived options (retiring a value without losing history)
+An option may carry `archived: true`: hidden from every CHOOSING surface (record pickers, workflow set_field, import template dropdowns) but kept for display, filters, grouping, pivots and reports. Server validation allows an archived OR no-longer-listed value only when it equals the record's previous stored value; deleting an option still held by records is refused (409) on both entity and page select fields.
+**Why:** the user retires list entries (e.g. installation teams) but must keep who did past projects; previously a deleted option also made old records unsaveable because full-row validation rejected the orphan value.
+**How to apply:** new choosing UIs use `choosableSelectOptions(optionsJson, current)`; filter/report UIs keep the full `normalizeSelectOptions` list; never drop `archived` in normalize/sanitize.

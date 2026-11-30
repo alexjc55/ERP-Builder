@@ -17,13 +17,14 @@ export function normalizeSelectOptions(raw: unknown): SelectOption[] {
       const v = el.trim();
       if (v) out.push({ value: v, labelJson: { ru: v } });
     } else if (el && typeof el === "object" && typeof (el as { value?: unknown }).value === "string") {
-      const o = el as { value: string; labelJson?: MultilingualText; statusId?: number };
+      const o = el as { value: string; labelJson?: MultilingualText; statusId?: number; archived?: boolean };
       const value = o.value.trim();
       if (value) {
         out.push({
           value,
           labelJson: o.labelJson ?? {},
           ...(Number.isInteger(o.statusId) && (o.statusId ?? 0) > 0 ? { statusId: o.statusId } : {}),
+          ...(o.archived === true ? { archived: true } : {}),
         });
       }
     }
@@ -40,4 +41,20 @@ export function getOptionLabel(
   const found = normalizeSelectOptions(raw).find((o) => o.value === value);
   if (!found) return value;
   return ml(found.labelJson) || value;
+}
+
+/**
+ * Options offered when CHOOSING a value: active options, plus the currently
+ * stored value when it is archived or no longer listed (so the editor still
+ * shows it and the record keeps saving). Filters/reports use the full list.
+ */
+export function choosableSelectOptions(raw: unknown, current: unknown): (SelectOption & { unavailable?: boolean })[] {
+  const all = normalizeSelectOptions(raw);
+  const currentValue = typeof current === "string" ? current : current == null ? "" : String(current);
+  const out: (SelectOption & { unavailable?: boolean })[] = all.filter((o) => !o.archived || o.value === currentValue)
+    .map((o) => (o.archived ? { ...o, unavailable: true } : o));
+  if (currentValue !== "" && !all.some((o) => o.value === currentValue)) {
+    out.push({ value: currentValue, labelJson: {}, unavailable: true });
+  }
+  return out;
 }

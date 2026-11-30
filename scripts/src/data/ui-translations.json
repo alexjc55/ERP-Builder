@@ -11791,5 +11791,9 @@
   {"key": "fields.copyValueSource", "ru": "Поле-источник", "en": "Source field", "he": "שדה מקור"},
   {"key": "fields.copyValuePickSource", "ru": "Выберите поле", "en": "Choose a field", "he": "בחרו שדה"},
   {"key": "fields.copyValueNoSource", "ru": "В связанной сущности нет совместимых полей для этого типа.", "en": "The related entity has no compatible fields for this type.", "he": "בישות המקושרת אין שדות תואמים לסוג זה."},
-  {"key": "fields.copyValueChooseSource", "ru": "Выберите совместимое поле-источник.", "en": "Choose a compatible source field.", "he": "בחרו שדה מקור תואם."}
+  {"key": "fields.copyValueChooseSource", "ru": "Выберите совместимое поле-источник.", "en": "Choose a compatible source field.", "he": "בחרו שדה מקור תואם."},
+  {"key": "fields.optionArchivedTag", "ru": "архив", "en": "archived", "he": "בארכיון"},
+  {"key": "fields.optionArchive", "ru": "В архив", "en": "Archive", "he": "העבר לארכיון"},
+  {"key": "fields.optionRestore", "ru": "Вернуть из архива", "en": "Restore from archive", "he": "שחזר מהארכיון"},
+  {"key": "fields.optionsArchiveHint", "ru": "Вариант, который больше не нужен, отправьте в архив: его нельзя будет выбрать, но в существующих записях он сохранится. Удалить можно только неиспользуемый вариант.", "en": "Archive an option you no longer need: it can no longer be chosen, but existing records keep it. Only unused options can be deleted.", "he": "העבירו לארכיון אפשרות שכבר אינה נחוצה: לא ניתן יהיה לבחור בה, אך רשומות קיימות ישמרו אותה. ניתן למחוק רק אפשרות שאינה בשימוש."}
 ]

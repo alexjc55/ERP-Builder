@@ -397,7 +397,7 @@ function FileCard({
         fields.forEach((f, i) => {
           header.push(ml(f.nameJson) || f.fieldKey);
           if (f.fieldType === "select") {
-            const values = normalizeSelectOptions(f.optionsJson).map((o) => ml(o.labelJson) || o.value).filter((v) => v.trim() !== "");
+            const values = normalizeSelectOptions(f.optionsJson).filter((o) => !o.archived).map((o) => ml(o.labelJson) || o.value).filter((v) => v.trim() !== "");
             if (values.length > 0) dropdowns.push({ col: i, values });
           }
         });
@@ -414,7 +414,7 @@ function FileCard({
         pageFields.forEach((f, i) => {
           header.push(ml(f.nameJson) || f.fieldKey);
           if (f.fieldType === "select") {
-            const values = normalizeSelectOptions(f.optionsJson).map((o) => ml(o.labelJson) || o.value).filter((v) => v.trim() !== "");
+            const values = normalizeSelectOptions(f.optionsJson).filter((o) => !o.archived).map((o) => ml(o.labelJson) || o.value).filter((v) => v.trim() !== "");
             if (values.length > 0) dropdowns.push({ col: i + 1, values });
           }
         });

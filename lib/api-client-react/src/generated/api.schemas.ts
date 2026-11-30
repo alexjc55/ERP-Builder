@@ -1479,6 +1479,8 @@ export interface SelectOption {
      * @minimum 1
      */
   statusId?: number;
+  /** Archived options stay valid on records that already hold them (display, filters, reports) but can no longer be newly chosen. */
+  archived?: boolean;
 }
 
 /**

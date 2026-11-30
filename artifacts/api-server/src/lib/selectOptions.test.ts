@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  isAllowedSelectValue,
   mappedStatusForChangedValues,
   normalizeOptions,
   sanitizeOptionsInput,
@@ -90,4 +91,19 @@ test("page-local select mappings react only to the authoritative changed value",
     mappedStatusForChangedValues([pageField], { page_stage: "done" }, {}),
     { fieldKeys: [] },
   );
+});
+test("archived options survive sanitization and are allowed only as the unchanged stored value", () => {
+  const raw = [
+    { value: "team_a", labelJson: { ru: "Бригада А" }, archived: true },
+    { value: "team_b", labelJson: { ru: "Бригада Б" } },
+  ];
+  assert.equal(sanitizeOptionsInput(raw)[0]?.archived, true);
+  assert.equal(normalizeOptions(raw)[1]?.archived, undefined);
+  assert.equal(isAllowedSelectValue(raw, "team_b", undefined), true);
+  assert.equal(isAllowedSelectValue(raw, "team_a", undefined), false);
+  assert.equal(isAllowedSelectValue(raw, "team_a", "team_b"), false);
+  assert.equal(isAllowedSelectValue(raw, "team_a", "team_a"), true);
+  // A value that is no longer listed at all stays valid while unchanged.
+  assert.equal(isAllowedSelectValue(raw, "old", "old"), true);
+  assert.equal(isAllowedSelectValue(raw, "old", undefined), false);
 });

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Trash2, ChevronUp, ChevronDown } from "lucide-react";
+import { Plus, Trash2, ChevronUp, ChevronDown, Archive, ArchiveRestore } from "lucide-react";
 import {
   useGetSettings,
   getGetSettingsQueryKey,
@@ -78,6 +78,17 @@ export function SelectOptionsEditor({ value, onChange, t, statuses }: SelectOpti
     if (!statusId) delete next[index]!.statusId;
     onChange(next);
   };
+  // Archived options stay on records that already hold them (display, filters,
+  // reports) but are no longer offered for choice. Deleting a used option is
+  // refused by the server, so archiving is the way to retire it.
+  const toggleArchived = (index: number) => {
+    const next = value.slice();
+    const option = { ...next[index]! };
+    if (option.archived) delete option.archived;
+    else option.archived = true;
+    next[index] = option;
+    onChange(next);
+  };
   const remove = (index: number) => onChange(value.filter((_, i) => i !== index));
   const add = () => onChange([...value, { value: "", labelJson: {} }]);
   // Reordering only shuffles the options array; the stored `value` of each option
@@ -114,6 +125,12 @@ export function SelectOptionsEditor({ value, onChange, t, statuses }: SelectOpti
           "Каждый вариант можно задать на нескольких языках. Значение в записях не меняется при переименовании.",
         )}
       </p>
+      <p className="text-xs text-slate-400">
+        {t(
+          "fields.optionsArchiveHint",
+          "Вариант, который больше не нужен, отправьте в архив: его нельзя будет выбрать, но в существующих записях он сохранится. Удалить можно только неиспользуемый вариант.",
+        )}
+      </p>
       <div className="space-y-2">
         {value.map((opt, i) => {
           const lj = (opt.labelJson ?? {}) as MLValue;
@@ -121,7 +138,7 @@ export function SelectOptionsEditor({ value, onChange, t, statuses }: SelectOpti
           const noStatusLabel = t("fields.statusSyncNone", "Не менять статус");
           const statusLabel = (status: Status) => getML(status.nameJson as MultilingualText, active) || `#${status.id}`;
           return (
-            <div key={i} className="flex items-center gap-2">
+            <div key={i} className="flex items-center gap-2" data-testid="select-option-row" data-archived={opt.archived ? "true" : "false"}>
               <div className="flex shrink-0 flex-col">
                 <button
                   type="button"
@@ -148,8 +165,13 @@ export function SelectOptionsEditor({ value, onChange, t, statuses }: SelectOpti
                 onChange={(e) => updateLabel(i, e.target.value)}
                 placeholder={`${t("fields.optionLabel", "Вариант")} ${i + 1} (${activeName})`}
                 dir={active === "he" ? "rtl" : "ltr"}
-                className="text-sm flex-1 min-w-0"
+                className={`text-sm flex-1 min-w-0 ${opt.archived ? "text-slate-400 line-through decoration-slate-300" : ""}`}
               />
+              {opt.archived && (
+                <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500">
+                  {t("fields.optionArchivedTag", "архив")}
+                </span>
+              )}
               {statuses && (
                 <Select
                   value={opt.statusId ? String(opt.statusId) : "__none__"}
@@ -177,6 +199,20 @@ export function SelectOptionsEditor({ value, onChange, t, statuses }: SelectOpti
                     ))}
                   </SelectContent>
                 </Select>
+              )}
+              {opt.value !== "" && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="shrink-0 text-slate-400 hover:text-slate-700"
+                  onClick={() => toggleArchived(i)}
+                  data-testid="select-option-archive"
+                  aria-label={opt.archived ? t("fields.optionRestore", "Вернуть из архива") : t("fields.optionArchive", "В архив")}
+                  title={opt.archived ? t("fields.optionRestore", "Вернуть из архива") : t("fields.optionArchive", "В архив")}
+                >
+                  {opt.archived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
+                </Button>
               )}
               <Button
                 type="button"

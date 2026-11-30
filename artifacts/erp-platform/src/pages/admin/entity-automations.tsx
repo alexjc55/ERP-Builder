@@ -1081,7 +1081,7 @@ export default function EntityAutomationsPage() {
       return (
         <Select value={raw || ""} onValueChange={onChange}>
           <SelectTrigger className="flex-1"><SelectValue placeholder={ph} /></SelectTrigger>
-          <SelectContent>{options.map((o) => (<SelectItem key={o.value} value={o.value}>{ml(o.labelJson) || o.value}</SelectItem>))}</SelectContent>
+          <SelectContent>{options.map((o) => (<SelectItem key={o.value} value={o.value}>{ml(o.labelJson) || o.value}{o.archived ? ` (${t("fields.optionArchivedTag", "архив")})` : ""}</SelectItem>))}</SelectContent>
         </Select>
       );
     }
@@ -1702,7 +1702,7 @@ function PageValueControl({
     return (
       <Select value={value || ""} onValueChange={onChange}>
         <SelectTrigger className="flex-1"><SelectValue placeholder={ph} /></SelectTrigger>
-        <SelectContent>{options.map((o) => (<SelectItem key={o.value} value={o.value}>{ml(o.labelJson) || o.value}</SelectItem>))}</SelectContent>
+        <SelectContent>{options.map((o) => (<SelectItem key={o.value} value={o.value}>{ml(o.labelJson) || o.value}{o.archived ? ` (${t("fields.optionArchivedTag", "архив")})` : ""}</SelectItem>))}</SelectContent>
       </Select>
     );
   }

@@ -204,7 +204,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
 import { useML, useT, useLang } from "@/lib/i18n";
-import { normalizeSelectOptions, getOptionLabel } from "@/lib/selectOptions";
+import { normalizeSelectOptions, getOptionLabel, choosableSelectOptions } from "@/lib/selectOptions";
 import { isAutoNumberField, usesErpVat, readNumberingConfig, formatAutoNumber, numberingStrings, stripAutoNumberValues } from "@/lib/numberingVat";
 import { useGoogleDriveReady } from "@/lib/googleDrive";
 import { composeDriveFileNameDetailed, type DriveNameSection } from "@/lib/driveNaming";
@@ -12863,7 +12863,11 @@ function InlineCellEditor({
   }
 
   if (field.fieldType === "select") {
-    const options = normalizeSelectOptions(field.optionsJson).map((o) => ({ value: o.value, label: ml(o.labelJson) || o.value }));
+    const archivedTag = t("fields.optionArchivedTag", "архив");
+    const options = choosableSelectOptions(field.optionsJson, draft).map((o) => ({
+      value: o.value,
+      label: o.unavailable ? `${ml(o.labelJson) || o.value} (${archivedTag})` : ml(o.labelJson) || o.value,
+    }));
     return (
       <div onKeyDownCapture={cancelPickerOnEscape}>
         <InlineListPicker
@@ -13198,7 +13202,8 @@ function FieldInput({
       );
     }
     case "select": {
-      const options = normalizeSelectOptions(field.optionsJson);
+      const options = choosableSelectOptions(field.optionsJson, value);
+      const archivedTag = t("fields.optionArchivedTag", "архив");
       return (
         <Select
           dir={textDirection}
@@ -13212,7 +13217,10 @@ function FieldInput({
           <SelectContent>
             <SelectItem value={CLEAR_SELECT_VALUE}>{t("records.notSelected", "Не выбрано")}</SelectItem>
             {options.map((opt) => (
-              <SelectItem key={opt.value} value={opt.value}>{ml(opt.labelJson) || opt.value}</SelectItem>
+              <SelectItem key={opt.value} value={opt.value}>
+                {ml(opt.labelJson) || opt.value}
+                {opt.unavailable && <span className="ms-1 text-slate-400">({archivedTag})</span>}
+              </SelectItem>
             ))}
           </SelectContent>
         </Select>
