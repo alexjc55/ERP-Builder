@@ -4,6 +4,7 @@ import { DataDirectionContext, DataDirectionContent } from "./DataDirectionConte
 import { LatestActivityValue } from "./activity/LatestActivityValue";
 import { RecordLabels } from "./RecordLabels";
 import { CellCollabTooltip } from "./CellCollabTooltip";
+import { ACTION_ICON_MASKS } from "@/lib/actionIconMasks";
 import { sameAggregateTopology } from "@/lib/aggregateSnapshot";
 import { isGroupExpanded, toggleGroupException, groupedQueryOptions } from "@/lib/groupAccordion";
 import { MultipleRelationPicker } from "./MultipleRelationPicker";
@@ -399,6 +400,19 @@ type RecordTableRowProps = {
 // Default shallow comparison includes EVERY prop, including the complete shared
 // render context and command identities. No comparator exceptions or ref reads.
 // Group headers are siblings owned by the parent, never part of this boundary.
+const ACTION_ICON_STYLES = Object.fromEntries(
+  Object.entries(ACTION_ICON_MASKS).map(([name, mask]) => [name, {
+    maskImage: mask, WebkitMaskImage: mask,
+    maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat",
+    maskSize: "100% 100%", WebkitMaskSize: "100% 100%",
+  } satisfies CSSProperties]),
+) as Record<keyof typeof ACTION_ICON_MASKS, CSSProperties>;
+
+// Row action icons: one element each (same outline, colour = currentColor).
+function ActionIcon({ icon }: { icon: keyof typeof ACTION_ICON_MASKS }) {
+  return <span aria-hidden="true" className="inline-block h-4 w-4 shrink-0 bg-current" style={ACTION_ICON_STYLES[icon]} />;
+}
+
 const EntityRecordTableRow = memo(function EntityRecordTableRow({
   context, record, rowIndex, rowDisplay, entityRelatedValues, relatedValues,
   editingCell, conflictCell, highlighted, selected, pendingInlineWriteKey,
@@ -427,28 +441,39 @@ const EntityRecordTableRow = memo(function EntityRecordTableRow({
   const isStripedRow = stripedRows && rowIndex % 2 === 1;
   const rowBgConcrete = formatting.rowColor || (isStripedRow ? (stripeColor ?? "#f8fafc") : "#ffffff");
   const rowBgForTr = rowBgConcrete === "#ffffff" ? undefined : rowBgConcrete;
+  const collabIdPrefix = `collab-${useId()}`;
   const withCollab = (td: React.ReactElement<any>, fieldKey: string) => {
     if (!td) return td;
     const editors = getCellEditors(record.id, fieldKey);
     const isConflict = conflictCell?.recordId === record.id && conflictCell?.fieldKey === fieldKey;
     const hasCollabState = editors.length > 0 || isConflict;
+    // The cell itself is the collaboration anchor: idle cells get no wrapper
+    // elements at all. Content stays the unconditional first child, so an
+    // open editor is never remounted when a colleague's outline appears.
+    const tooltipId = hasCollabState ? `${collabIdPrefix}-${fieldKey}` : undefined;
     return cloneElement(td, {
       "data-testid": "record-cell",
       "data-record-id": record.id,
       "data-field-key": fieldKey,
       className: cn(td.props.className, "relative", hasCollabState && "group overflow-visible"),
+      tabIndex: hasCollabState ? 0 : td.props.tabIndex,
+      "aria-describedby": tooltipId,
       children: (
-        <CellCollabVisual
-          recordId={record.id}
-          fieldKey={fieldKey}
-          isConflict={isConflict}
-          editorNames={editors.map(e => e.name).join(", ")}
-          editorColor={editors[0]?.color}
-          conflictLabel={isConflict ? t("collaboration.conflict", "Данные изменились на сервере") : ""}
-          editingLabel={editors.length > 0 ? t("collaboration.isEditing", "редактирует") : ""}
-        >
+        <>
           {td.props.children}
-        </CellCollabVisual>
+          {hasCollabState && tooltipId && (
+            <CellCollabDecoration
+              recordId={record.id}
+              fieldKey={fieldKey}
+              tooltipId={tooltipId}
+              isConflict={isConflict}
+              editorNames={editors.map(e => e.name).join(", ")}
+              editorColor={editors[0]?.color}
+              conflictLabel={isConflict ? t("collaboration.conflict", "Данные изменились на сервере") : ""}
+              editingLabel={editors.length > 0 ? t("collaboration.isEditing", "редактирует") : ""}
+            />
+          )}
+        </>
       ),
     });
   };
@@ -824,7 +849,7 @@ const EntityRecordTableRow = memo(function EntityRecordTableRow({
         const td = cellNode as React.ReactElement<any>;
         return withCollab(cloneElement(td, {
           children: (
-            <DataDirectionContent direction={cellDirection(col.field)} className={td.props.className?.includes("truncate") ? "truncate" : undefined}>
+            <DataDirectionContent direction={cellDirection(col.field)} className={td.props.className?.includes("truncate") ? "truncate cursor-text" : "cursor-text"}>
               {td.props.children}
             </DataDirectionContent>
           ),
@@ -833,14 +858,14 @@ const EntityRecordTableRow = memo(function EntityRecordTableRow({
       {showActionsColumn && (
         <td className="px-4 py-3">
           <div className="flex items-center justify-end gap-1">
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" data-testid="record-view-button" data-record-id={record.id} title={t("records.view", "Просмотр")} onClick={() => openView(record)}><Eye className="w-3.5 h-3.5" /></Button>
-            {canUpdate && <Button variant="ghost" size="icon" className="h-8 w-8" data-testid="record-edit-button" data-record-id={record.id} onClick={() => openEdit(record)}><Pencil className="w-3.5 h-3.5" /></Button>}
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" title={t("records.history", "История изменений")} onClick={() => setHistoryFor(record)}><History className="w-3.5 h-3.5" /></Button>
+            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" data-testid="record-view-button" data-record-id={record.id} title={t("records.view", "Просмотр")} onClick={() => openView(record)}><ActionIcon icon="eye" /></Button>
+            {canUpdate && <Button variant="ghost" size="icon" className="h-8 w-8" data-testid="record-edit-button" data-record-id={record.id} onClick={() => openEdit(record)}><ActionIcon icon="pencil" /></Button>}
+            <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" title={t("records.history", "История изменений")} onClick={() => setHistoryFor(record)}><ActionIcon icon="history" /></Button>
             {canUpdate && (record.archivedAt
-              ? <Button variant="ghost" size="icon" className="h-8 w-8 text-indigo-500" title={t("records.restoreFromArchive", "Восстановить из архива")} disabled={unarchivePending} onClick={() => unarchiveRecord(record)}><ArchiveRestore className="w-3.5 h-3.5" /></Button>
-              : <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" title={t("records.toArchive", "В архив")} disabled={archivePending} onClick={() => archiveRecord(record)}><Archive className="w-3.5 h-3.5" /></Button>
+              ? <Button variant="ghost" size="icon" className="h-8 w-8 text-indigo-500" title={t("records.restoreFromArchive", "Восстановить из архива")} disabled={unarchivePending} onClick={() => unarchiveRecord(record)}><ActionIcon icon="archiveRestore" /></Button>
+              : <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500" title={t("records.toArchive", "В архив")} disabled={archivePending} onClick={() => archiveRecord(record)}><ActionIcon icon="archive" /></Button>
             )}
-            {canDelete && <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500" onClick={() => setToDelete(record)}><Trash2 className="w-3.5 h-3.5" /></Button>}
+            {canDelete && <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500" onClick={() => setToDelete(record)}><ActionIcon icon="trash" /></Button>}
             {!canUpdate && !canDelete && <span className="text-slate-300 text-xs">—</span>}
           </div>
         </td>
@@ -1600,61 +1625,54 @@ function InlineSavingIndicator({ label }: { label: string }) {
   );
 }
 
-function CellCollabVisual({
+function CellCollabDecoration({
   recordId,
   fieldKey,
+  tooltipId,
   isConflict,
   editorNames,
   editorColor,
   conflictLabel,
   editingLabel,
-  children,
 }: {
   recordId: number;
   fieldKey: string;
+  tooltipId: string;
   isConflict: boolean;
   editorNames: string;
   editorColor?: string;
   conflictLabel: string;
   editingLabel: string;
-  children: React.ReactNode;
 }) {
-  const hasEditors = editorNames.length > 0;
-  const active = hasEditors || isConflict;
   const outlineColor = isConflict ? "#f59e0b" : (editorColor ?? "#3b82f6");
-  const tooltipId = useId();
-  const anchorRef = useRef<HTMLDivElement>(null);
+  // The anchor is the table cell that owns this outline. The callback ref is
+  // attached before the sibling tooltip's layout effect runs.
+  const anchorRef = useRef<HTMLElement | null>(null);
+  const attachAnchor = useCallback((node: HTMLDivElement | null) => {
+    anchorRef.current = node?.parentElement ?? null;
+  }, []);
 
   return (
-    <div
-      ref={anchorRef}
-      className="relative w-full h-full min-h-[20px] flex items-center cursor-text"
-      tabIndex={active ? 0 : undefined}
-      aria-describedby={active ? tooltipId : undefined}
-    >
-      <div className="relative z-0 w-full">{children}</div>
-      {active && (
-        <>
-          <div
-            data-testid="cell-collab-outline"
-            data-record-id={recordId}
-            data-field-key={fieldKey}
-            data-state={isConflict ? "conflict" : "editing"}
-            className="absolute inset-y-[-6px] inset-x-[-8px] pointer-events-none rounded-[4px] border-[2px] z-10"
-            style={{ borderColor: outlineColor }}
-          />
-          <CellCollabTooltip
-            anchorRef={anchorRef}
-            id={tooltipId}
-            isConflict={isConflict}
-            editorNames={editorNames}
-            editorColor={editorColor}
-            conflictLabel={conflictLabel}
-            editingLabel={editingLabel}
-          />
-        </>
-      )}
-    </div>
+    <>
+      <div
+        ref={attachAnchor}
+        data-testid="cell-collab-outline"
+        data-record-id={recordId}
+        data-field-key={fieldKey}
+        data-state={isConflict ? "conflict" : "editing"}
+        className="absolute inset-y-[6px] inset-x-[8px] pointer-events-none rounded-[4px] border-[2px] z-10"
+        style={{ borderColor: outlineColor }}
+      />
+      <CellCollabTooltip
+        anchorRef={anchorRef}
+        id={tooltipId}
+        isConflict={isConflict}
+        editorNames={editorNames}
+        editorColor={editorColor}
+        conflictLabel={conflictLabel}
+        editingLabel={editingLabel}
+      />
+    </>
   );
 }
 

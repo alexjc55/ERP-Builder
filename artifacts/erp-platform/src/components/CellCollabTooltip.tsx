@@ -9,7 +9,7 @@ import { collaborationTooltipPosition } from "@/lib/collaborationTooltipPosition
 export function CellCollabTooltip({
   anchorRef, id, isConflict, editorNames, editorColor, conflictLabel, editingLabel,
 }: {
-  anchorRef: RefObject<HTMLDivElement | null>;
+  anchorRef: RefObject<HTMLElement | null>;
   id: string;
   isConflict: boolean;
   editorNames: string;

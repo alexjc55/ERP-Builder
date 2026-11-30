@@ -167,14 +167,15 @@ for (const language of ["en", "he"] as const) {
     await input.press("Escape");
     // Keyboard reaches the collaboration trigger; focusing must open a portal,
     // not an absolutely positioned descendant of a clipping table container.
-    const wrapper = cell.locator("[aria-describedby]").first();
+    // The table cell itself is the collaboration anchor (no wrapper elements).
+    const wrapper = cell;
     await wrapper.focus();
     const tooltip = page.getByTestId("cell-collab-popover");
     await expect(tooltip).toBeVisible();
     expect(await tooltip.evaluate((element) => element.parentElement === document.body)).toBe(true);
     expect(await wrapper.getAttribute("aria-describedby")).toBe(await tooltip.getAttribute("id"));
     await api.presence([{ recordId: 100, fieldKey: "title" }, { recordId: 100, fieldKey: "last_title" }]);
-    const descriptions = await page.locator('[data-testid="record-cell"] [aria-describedby]').evaluateAll(
+    const descriptions = await page.locator('[data-testid="record-cell"][aria-describedby]').evaluateAll(
       (elements) => elements.map((element) => element.getAttribute("aria-describedby")),
     );
     expect(new Set(descriptions).size).toBe(descriptions.length);

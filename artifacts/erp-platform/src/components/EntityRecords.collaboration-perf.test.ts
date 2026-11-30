@@ -12,26 +12,29 @@ function section(start: string, end: string): string {
   return source.slice(startIndex, endIndex);
 }
 
-test("record cells do not create a Radix controller per cell", () => {
-  const wrapper = section("function CellCollabVisual(", "// A dependent-filter dropdown");
-  const withCollab = section("const withCollab =", "return (");
+test("record cells do not create a Radix controller or wrapper per cell", () => {
+  const decoration = section("function CellCollabDecoration(", "// A dependent-filter dropdown");
+  const withCollab = section("const withCollab =", "  return (\n    <tr");
 
-  assert.doesNotMatch(wrapper, /HoverCard|useState|useEffect/);
+  assert.doesNotMatch(decoration, /HoverCard|useState|useEffect/);
   assert.doesNotMatch(withCollab, /<HoverCard/);
-  assert.match(withCollab, /<CellCollabVisual/);
+  // Idle cells render no extra elements: decoration mounts only with state.
+  assert.match(withCollab, /\{hasCollabState && tooltipId && \(\s*<CellCollabDecoration/);
   assert.match(source, /cellEditorsByKey\.get\(collaborationCellKey\(recordId, fieldKey\)\)/);
 });
 
 test("collaboration decoration preserves the editor subtree and accessible details", () => {
-  const wrapper = section("function CellCollabVisual(", "// A dependent-filter dropdown");
+  const withCollab = section("const withCollab =", "  return (\n    <tr");
+  const decoration = section("function CellCollabDecoration(", "// A dependent-filter dropdown");
 
-  const childIndex = wrapper.indexOf("{children}");
-  const activeIndex = wrapper.indexOf("{active &&");
+  const childIndex = withCollab.indexOf("{td.props.children}");
+  const activeIndex = withCollab.indexOf("{hasCollabState &&");
   assert.ok(childIndex >= 0 && activeIndex > childIndex, "cell content must remain the unconditional first child");
-  assert.match(wrapper, /data-testid="cell-collab-outline"/);
-  assert.match(wrapper, /<CellCollabTooltip/);
-  assert.match(wrapper, /const tooltipId = useId\(\)/);
-  assert.match(wrapper, /aria-describedby=\{active \? tooltipId : undefined\}/);
+  assert.match(withCollab, /"aria-describedby": tooltipId/);
+  assert.match(withCollab, /tabIndex: hasCollabState \? 0/);
+  assert.match(source, /const collabIdPrefix = `collab-\$\{useId\(\)\}`/);
+  assert.match(decoration, /data-testid="cell-collab-outline"/);
+  assert.match(decoration, /<CellCollabTooltip/);
   const tooltip = readFileSync(new URL("./CellCollabTooltip.tsx", import.meta.url), "utf8");
   assert.match(tooltip, /data-testid="cell-collab-popover"/);
   assert.match(tooltip, /data-testid="cell-conflict"/);
