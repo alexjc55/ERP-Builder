@@ -75,3 +75,5 @@ description: Freshness and responsiveness constraints when reducing bootstrap re
 **Why:** Users saw the skeleton for seconds although the bundled query finished quickly; server timing and network compression did not touch this.
 
 **How to apply:** Measure first-paint in-page (MutationObserver + rAF), not with Playwright polling — a blocked main thread delays polling and hides the first chunk. Same-scope refreshes keep the full mount limit.
+
+**Fact (user, 2026-11-30):** staff work mostly from office computers, not mobile internet. Prioritize browser render/CPU cost and server time over payload size.
