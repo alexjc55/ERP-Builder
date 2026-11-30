@@ -1471,6 +1471,15 @@ export interface MultilingualText {
   he?: string;
 }
 
+export type SelectOptionUsageUsageItem = {
+  value: string;
+  count: number;
+};
+
+export interface SelectOptionUsage {
+  usage: SelectOptionUsageUsageItem[];
+}
+
 export interface SelectOption {
   value: string;
   labelJson: MultilingualText;

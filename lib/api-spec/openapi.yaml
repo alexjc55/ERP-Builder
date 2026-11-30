@@ -2062,6 +2062,24 @@ paths:
               schema:
                 $ref: "#/components/schemas/Field"
 
+  /fields/{id}/option-usage:
+    get:
+      operationId: getFieldOptionUsage
+      tags: [fields]
+      summary: Count records holding each option of a select field
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Usage per option value (only values held by at least one record)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SelectOptionUsage"
   /fields/{id}:
     get:
       operationId: getField
@@ -2185,6 +2203,24 @@ paths:
               schema:
                 $ref: "#/components/schemas/PageField"
 
+  /page-fields/{id}/option-usage:
+    get:
+      operationId: getPageFieldOptionUsage
+      tags: [pageFields]
+      summary: Count records holding each option of a select field
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Usage per option value (only values held by at least one record)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SelectOptionUsage"
   /page-fields/{id}:
     put:
       operationId: updatePageField
@@ -6550,6 +6586,20 @@ components:
     # A single select-field option: a stable `value` (key, stored on records and
     # never recomputed from the label), a multilingual display label, and an
     # optional entity-status binding. Renaming edits only labelJson.
+    SelectOptionUsage:
+      type: object
+      required: [usage]
+      properties:
+        usage:
+          type: array
+          items:
+            type: object
+            required: [value, count]
+            properties:
+              value:
+                type: string
+              count:
+                type: integer
     SelectOption:
       type: object
       required: [value, labelJson]

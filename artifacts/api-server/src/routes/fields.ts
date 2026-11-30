@@ -30,6 +30,7 @@ import {
   CreateEntityFieldBody,
   GetFieldParams,
   UpdateFieldParams,
+  GetFieldOptionUsageParams,
   UpdateFieldBody,
   DeleteFieldParams,
   ReorderFieldsBody,
@@ -526,6 +527,24 @@ router.get("/fields/:id", requireAuth, async (req, res): Promise<void> => {
   }
 
   res.json((await withInheritedFormatRules([field]))[0]);
+});
+
+// Per-option record counts so the options editor can refuse deleting a used
+// option at the moment the trash icon is clicked (and offer archiving instead).
+router.get("/fields/:id/option-usage", requireAuth, requireAdmin("entities"), async (req, res): Promise<void> => {
+  const params = GetFieldOptionUsageParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const [field] = await db.select().from(entityFieldsTable).where(eq(entityFieldsTable.id, params.data.id));
+  if (!field) {
+    res.status(404).json({ error: "Field not found" });
+    return;
+  }
+  const values = normalizeOptions(field.optionsJson).map((o) => o.value);
+  const usage = await entityOptionUsage(field.entityId, field.fieldKey, values);
+  res.json({ usage: [...usage].map(([value, count]) => ({ value, count })) });
 });
 
 router.put("/fields/:id", requireAuth, requireAdmin("entities"), async (req, res): Promise<void> => {

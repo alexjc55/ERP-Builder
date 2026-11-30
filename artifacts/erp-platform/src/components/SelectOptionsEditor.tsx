@@ -29,6 +29,8 @@ interface SelectOptionsEditorProps {
   onChange: (next: SelectOption[]) => void;
   t: (key: string, fallback: string) => string;
   statuses?: Status[];
+  /** Records holding each saved option value; when known, used options cannot be deleted. */
+  usage?: Map<string, number>;
 }
 
 const LANGS: { code: Lang; label: string; name: string }[] = [
@@ -43,7 +45,7 @@ const LANGS: { code: Lang; label: string; name: string }[] = [
 // rows at once, so each option stays a compact one-line row. Existing options
 // keep their value untouched; new rows are sent with an empty value and the
 // server derives a stable value from the label on save.
-export function SelectOptionsEditor({ value, onChange, t, statuses }: SelectOptionsEditorProps) {
+export function SelectOptionsEditor({ value, onChange, t, statuses, usage }: SelectOptionsEditorProps) {
   const { data: settings } = useGetSettings({
     query: { queryKey: getGetSettingsQueryKey() },
   });
@@ -86,10 +88,23 @@ export function SelectOptionsEditor({ value, onChange, t, statuses }: SelectOpti
     const option = { ...next[index]! };
     if (option.archived) delete option.archived;
     else option.archived = true;
+    setBlockedValue(null);
     next[index] = option;
     onChange(next);
   };
-  const remove = (index: number) => onChange(value.filter((_, i) => i !== index));
+  // Value of the option whose deletion was just refused; shows an inline notice
+  // with an archive shortcut under that row.
+  const [blockedValue, setBlockedValue] = useState<string | null>(null);
+  const usedCount = (opt: SelectOption) => (opt.value ? usage?.get(opt.value) ?? 0 : 0);
+  const remove = (index: number) => {
+    const opt = value[index]!;
+    if (usedCount(opt) > 0) {
+      setBlockedValue(opt.value);
+      return;
+    }
+    setBlockedValue(null);
+    onChange(value.filter((_, i) => i !== index));
+  };
   const add = () => onChange([...value, { value: "", labelJson: {} }]);
   // Reordering only shuffles the options array; the stored `value` of each option
   // stays put, so existing record values keep matching after a reorder.
@@ -138,7 +153,8 @@ export function SelectOptionsEditor({ value, onChange, t, statuses }: SelectOpti
           const noStatusLabel = t("fields.statusSyncNone", "Не менять статус");
           const statusLabel = (status: Status) => getML(status.nameJson as MultilingualText, active) || `#${status.id}`;
           return (
-            <div key={i} className="flex items-center gap-2" data-testid="select-option-row" data-archived={opt.archived ? "true" : "false"}>
+            <div key={i} className="space-y-1">
+            <div className="flex items-center gap-2" data-testid="select-option-row" data-archived={opt.archived ? "true" : "false"}>
               <div className="flex shrink-0 flex-col">
                 <button
                   type="button"
@@ -221,9 +237,40 @@ export function SelectOptionsEditor({ value, onChange, t, statuses }: SelectOpti
                 className="shrink-0 text-slate-400 hover:text-red-600"
                 onClick={() => remove(i)}
                 aria-label={t("common.delete", "Удалить")}
+                data-testid="select-option-delete"
               >
                 <Trash2 className="h-4 w-4" />
               </Button>
+            </div>
+            {blockedValue !== null && blockedValue === opt.value && (
+              <div
+                className="ml-14 flex flex-wrap items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+                role="alert"
+                data-testid="select-option-delete-blocked"
+              >
+                <span className="flex-1 min-w-[12rem]">
+                  {t(
+                    "fields.optionUsedCannotDelete",
+                    "Используется в {count} записях — удалить нельзя. Можно отправить в архив: вариант перестанет предлагаться при выборе, а в существующих записях сохранится.",
+                  ).replace("{count}", String(usedCount(opt)))}
+                </span>
+                {!opt.archived && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 bg-white"
+                    onClick={() => toggleArchived(i)}
+                  >
+                    <Archive className="h-3.5 w-3.5 me-1" />
+                    {t("fields.optionArchive", "В архив")}
+                  </Button>
+                )}
+                <Button type="button" size="sm" variant="ghost" className="h-7" onClick={() => setBlockedValue(null)}>
+                  {t("common.close", "Закрыть")}
+                </Button>
+              </div>
+            )}
             </div>
           );
         })}

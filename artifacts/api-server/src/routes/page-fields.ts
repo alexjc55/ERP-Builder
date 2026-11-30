@@ -92,6 +92,7 @@ import {
   CreatePageFieldParams,
   CreatePageFieldBody,
   UpdatePageFieldParams,
+  GetPageFieldOptionUsageParams,
   UpdatePageFieldBody,
   DeletePageFieldParams,
   ReorderPageFieldsBody,
@@ -882,6 +883,23 @@ router.post("/page-fields/reorder", requireAuth, requireAdmin("pages"), async (r
     }
   });
   res.json({ success: true, message: "Reordered" });
+});
+
+// Per-option record counts for the options editor (see /fields/:id/option-usage).
+router.get("/page-fields/:id/option-usage", requireAuth, requireAdmin("pages"), async (req, res): Promise<void> => {
+  const params = GetPageFieldOptionUsageParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const [field] = await db.select().from(pageFieldsTable).where(eq(pageFieldsTable.id, params.data.id));
+  if (!field) {
+    res.status(404).json({ error: "Page field not found" });
+    return;
+  }
+  const values = normalizeOptions(field.optionsJson).map((o) => o.value);
+  const usage = await pageOptionUsage(field.pageId, field.fieldKey, values);
+  res.json({ usage: [...usage].map(([value, count]) => ({ value, count })) });
 });
 
 router.put("/page-fields/:id", requireAuth, requireAdmin("pages"), async (req, res): Promise<void> => {

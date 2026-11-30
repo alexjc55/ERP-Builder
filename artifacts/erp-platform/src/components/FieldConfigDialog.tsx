@@ -21,6 +21,8 @@ import {
   type FieldValidationRule,
   type FormatInheritSource,
   type FormulaFieldConfig,
+  useGetFieldOptionUsage,
+  getGetFieldOptionUsageQueryKey,
 } from "@workspace/api-client-react";
 
 import { Button } from "@/components/ui/button";
@@ -186,6 +188,20 @@ export function FieldConfigDialog({
   const [defaultValue, setDefaultValue] = useState("");
   const [defaultToToday, setDefaultToToday] = useState(false);
   const [options, setOptions] = useState<SelectOption[]>([]);
+  // Record counts per saved option, so deleting a used option is refused right
+  // at the trash icon (with an archive offer) instead of failing on save.
+  const usageFieldId = field?.id ?? 0;
+  const { data: optionUsageData } = useGetFieldOptionUsage(usageFieldId, {
+    query: {
+      queryKey: getGetFieldOptionUsageQueryKey(usageFieldId),
+      enabled: open && usageFieldId > 0 && field?.fieldType === "select",
+      staleTime: 0,
+    },
+  });
+  const optionUsage = useMemo(
+    () => (optionUsageData ? new Map(optionUsageData.usage.map((u) => [u.value, u.count])) : undefined),
+    [optionUsageData],
+  );
   const [sortOrder, setSortOrder] = useState(0);
   const [isActive, setIsActive] = useState(true);
   const [isFilterable, setIsFilterable] = useState(false);
@@ -963,6 +979,7 @@ export function FieldConfigDialog({
                 onChange={setOptions}
                 t={t}
                 statuses={statuses}
+                usage={optionUsage}
               />
             )}
             {fieldType === "percent" && (

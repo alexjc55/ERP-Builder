@@ -511,6 +511,8 @@ export * from './securityReviewSelectionEventsItem';
 export * from './securitySummary';
 export * from './securitySummaryProxyAttribution';
 export * from './selectOption';
+export * from './selectOptionUsage';
+export * from './selectOptionUsageUsageItem';
 export * from './sortSpec';
 export * from './sortSpecDirection';
 export * from './status';

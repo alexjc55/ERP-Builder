@@ -1,5 +1,5 @@
 import { FormulaTotalModeSelect, type FormulaTotalMode } from "./FormulaTotalModeSelect";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   useCreatePageField,
   useUpdatePageField,
@@ -27,6 +27,8 @@ import {
   type FieldAccess,
   type Role,
   type FormulaFieldConfig,
+  useGetPageFieldOptionUsage,
+  getGetPageFieldOptionUsageQueryKey,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -228,6 +230,20 @@ export function PageFieldConfigDialog({
   const [isFilterable, setIsFilterable] = useState(false);
   const [defaultValue, setDefaultValue] = useState("");
   const [options, setOptions] = useState<SelectOption[]>([]);
+  // Record counts per saved option, so deleting a used option is refused right
+  // at the trash icon (with an archive offer) instead of failing on save.
+  const usageFieldId = field?.id ?? 0;
+  const { data: optionUsageData } = useGetPageFieldOptionUsage(usageFieldId, {
+    query: {
+      queryKey: getGetPageFieldOptionUsageQueryKey(usageFieldId),
+      enabled: open && usageFieldId > 0 && field?.fieldType === "select",
+      staleTime: 0,
+    },
+  });
+  const optionUsage = useMemo(
+    () => (optionUsageData ? new Map(optionUsageData.usage.map((u) => [u.value, u.count])) : undefined),
+    [optionUsageData],
+  );
   const [sortOrder, setSortOrder] = useState(0);
   const [isActive, setIsActive] = useState(true);
   const [showInTable, setShowInTable] = useState(true);
@@ -724,7 +740,7 @@ export function PageFieldConfigDialog({
               </div>
             </div>
             {fieldType === "select" && (
-              <SelectOptionsEditor value={options} onChange={setOptions} t={t} statuses={statuses} />
+              <SelectOptionsEditor value={options} onChange={setOptions} t={t} statuses={statuses} usage={optionUsage} />
             )}
             {fieldType === "file" && (
               <div className="space-y-2">

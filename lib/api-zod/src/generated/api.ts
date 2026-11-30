@@ -5578,6 +5578,21 @@ export const CreateEntityFieldBody = zod.object({
 
 
 /**
+ * @summary Count records holding each option of a select field
+ */
+export const GetFieldOptionUsageParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetFieldOptionUsageResponse = zod.object({
+  "usage": zod.array(zod.object({
+  "value": zod.string(),
+  "count": zod.number()
+}))
+})
+
+
+/**
  * @summary Get field by ID
  */
 export const GetFieldParams = zod.object({
@@ -6881,6 +6896,21 @@ export const CreatePageFieldBody = zod.object({
   "columnGroupId": zod.number().nullish(),
   "sortOrder": zod.number().optional(),
   "isActive": zod.boolean().default(createPageFieldBodyIsActiveDefault)
+})
+
+
+/**
+ * @summary Count records holding each option of a select field
+ */
+export const GetPageFieldOptionUsageParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetPageFieldOptionUsageResponse = zod.object({
+  "usage": zod.array(zod.object({
+  "value": zod.string(),
+  "count": zod.number()
+}))
 })
 
 

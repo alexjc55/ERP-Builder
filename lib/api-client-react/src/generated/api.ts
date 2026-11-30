@@ -227,6 +227,7 @@ import type {
   SecurityReviewResult,
   SecurityReviewSelection,
   SecuritySummary,
+  SelectOptionUsage,
   Status,
   StatusInput,
   StatusUpdate,
@@ -8371,6 +8372,83 @@ export const useCreateEntityField = <TError = ErrorType<unknown>,
       return useMutation(getCreateEntityFieldMutationOptions(options));
     }
 
+export const getGetFieldOptionUsageUrl = (id: number,) => {
+
+
+
+
+  return `/api/fields/${id}/option-usage`
+}
+
+/**
+ * @summary Count records holding each option of a select field
+ */
+export const getFieldOptionUsage = async (id: number, options?: RequestInit): Promise<SelectOptionUsage> => {
+
+  return customFetch<SelectOptionUsage>(getGetFieldOptionUsageUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFieldOptionUsageQueryKey = (id: number,) => {
+    return [
+    `/api/fields/${id}/option-usage`
+    ] as const;
+    }
+
+
+export const getGetFieldOptionUsageQueryOptions = <TData = Awaited<ReturnType<typeof getFieldOptionUsage>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFieldOptionUsage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFieldOptionUsageQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFieldOptionUsage>>> = ({ signal }) => getFieldOptionUsage(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFieldOptionUsage>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetFieldOptionUsageQueryResult = NonNullable<Awaited<ReturnType<typeof getFieldOptionUsage>>>
+export type GetFieldOptionUsageQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Count records holding each option of a select field
+ */
+
+export function useGetFieldOptionUsage<TData = Awaited<ReturnType<typeof getFieldOptionUsage>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFieldOptionUsage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetFieldOptionUsageQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
 export const getGetFieldUrl = (id: number,) => {
 
 
@@ -8809,6 +8887,83 @@ export const useCreatePageField = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getCreatePageFieldMutationOptions(options));
     }
+
+export const getGetPageFieldOptionUsageUrl = (id: number,) => {
+
+
+
+
+  return `/api/page-fields/${id}/option-usage`
+}
+
+/**
+ * @summary Count records holding each option of a select field
+ */
+export const getPageFieldOptionUsage = async (id: number, options?: RequestInit): Promise<SelectOptionUsage> => {
+
+  return customFetch<SelectOptionUsage>(getGetPageFieldOptionUsageUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPageFieldOptionUsageQueryKey = (id: number,) => {
+    return [
+    `/api/page-fields/${id}/option-usage`
+    ] as const;
+    }
+
+
+export const getGetPageFieldOptionUsageQueryOptions = <TData = Awaited<ReturnType<typeof getPageFieldOptionUsage>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPageFieldOptionUsage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPageFieldOptionUsageQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPageFieldOptionUsage>>> = ({ signal }) => getPageFieldOptionUsage(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPageFieldOptionUsage>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPageFieldOptionUsageQueryResult = NonNullable<Awaited<ReturnType<typeof getPageFieldOptionUsage>>>
+export type GetPageFieldOptionUsageQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Count records holding each option of a select field
+ */
+
+export function useGetPageFieldOptionUsage<TData = Awaited<ReturnType<typeof getPageFieldOptionUsage>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPageFieldOptionUsage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPageFieldOptionUsageQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getUpdatePageFieldUrl = (id: number,) => {
 

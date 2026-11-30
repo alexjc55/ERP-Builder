@@ -42,8 +42,15 @@ try {
   const [rec] = await db.insert(entityRecordsTable).values({ entityId, valuesJson: { team: "a", note: "x" } } as never).returning();
   const [other] = await db.insert(entityRecordsTable).values({ entityId, valuesJson: { team: "b" } } as never).returning();
 
+  // The editor learns per-option usage up front (to refuse at the trash icon).
+  let r = await call("GET", `/fields/${field.id}/option-usage`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const usage = Object.fromEntries((r.body.usage as { value: string; count: number }[]).map((u) => [u.value, u.count]));
+  assert.deepEqual(usage, { a: 1, b: 1 });
+  console.log("OK: option usage reported");
+
   // Deleting a used option is refused with a readable count.
-  let r = await call("PUT", `/fields/${field.id}`, { optionsJson: options.slice(1) });
+  r = await call("PUT", `/fields/${field.id}`, { optionsJson: options.slice(1) });
   assert.equal(r.status, 409, JSON.stringify(r.body));
   assert.match(String(r.body.error), /Бригада А.*1/);
   console.log("OK: used option cannot be deleted");
