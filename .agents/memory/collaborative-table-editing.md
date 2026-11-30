@@ -219,3 +219,7 @@ editing different cells must not count as concurrent editing.
 
 **How to apply:** Any new inline editor should send cell bases; never relax CAS
 for full-form saves. A genuine same-cell change must still return 409.
+
+Cell-level base check also treats "cell already equals the submitted value" (and status already equals the submitted status) as no conflict.
+**Why:** production audit showed 409s were the same user re-sending an already-saved value with a stale base after rapid edits; nothing would be overwritten.
+**How to apply:** keep this idempotent exception; a different current value must still 409.
