@@ -6200,6 +6200,19 @@ export type RecordQueryGroupValue = {
   value?: string | null;
 };
 
+export type RecordQueryProjectionsInputEntityRelated = {
+  pageId?: number;
+};
+
+/**
+ * Optional row-dependent reads to compute in the same request for the returned row ids. Each one runs the same handler and permission boundary as its standalone endpoint (page record-values query, page related-values, entity related-values). Reduces table loading to one round trip; a non-200 projection is reported per item so the client can fall back to the standalone endpoint.
+ */
+export interface RecordQueryProjectionsInput {
+  pageValuesPageId?: number;
+  pageRelatedPageId?: number;
+  entityRelated?: RecordQueryProjectionsInputEntityRelated;
+}
+
 export interface RecordQuery {
   /** Selected named view. The server resolves its authoritative hard filters and target-page assignment; client-supplied filters cannot replace or remove them. */
   viewId?: number;
@@ -6238,6 +6251,7 @@ export interface RecordQuery {
   groupValue?: RecordQueryGroupValue;
   /** "Expand all groups" mode on a grouped mirror page (requires pageId, grouped=true and NO groupValue). Rows are ordered so each group is contiguous, and the response adds `rowGroups` mapping each returned record id to its group key so the client can render every group expanded at once. Ignored when the page has no group field. */
   withRowGroups?: boolean;
+  projections?: RecordQueryProjectionsInput;
 }
 
 /**
@@ -6283,6 +6297,19 @@ export interface RecordGroup {
   values?: RecordGroupValues;
 }
 
+export interface RecordQueryProjectionResult {
+  /** HTTP status the standalone endpoint would have returned. */
+  status: number;
+  /** Standalone endpoint response body (or its error object). */
+  body?: unknown;
+}
+
+export interface RecordQueryProjections {
+  pageValues?: RecordQueryProjectionResult;
+  pageRelated?: RecordQueryProjectionResult;
+  entityRelated?: RecordQueryProjectionResult;
+}
+
 export interface RecordQueryResult {
   data: EntityRecord[];
   total: number;
@@ -6294,6 +6321,7 @@ export interface RecordQueryResult {
   groups?: RecordGroup[];
   /** Present only when the query was sent with withRowGroups=true on a grouped mirror page. Maps each returned record id (as a string key) to its group key (the same key space as RecordGroup.key; null = the "no value" group), so the client can render every group expanded. */
   rowGroups?: RecordQueryResultRowGroups;
+  projections?: RecordQueryProjections;
 }
 
 export type FilterValuesQueryFilterConjunction = typeof FilterValuesQueryFilterConjunction[keyof typeof FilterValuesQueryFilterConjunction];

@@ -583,11 +583,25 @@ export function projectViewerFormulaValues(
   visibleFields: readonly (FormulaConfiguredField & { fieldKey: string })[],
   safeKeys: readonly string[] = [],
 ): Record<string, unknown> {
-  const allowed = new Set([
+  return projectAllowedFormulaValues(values, viewerFormulaAllowedKeys(visibleFields, safeKeys));
+}
+
+/** Allowed-key set of projectViewerFormulaValues, computed once per batch. */
+function viewerFormulaAllowedKeys(
+  visibleFields: readonly (FormulaConfiguredField & { fieldKey: string })[],
+  safeKeys: readonly string[] = [],
+): ReadonlySet<string> {
+  return new Set([
     ...visibleFields.map((field) => field.fieldKey),
     ...formulaSourcesOf(visibleFields).map((source) => source.key),
     ...safeKeys,
   ]);
+}
+
+function projectAllowedFormulaValues(
+  values: Record<string, unknown>,
+  allowed: ReadonlySet<string>,
+): Record<string, unknown> {
   return Object.fromEntries(Object.entries(values).filter(([key]) => allowed.has(key)));
 }
 
@@ -1462,19 +1476,22 @@ function prepareMaterializationValues(options: {
   visiblePageFields: readonly FormulaDependencyField[];
   pageFieldKeys: ReadonlySet<string>;
   sourceKeys: readonly string[];
+  /** Batch-invariant projection sets; computed from the visible fields when absent. */
+  allowedEntityKeys?: ReadonlySet<string>;
+  allowedPageKeys?: ReadonlySet<string>;
 }): {
   responseEntityValues: Record<string, unknown>;
   responsePageValues: Record<string, unknown>;
   scopeEntityValues: Record<string, unknown>;
   scopePageValues: Record<string, unknown>;
 } {
-  const responseEntityValues = projectViewerFormulaValues(
+  const responseEntityValues = projectAllowedFormulaValues(
     options.rawEntityValues,
-    options.visibleEntityFields,
+    options.allowedEntityKeys ?? viewerFormulaAllowedKeys(options.visibleEntityFields),
   );
-  const responsePageValues = projectViewerFormulaValues(
+  const responsePageValues = projectAllowedFormulaValues(
     options.rawPageValues,
-    options.visiblePageFields,
+    options.allowedPageKeys ?? viewerFormulaAllowedKeys(options.visiblePageFields),
   );
   // Keep native entity/page storage in separate permission-filtered maps.
   // Projecting the raw merged input against a union of both schemas is unsafe:
@@ -1605,6 +1622,8 @@ export function materializeVisibleEntityFormulas(options: {
     (field) => !options.hiddenPage?.has(field.fieldKey),
   );
   const pageFieldKeys = new Set((options.pageFields ?? []).map((field) => field.fieldKey));
+  const allowedEntityKeys = viewerFormulaAllowedKeys(visibleEntityFields);
+  const allowedPageKeys = viewerFormulaAllowedKeys(visiblePageFields);
   for (const row of options.rows) {
     const denied = materializationDeniedInputs({
       entityId: options.entityId, pageId: options.pageId,
@@ -1621,6 +1640,8 @@ export function materializeVisibleEntityFormulas(options: {
       visiblePageFields,
       pageFieldKeys,
       sourceKeys,
+      allowedEntityKeys,
+      allowedPageKeys,
     });
     const values = prepared.responseEntityValues;
     if (formulas.length > 0) {
@@ -1697,6 +1718,8 @@ export function materializeVisiblePageFormulas(options: {
   const visibleEntityFields = options.entityFields.filter((field) => !options.hiddenEntity.has(field.fieldKey));
   const visiblePageFields = options.pageFields.filter((field) => !options.hiddenPage.has(field.fieldKey));
   const pageFieldKeys = new Set(options.pageFields.map((field) => field.fieldKey));
+  const allowedEntityKeys = viewerFormulaAllowedKeys(visibleEntityFields);
+  const allowedPageKeys = viewerFormulaAllowedKeys(visiblePageFields);
   for (const row of options.rows) {
     const denied = materializationDeniedInputs({
       entityId: options.entityId, pageId: options.pageId,
@@ -1713,6 +1736,8 @@ export function materializeVisiblePageFormulas(options: {
       visiblePageFields,
       pageFieldKeys,
       sourceKeys,
+      allowedEntityKeys,
+      allowedPageKeys,
     });
     const pageValues = prepared.responsePageValues;
     const scope = buildQualifiedFormulaScope({
@@ -1787,6 +1812,11 @@ function formulaDeniedKeys(
   deniedInputs: ReadonlySet<string>,
   pageFieldKeys: ReadonlySet<string>,
 ): { entity: Set<string>; page: Set<string> } {
+  // Without denied inputs no formula can inherit a denial. This is the common
+  // case for rows a viewer may fully read, so skip the per-row dependency walk.
+  if (deniedInputs.size === 0) return { entity: new Set(), page: new Set() };
+  const entityRefPattern = new RegExp(`^entity:${entityId}\\.(.+)$`);
+  const pageRefPattern = pageId == null ? null : new RegExp(`^page:${pageId}\\.(.+)$`);
   const entityByKey = new Map(entityFormulas.map((formula) => [formula.key, formula]));
   const pageByKey = new Map(pageFormulas.map((formula) => [formula.key, formula]));
   const memo = new Map<string, boolean>();
@@ -1809,12 +1839,12 @@ function formulaDeniedKeys(
         denied = true;
         break;
       }
-      const entityRef = new RegExp(`^entity:${entityId}\\.(.+)$`).exec(token);
+      const entityRef = entityRefPattern.exec(token);
       if (entityRef) {
         if (visit("entity", entityRef[1])) { denied = true; break; }
         continue;
       }
-      const pageRef = pageId == null ? null : new RegExp(`^page:${pageId}\\.(.+)$`).exec(token);
+      const pageRef = pageRefPattern == null ? null : pageRefPattern.exec(token);
       if (pageRef) {
         if (visit("page", pageRef[1])) { denied = true; break; }
         continue;

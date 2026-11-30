@@ -11,6 +11,7 @@ import type { ExcludeFilter } from './excludeFilter';
 import type { FilterCondition } from './filterCondition';
 import type { RecordQueryFilterConjunction } from './recordQueryFilterConjunction';
 import type { RecordQueryGroupValue } from './recordQueryGroupValue';
+import type { RecordQueryProjectionsInput } from './recordQueryProjectionsInput';
 import type { SortSpec } from './sortSpec';
 
 export interface RecordQuery {
@@ -51,4 +52,5 @@ export interface RecordQuery {
   groupValue?: RecordQueryGroupValue;
   /** "Expand all groups" mode on a grouped mirror page (requires pageId, grouped=true and NO groupValue). Rows are ordered so each group is contiguous, and the response adds `rowGroups` mapping each returned record id to its group key so the client can render every group expanded at once. Ignored when the page has no group field. */
   withRowGroups?: boolean;
+  projections?: RecordQueryProjectionsInput;
 }

@@ -12300,6 +12300,28 @@ components:
             contiguous, and the response adds `rowGroups` mapping each returned
             record id to its group key so the client can render every group
             expanded at once. Ignored when the page has no group field.
+        projections:
+          $ref: "#/components/schemas/RecordQueryProjectionsInput"
+
+    RecordQueryProjectionsInput:
+      type: object
+      description: >-
+        Optional row-dependent reads to compute in the same request for the
+        returned row ids. Each one runs the same handler and permission
+        boundary as its standalone endpoint (page record-values query, page
+        related-values, entity related-values). Reduces table loading to one
+        round trip; a non-200 projection is reported per item so the client can
+        fall back to the standalone endpoint.
+      properties:
+        pageValuesPageId:
+          type: integer
+        pageRelatedPageId:
+          type: integer
+        entityRelated:
+          type: object
+          properties:
+            pageId:
+              type: integer
 
     RecordQueryResult:
       type: object
@@ -12342,6 +12364,28 @@ components:
             grouped mirror page. Maps each returned record id (as a string key)
             to its group key (the same key space as RecordGroup.key; null = the
             "no value" group), so the client can render every group expanded.
+        projections:
+          $ref: "#/components/schemas/RecordQueryProjections"
+
+    RecordQueryProjectionResult:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: integer
+          description: HTTP status the standalone endpoint would have returned.
+        body:
+          description: Standalone endpoint response body (or its error object).
+
+    RecordQueryProjections:
+      type: object
+      properties:
+        pageValues:
+          $ref: "#/components/schemas/RecordQueryProjectionResult"
+        pageRelated:
+          $ref: "#/components/schemas/RecordQueryProjectionResult"
+        entityRelated:
+          $ref: "#/components/schemas/RecordQueryProjectionResult"
 
     RecordGroup:
       type: object

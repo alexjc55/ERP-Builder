@@ -317,3 +317,17 @@ mtime_ms = 1796050467453
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/accd1be1-8d9e-41a4-b81e-2934f130d0f3/fa34f00e-7601-41bb-9115-18b2dc84f837"
 storage_version_token = "1796050478912492"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "xwVvFFUeaXR6B6jlbBMYm"
+uri = "file://generated-artifacts/erp-page-speed.tar.gz"
+type = "unspecified"
+title = "erp-page-speed.tar.gz"
+description = "Изолированное обновление ускорения открытия страниц для сервера (без CRM)."
+logical_id = "3ec94b15-46f1-4d48-a881-369c4e392815"
+content_hash = "sha256:4e607c17e3494a70e8c0196c078036fd2638ef6cddc8234032ddb211651e6760"
+size = 455833
+mtime_ms = 1796054266077
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/3ec94b15-46f1-4d48-a881-369c4e392815/81c77bf7-ee5e-4a7c-b5a0-7d2b047bf9d7"
+storage_version_token = "1796054286749220"
+content_type = "application/octet-stream"

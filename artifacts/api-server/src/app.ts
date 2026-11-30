@@ -7,6 +7,7 @@ import { logger } from "./lib/logger";
 import { securityAuditContext, securityAuditStart } from "./lib/security-audit";
 import { initAutomations } from "./lib/automations-engine";
 import { inboundWebhookRouter } from "./routes/inbound-integrations";
+import { compressJsonResponses } from "./lib/json-compression";
 import {
   ActiveRequestTracker,
   isMemoryDiagnosticsEnabled,
@@ -43,6 +44,7 @@ app.use(
 );
 app.use(cors());
 app.use("/api", securityAuditContext);
+app.use("/api", compressJsonResponses);
 app.use("/api/webhooks/inbound", express.raw({ type: "application/json", limit: "5mb" }));
 app.use("/api/webhooks/inbound", securityAuditStart);
 app.use(inboundWebhookRouter);

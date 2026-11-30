@@ -7,8 +7,24 @@ const source = readFileSync(new URL("./EntityRecords.tsx", import.meta.url), "ut
 test("records publish only after dependent projection requests have started", () => {
   assert.match(
     source,
-    /launchPageValuesHydration\(res\.data, generationForFetch\);[\s\S]*?launchPageRelatedHydration\(res\.data, generationForFetch\);[\s\S]*?launchEntityRelatedHydration\(res\.data, generationForFetch\);[\s\S]*?setRecords\(res\.data\);/,
+    /launchPageValuesHydration\(res\.data, generationForFetch, res\.projections\?\.pageValues\);[\s\S]*?launchPageRelatedHydration\(res\.data, generationForFetch, res\.projections\?\.pageRelated\);[\s\S]*?launchEntityRelatedHydration\(res\.data, generationForFetch, res\.projections\?\.entityRelated\);[\s\S]*?setRecords\(res\.data\);/,
   );
+});
+
+test("dependent projections arrive in the records response with a standalone fallback", () => {
+  assert.match(source, /pageValuesPageId: pageId/);
+  assert.match(source, /pageRelatedPageId: pageId/);
+  assert.match(source, /entityRelated: permPageId == null \? \{\} : \{ pageId: permPageId \}/);
+  assert.match(source, /prefetched\?\.status === 200 && prefetched\.body !== undefined/);
+  assert.match(source, /projectionOrFetch\(prefetched, \(\) => runPageValuesQuery\(/);
+  assert.match(source, /projectionOrFetch\(prefetched, \(\) => fetchRelatedValues\(/);
+  assert.match(source, /projectionOrFetch\(prefetched, \(\) => fetchEntityRelatedValues\(/);
+});
+
+test("a slow live subscription delays the first query only briefly and is reconciled", () => {
+  assert.match(source, /hasLoadedRecords \|\| !collab\.subscriptionPending \|\| subscriptionWaitElapsedScope === recordsScopeKey/);
+  assert.match(source, /setSubscriptionWaitElapsedScope\(scope\), 300\)/);
+  assert.match(source, /recordsLoadSubscriptionKeyRef\.current === subscriptionKey \|\|/);
   assert.match(source, /if \(pageValuesStartedRequestRef\.current === requestKey\) return;/);
   assert.match(source, /if \(pageRelatedStartedRequestRef\.current === requestKey\) return;/);
   assert.match(source, /if \(entityRelatedStartedRequestRef\.current === requestKey\) return;/);

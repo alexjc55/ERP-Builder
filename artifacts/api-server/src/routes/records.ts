@@ -122,7 +122,14 @@ import {
   materializeVisiblePageFormulas,
   loadFormulaOptions,
 } from "../lib/formula-runtime";
-import { effectiveEntityForPage, resolveChainValues } from "./page-fields";
+import {
+  effectiveEntityForPage,
+  resolveChainValues,
+  sendEntityRelatedValues,
+  sendPageRecordValues,
+  sendPageRelatedValues,
+} from "./page-fields";
+import { runRecordQueryProjections } from "./record-query-projections";
 import {
   applyFormulaGroupResults,
   formulaGroupResultWinners,
@@ -3213,6 +3220,15 @@ router.post("/entities/:entityId/records/query", requireAuth, requireRecordParam
       });
   }
 
+  // Row-dependent reads requested by the table run here, in the same request,
+  // through their standalone handlers and permission boundaries.
+  const projections = body.data.projections
+    ? await runRecordQueryProjections(req, entityId, data.map((r) => r.id), body.data.projections, {
+        sendPageRecordValues,
+        sendPageRelatedValues,
+        sendEntityRelatedValues,
+      })
+    : undefined;
   res.json({
     data: await withLatestActivity(data.map((r) => presentRecord(
       { ...r, valuesJson: dataFormulaValues.get(r.id) ?? r.valuesJson },
@@ -3220,6 +3236,7 @@ router.post("/entities/:entityId/records/query", requireAuth, requireRecordParam
       fields,
     )), fields),
     total: countRow?.count ?? 0,
+    ...(projections ? { projections } : {}),
     ...(Object.keys(presentedPageFormulaValues).length > 0
       ? { pageFormulaValues: presentedPageFormulaValues }
       : {}),

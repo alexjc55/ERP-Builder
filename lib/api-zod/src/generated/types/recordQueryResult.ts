@@ -7,6 +7,7 @@
  */
 import type { EntityRecord } from './entityRecord';
 import type { RecordGroup } from './recordGroup';
+import type { RecordQueryProjections } from './recordQueryProjections';
 import type { RecordQueryResultNumericTotals } from './recordQueryResultNumericTotals';
 import type { RecordQueryResultPageFormulaValues } from './recordQueryResultPageFormulaValues';
 import type { RecordQueryResultRowGroups } from './recordQueryResultRowGroups';
@@ -22,4 +23,5 @@ export interface RecordQueryResult {
   groups?: RecordGroup[];
   /** Present only when the query was sent with withRowGroups=true on a grouped mirror page. Maps each returned record id (as a string key) to its group key (the same key space as RecordGroup.key; null = the "no value" group), so the client can render every group expanded. */
   rowGroups?: RecordQueryResultRowGroups;
+  projections?: RecordQueryProjections;
 }

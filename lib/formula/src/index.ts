@@ -76,10 +76,10 @@ function readLru<K, V>(cache: Map<K, V>, key: K): V | undefined {
   return value;
 }
 
-function writeLru<K, V>(cache: Map<K, V>, key: K, value: V): void {
+function writeLru<K, V>(cache: Map<K, V>, key: K, value: V, limit = TIME_ZONE_CACHE_LIMIT): void {
   cache.delete(key);
   cache.set(key, value);
-  while (cache.size > TIME_ZONE_CACHE_LIMIT) {
+  while (cache.size > limit) {
     const oldest = cache.keys().next();
     if (oldest.done) break;
     cache.delete(oldest.value);
@@ -136,19 +136,40 @@ function toCalendarDay(value: FormulaValue): number | null {
   return Math.trunc(date.getTime() / MS_PER_DAY);
 }
 
+// Last computed calendar day per time zone, keyed by whole UTC second. Every
+// IANA offset is a whole number of minutes, so a local date can only change on
+// a whole-second boundary: reusing the value within one second is exact. This
+// matters because today()/daysSince() run once per row and ICU formatting
+// dominated table-wide recomputation.
+const todayBySecond = new Map<string, { second: number; value: string }>();
+
 function todayInTimeZone(options?: FormulaEvaluationOptions): string {
   const requested = options?.timeZone ?? DEFAULT_FORMULA_TIME_ZONE;
   const timeZone = isValidFormulaTimeZone(requested) ? requested : DEFAULT_FORMULA_TIME_ZONE;
+  const now = options?.now ?? new Date();
+  const second = Math.floor(now.getTime() / 1000);
+  const memo = todayBySecond.get(timeZone);
+  if (memo && memo.second === second) return memo.value;
   let formatter = readLru(dayFormatters, timeZone);
   if (!formatter) {
     formatter = createDayFormatter(timeZone);
     writeLru(dayFormatters, timeZone, formatter);
   }
-  const parts = formatter.formatToParts(options?.now ?? new Date());
+  const parts = formatter.formatToParts(now);
   const year = parts.find((part) => part.type === "year")?.value ?? "";
   const month = parts.find((part) => part.type === "month")?.value ?? "";
   const day = parts.find((part) => part.type === "day")?.value ?? "";
-  return `${year}-${month}-${day}`;
+  const value = `${year}-${month}-${day}`;
+  if (Number.isFinite(second)) {
+    todayBySecond.delete(timeZone);
+    todayBySecond.set(timeZone, { second, value });
+    while (todayBySecond.size > TIME_ZONE_CACHE_LIMIT) {
+      const oldest = todayBySecond.keys().next();
+      if (oldest.done) break;
+      todayBySecond.delete(oldest.value);
+    }
+  }
+  return value;
 }
 
 function daysBetweenValues(start: FormulaValue, end: FormulaValue): number | null {
@@ -581,8 +602,21 @@ export function evaluateFormula(
 ): FormulaValue {
   const expr = (expression ?? "").trim();
   if (!expr) return null;
+  return evalNode(parseFormulaCached(expr), values, options);
+}
+
+// Parsed expressions are immutable trees (evalNode never mutates them), so one
+// parse can serve every row of a table. Parse failures are not cached and keep
+// throwing the same error on every evaluation.
+const PARSED_FORMULA_CACHE_LIMIT = 2000;
+const parsedFormulas = new Map<string, Node>();
+
+function parseFormulaCached(expr: string): Node {
+  const cached = readLru(parsedFormulas, expr);
+  if (cached) return cached;
   const ast = new Parser(tokenize(expr)).parse();
-  return evalNode(ast, values, options);
+  writeLru(parsedFormulas, expr, ast, PARSED_FORMULA_CACHE_LIMIT);
+  return ast;
 }
 
 export interface FormulaFieldDef {

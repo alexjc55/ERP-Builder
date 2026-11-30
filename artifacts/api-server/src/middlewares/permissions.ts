@@ -508,9 +508,15 @@ export function requireRecordParam(action: keyof RecordPermission, opts?: { enti
  * Honors a mirror-page override when `pageId` is supplied. Returns true if
  * allowed; otherwise sends a 403 and returns false.
  */
+/** Minimal response surface used by JSON handlers that can also run in-process. */
+export interface JsonSink {
+  status(code: number): { json(body: unknown): unknown };
+  json(body: unknown): unknown;
+}
+
 export async function assertRecord(
   req: Request,
-  res: Response,
+  res: JsonSink,
   entityId: number,
   action: keyof RecordPermission,
   pageId?: number,

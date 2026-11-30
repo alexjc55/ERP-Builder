@@ -228,7 +228,17 @@ import {
 } from "@workspace/formula";
 import { operatorLabel, filterValueToText } from "@/components/ViewConfigEditors";
 import { computeRowFormatting, orderedFormatRules, resolveFormattingValue, ruleMatches, type FormatField, type FormatValueField } from "@/lib/formatRules";
-import type { FieldFormatRule, CustomFilterPick, CustomFilter, CustomFilterInput } from "@workspace/api-client-react";
+import type { FieldFormatRule, CustomFilterPick, CustomFilter, CustomFilterInput, RecordQueryProjectionResult } from "@workspace/api-client-react";
+
+/** A projection computed inside the records query, or the standalone read when it is absent or failed. */
+function projectionOrFetch<T>(
+  prefetched: RecordQueryProjectionResult | undefined,
+  fetchStandalone: () => Promise<T>,
+): Promise<T> {
+  return prefetched?.status === 200 && prefetched.body !== undefined
+    ? Promise.resolve(prefetched.body as T)
+    : fetchStandalone();
+}
 import { filterUserOptionsByRoles } from "@/lib/userFieldRoles";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCollaboration, type CollaborationPresence } from "@/lib/useCollaboration";
@@ -4906,7 +4916,7 @@ export function EntityRecords({
   // setRecords can mount the expensive table; the effects below only reconcile a
   // changed projection schema/generation that did not require a records query.
   const launchPageValuesHydration = useCallback(
-    (rows: readonly EntityRecord[], generation: string) => {
+    (rows: readonly EntityRecord[], generation: string, prefetched?: RecordQueryProjectionResult) => {
       const recordIds = rows.map((record) => record.id);
       const requestScopeKey = pageId == null ? null : pageValuesHydrationKey(pageId, recordIds);
       const requestKey = `${requestScopeKey ?? "none"}:${pageValuesSchemaKey}:${generation}:${pageValuesRetryTick}`;
@@ -4927,7 +4937,7 @@ export function EntityRecords({
       }
       setPageRequiredDialog(null);
       setPageValuesHydration({ status: "loading", key: requestScopeKey, error: null });
-      void runPageValuesQuery({ pageId, data: { recordIds } })
+      void projectionOrFetch(prefetched, () => runPageValuesQuery({ pageId, data: { recordIds } }))
         .then((result) => {
           if (requestId !== pageValuesRequestIdRef.current || pendingInlineWriteRef.current) return;
           const acknowledged = acknowledgedPageValuesRef.current;
@@ -4973,7 +4983,7 @@ export function EntityRecords({
     [abandonPendingProjection, pageId, pageValuesSchemaKey, pageValuesRetryTick, runPageValuesQuery, stagePendingProjection, t],
   );
   const launchPageRelatedHydration = useCallback(
-    (rows: readonly EntityRecord[], generation: string) => {
+    (rows: readonly EntityRecord[], generation: string, prefetched?: RecordQueryProjectionResult) => {
       const recordIds = rows.map((record) => record.id);
       const hydrationKey = `${pageId ?? "none"}:${recordIds.join(",")}:${relationFieldsKey}`;
       const requestKey = `${hydrationKey}:${generation}`;
@@ -4998,7 +5008,7 @@ export function EntityRecords({
       }
       setPageRelatedLoadingKey(hydrationKey);
       setPageRelatedHydrationErrorKey(null);
-      void fetchRelatedValues({ pageId, data: { recordIds } })
+      void projectionOrFetch(prefetched, () => fetchRelatedValues({ pageId, data: { recordIds } }))
         .then((res) => {
           if (requestId !== pageRelatedRequestIdRef.current || pendingInlineWriteRef.current) return;
           if (
@@ -5039,7 +5049,7 @@ export function EntityRecords({
     [abandonPendingProjection, fetchRelatedValues, hasRelationFields, pageId, relationFieldsKey, stagePendingProjection],
   );
   const launchEntityRelatedHydration = useCallback(
-    (rows: readonly EntityRecord[], generation: string) => {
+    (rows: readonly EntityRecord[], generation: string, prefetched?: RecordQueryProjectionResult) => {
       const recordIds = rows.map((record) => record.id);
       const hydrationKey = `${entityId}:${permPageId ?? "none"}:${recordIds.join(",")}:${entityRelationFieldsKey}`;
       const requestKey = `${hydrationKey}:${generation}`;
@@ -5064,7 +5074,7 @@ export function EntityRecords({
       }
       setEntityRelatedLoadingKey(hydrationKey);
       setEntityRelatedHydrationErrorKey(null);
-      void fetchEntityRelatedValues({ entityId, data: { recordIds, pageId: permPageId } })
+      void projectionOrFetch(prefetched, () => fetchEntityRelatedValues({ entityId, data: { recordIds, pageId: permPageId } }))
         .then((res) => {
           if (requestId !== entityRelatedRequestIdRef.current || pendingInlineWriteRef.current) return;
           if (
@@ -5143,6 +5153,18 @@ export function EntityRecords({
     setCollabReconnectRefreshes((count) => count + 1);
   }, [collab.subscriptionKey, recordsScopeKey]);
 
+  // Prefer starting the first query after the live subscription is readable
+  // (no reconciliation query needed), but never let a slow stream handshake
+  // delay the table by more than a short bound. A query started without the
+  // subscription is reconciled once by the subscription effect above.
+  const [subscriptionWaitElapsedScope, setSubscriptionWaitElapsedScope] = useState<string | null>(null);
+  useEffect(() => {
+    if (hasLoadedRecords || !collab.subscriptionPending) return;
+    const scope = recordsScopeKey;
+    const timer = window.setTimeout(() => setSubscriptionWaitElapsedScope(scope), 300);
+    return () => window.clearTimeout(timer);
+  }, [collab.subscriptionPending, hasLoadedRecords, recordsScopeKey]);
+
   // Views, page fields, entity defaults, and the page's soft quick-filter all
   // contribute to recordQuery. Wait for that local metadata bootstrap instead
   // of issuing a throwaway broad query that is immediately superseded.
@@ -5161,7 +5183,7 @@ export function EntityRecords({
     !fieldsLoading &&
     !pageFieldsLoading &&
     !entityLoading &&
-    (hasLoadedRecords || !collab.subscriptionPending);
+    (hasLoadedRecords || !collab.subscriptionPending || subscriptionWaitElapsedScope === recordsScopeKey);
 
   const loadRecords = useCallback(async (manual = false) => {
     // A refresh triggered by the editor blur may race with the write start.
@@ -5197,7 +5219,21 @@ export function EntityRecords({
     }
     const sigForFetch = queryKey;
     try {
-      const res = await runQuery({ entityId, data: { ...recordQuery, pageId: permPageId } });
+      // Row-dependent reads are computed in the same request (same handlers and
+      // permission boundary); each launcher falls back to its standalone read.
+      const projections = {
+        ...(pageId != null ? { pageValuesPageId: pageId } : {}),
+        ...(pageId != null && hasRelationFields ? { pageRelatedPageId: pageId } : {}),
+        ...(hasEntityRelationFields ? { entityRelated: permPageId == null ? {} : { pageId: permPageId } } : {}),
+      };
+      const res = await runQuery({
+        entityId,
+        data: {
+          ...recordQuery,
+          pageId: permPageId,
+          ...(Object.keys(projections).length > 0 ? { projections } : {}),
+        },
+      });
       if (requestId !== recordsRequestIdRef.current) return false;
       if (!writePendingAtStart && pendingInlineWriteRef.current) return false;
       // Launch dependent page/relation reads before publishing rows. This preserves
@@ -5249,9 +5285,9 @@ export function EntityRecords({
         };
         setPendingRecordsPublicationId(requestId);
       }
-      launchPageValuesHydration(res.data, generationForFetch);
-      launchPageRelatedHydration(res.data, generationForFetch);
-      launchEntityRelatedHydration(res.data, generationForFetch);
+      launchPageValuesHydration(res.data, generationForFetch, res.projections?.pageValues);
+      launchPageRelatedHydration(res.data, generationForFetch, res.projections?.pageRelated);
+      launchEntityRelatedHydration(res.data, generationForFetch, res.projections?.entityRelated);
       if (writePendingAtStart || pendingInlineWriteRef.current) return false;
       if (deferPublication) {
         const previous = aggregateTopologyRef.current;

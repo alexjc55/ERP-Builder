@@ -45,6 +45,7 @@ import {
   effectiveStatusVisibility,
   resolveFieldAccess,
   mostPermissiveFieldPerm,
+  type JsonSink,
 } from "../middlewares/permissions";
 import { ownScopeWhere, isRecordOwned } from "./own-scope";
 import { pageStatusChangeAllowed } from "../lib/page-status-scope";
@@ -1185,12 +1186,13 @@ router.delete("/page-fields/:id", requireAuth, requireAdmin("pages"), async (req
   res.json({ success: true, message: "Page field deleted" });
 });
 
-async function sendPageRecordValues(
+export async function sendPageRecordValues(
   req: Request,
-  res: Response,
+  res: JsonSink,
   requestedRecordIds?: readonly number[],
+  rawParams: unknown = req.params,
 ): Promise<void> {
-  const params = ListPageRecordValuesParams.safeParse(req.params);
+  const params = ListPageRecordValuesParams.safeParse(rawParams);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
     return;
@@ -3134,12 +3136,22 @@ export async function resolveChainValues(
 }
 
 router.post("/pages/:pageId/related-values", requireAuth, async (req, res): Promise<void> => {
-  const params = GetPageRelatedValuesParams.safeParse(req.params);
+  await sendPageRelatedValues(req, res, req.params, req.body);
+});
+
+/** Page relation/lookup projections; also run in-process by records/query. */
+export async function sendPageRelatedValues(
+  req: Request,
+  res: JsonSink,
+  rawParams: unknown,
+  rawBody: unknown,
+): Promise<void> {
+  const params = GetPageRelatedValuesParams.safeParse(rawParams);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
     return;
   }
-  const parsed = GetPageRelatedValuesBody.safeParse(req.body);
+  const parsed = GetPageRelatedValuesBody.safeParse(rawBody);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
@@ -3442,7 +3454,7 @@ router.post("/pages/:pageId/related-values", requireAuth, async (req, res): Prom
   }
 
   res.json({ columns, values });
-});
+}
 
 /**
  * Shape shared by both relation-field resolvers describing the projected
@@ -4367,12 +4379,22 @@ async function checkDependentRelationLink(args: {
  * both sides, and row-hidden-status exclusion) is re-applied identically.
  */
 router.post("/entities/:entityId/related-values", requireAuth, async (req, res): Promise<void> => {
-  const params = GetEntityRelatedValuesParams.safeParse(req.params);
+  await sendEntityRelatedValues(req, res, req.params, req.body);
+});
+
+/** Entity relation/lookup projections; also run in-process by records/query. */
+export async function sendEntityRelatedValues(
+  req: Request,
+  res: JsonSink,
+  rawParams: unknown,
+  rawBody: unknown,
+): Promise<void> {
+  const params = GetEntityRelatedValuesParams.safeParse(rawParams);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
     return;
   }
-  const parsed = GetEntityRelatedValuesBody.safeParse(req.body);
+  const parsed = GetEntityRelatedValuesBody.safeParse(rawBody);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
@@ -4752,7 +4774,7 @@ router.post("/entities/:entityId/related-values", requireAuth, async (req, res):
   }
 
   res.json({ columns, values });
-});
+}
 
 /**
  * List candidate related-entity records the viewer may link to a relation

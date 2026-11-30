@@ -62,3 +62,10 @@ description: Freshness and responsiveness constraints when reducing bootstrap re
 **Why:** After row isolation, geometry reads exposed modal Select's document-wide scroll-lock/layout cost. Selected-item alignment improved one run but failed repeated reopen budgets; a local non-modal listbox retained collision handling without that modal cost.
 
 **How to apply:** Validate viewport edges, RTL, long-list scrolling, selected-item visibility after final viewport sizing, and keyboard focus with each strategy. Require repeated first/reopen budget passes; never disable collision safety globally.
+**Rule:** Row-dependent projections (page values, page/entity related values) travel inside the records/query response, computed by the SAME standalone handlers with the same request; each failed item falls back to its standalone endpoint. The first query waits for the live subscription at most 300 ms; a query started without it is reconciled once.
+
+**Why:** Sequential round trips dominated page opening; skipping the subscription wait entirely would double every bootstrap query, while waiting without bound delayed tables on slow handshakes.
+
+**How to apply:** Never fork a projection's permission logic into the bundle path. Page formulas are still computed twice (records/query and page values); removing that duplication needs an audit of every pageRecordValues consumer first.
+
+**Rule:** API JSON compression applies only to `res.json` bodies (node:zlib, no new dependency) so SSE and file streams are never buffered.

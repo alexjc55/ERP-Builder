@@ -11079,7 +11079,14 @@ export const QueryEntityRecordsBody = zod.object({
   "groupValue": zod.object({
   "value": zod.string().nullish()
 }).optional().describe('Restrict the returned rows to ONE group of the page\'s groupByFieldKey (requires pageId on a grouped mirror page). For a scalar group field `value` is the stored value; for a relation group field it is the linked record id as a string. value=null selects the \"no value \/ no link\" group.'),
-  "withRowGroups": zod.boolean().default(queryEntityRecordsBodyWithRowGroupsDefault).describe('\"Expand all groups\" mode on a grouped mirror page (requires pageId, grouped=true and NO groupValue). Rows are ordered so each group is contiguous, and the response adds `rowGroups` mapping each returned record id to its group key so the client can render every group expanded at once. Ignored when the page has no group field.')
+  "withRowGroups": zod.boolean().default(queryEntityRecordsBodyWithRowGroupsDefault).describe('\"Expand all groups\" mode on a grouped mirror page (requires pageId, grouped=true and NO groupValue). Rows are ordered so each group is contiguous, and the response adds `rowGroups` mapping each returned record id to its group key so the client can render every group expanded at once. Ignored when the page has no group field.'),
+  "projections": zod.object({
+  "pageValuesPageId": zod.number().optional(),
+  "pageRelatedPageId": zod.number().optional(),
+  "entityRelated": zod.object({
+  "pageId": zod.number().optional()
+}).optional()
+}).optional().describe('Optional row-dependent reads to compute in the same request for the returned row ids. Each one runs the same handler and permission boundary as its standalone endpoint (page record-values query, page related-values, entity related-values). Reduces table loading to one round trip; a non-200 projection is reported per item so the client can fall back to the standalone endpoint.')
 })
 
 export const QueryEntityRecordsResponse = zod.object({
@@ -11105,7 +11112,21 @@ export const QueryEntityRecordsResponse = zod.object({
   "sums": zod.record(zod.string(), zod.number()).describe('Per-column totals for visible numeric\/formula columns flagged showColumnTotal (same keys and calculation modes as numericTotals), over this group\'s rows.'),
   "values": zod.record(zod.string(), zod.unknown()).optional().describe('Per-column COMMON value — present for a column when every row in the group shares the same non-empty value. Keys match the sums keys (entity fieldKey \/ page-local `pf:{id}`). Only visible columns are included; relation\/lookup columns carry the projected value and are gated by the linked entity\'s field boundary (like the group label).')
 })).optional().describe('Present only when the query was sent with grouped=true on a mirror page with groupByFieldKey. One bucket per distinct group value over the FULL filtered set, ordered by label (the empty group last).'),
-  "rowGroups": zod.record(zod.string(), zod.string().nullable()).optional().describe('Present only when the query was sent with withRowGroups=true on a grouped mirror page. Maps each returned record id (as a string key) to its group key (the same key space as RecordGroup.key; null = the \"no value\" group), so the client can render every group expanded.')
+  "rowGroups": zod.record(zod.string(), zod.string().nullable()).optional().describe('Present only when the query was sent with withRowGroups=true on a grouped mirror page. Maps each returned record id (as a string key) to its group key (the same key space as RecordGroup.key; null = the \"no value\" group), so the client can render every group expanded.'),
+  "projections": zod.object({
+  "pageValues": zod.object({
+  "status": zod.number().describe('HTTP status the standalone endpoint would have returned.'),
+  "body": zod.unknown().optional().describe('Standalone endpoint response body (or its error object).')
+}).optional(),
+  "pageRelated": zod.object({
+  "status": zod.number().describe('HTTP status the standalone endpoint would have returned.'),
+  "body": zod.unknown().optional().describe('Standalone endpoint response body (or its error object).')
+}).optional(),
+  "entityRelated": zod.object({
+  "status": zod.number().describe('HTTP status the standalone endpoint would have returned.'),
+  "body": zod.unknown().optional().describe('Standalone endpoint response body (or its error object).')
+}).optional()
+}).optional()
 })
 
 
