@@ -303,3 +303,17 @@ mtime_ms = 1796044737921
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/e0af24d6-3385-4263-8ce9-2541987a6dcc/4263ded7-b698-4190-8bfa-c0123ccced82"
 storage_version_token = "1796044748267323"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "PBsH6NP8Bx_rlUnIfs8Dg"
+uri = "file://generated-artifacts/erp-select-archive.tar.gz"
+type = "unspecified"
+title = "erp-select-archive.tar.gz"
+description = "Обновление для сервера: архив вариантов списка"
+logical_id = "accd1be1-8d9e-41a4-b81e-2934f130d0f3"
+content_hash = "sha256:9c2216f4d889e696c301536436407d15542fd0006ac8fcfeb33eeb2925c11766"
+size = 648618
+mtime_ms = 1796050467453
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/accd1be1-8d9e-41a4-b81e-2934f130d0f3/fa34f00e-7601-41bb-9115-18b2dc84f837"
+storage_version_token = "1796050478912492"
+content_type = "application/octet-stream"
