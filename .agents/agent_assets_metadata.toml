@@ -345,3 +345,17 @@ mtime_ms = 1796056694785
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/964b0eae-a4b2-4af5-8e61-e72bb6a50204/6b009d75-2ed1-436f-ab4f-a63955601dab"
 storage_version_token = "1796056705365351"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "v0Pj0srS25OBi9IjIYywA"
+uri = "file://generated-artifacts/erp-table-light-cells.tar.gz"
+type = "unspecified"
+title = "erp-table-light-cells.tar.gz"
+description = "Обновление для сервера: облегчённые ячейки таблицы (только интерфейс). sha256 c72c6851…"
+logical_id = "9ed99f24-6585-45cf-a459-f2ba97dfc2b6"
+content_hash = "sha256:c72c6851422cd1c5a1a365f90e8a44949f82d72cf1c8f16f096fcb00e6c411b2"
+size = 154771
+mtime_ms = 1796068304957
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/9ed99f24-6585-45cf-a459-f2ba97dfc2b6/aed6e53f-1e8e-4b42-8c5f-55abd7aab80f"
+storage_version_token = "1796068324533100"
+content_type = "application/octet-stream"
