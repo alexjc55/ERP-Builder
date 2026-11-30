@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { RecordRelationSelection } from './recordRelationSelection';
+import type { RecordUpdateBaseValues } from './recordUpdateBaseValues';
 import type { RecordUpdateValuesJson } from './recordUpdateValuesJson';
 
 export interface RecordUpdate {
@@ -21,4 +22,11 @@ export interface RecordUpdate {
   pageId?: number;
   /** @minimum 1 */
   expectedVersion?: number;
+  /** Cell-level conflict base for single-cell edits. The values of every submitted valuesJson key as the client last saw them. When supplied together with expectedVersion, a newer server version is accepted only if each submitted field still holds exactly this value (and, when statusId is submitted, the status still equals baseStatusId). Not allowed with relationSelections. */
+  baseValues?: RecordUpdateBaseValues;
+  /**
+     * Status the client last saw; required for a cell-level status edit (see baseValues).
+     * @nullable
+     */
+  baseStatusId?: number | null;
 }

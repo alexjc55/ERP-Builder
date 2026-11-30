@@ -467,6 +467,7 @@ export * from './recordTransferInputFileSelections';
 export * from './recordTransferInputLinesItem';
 export * from './recordTransferResult';
 export * from './recordUpdate';
+export * from './recordUpdateBaseValues';
 export * from './recordUpdateValuesJson';
 export * from './relation';
 export * from './relationFieldConfig';

@@ -275,3 +275,17 @@ mtime_ms = 1795510216576
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/8cd452a9-32c4-4114-a359-956c1bb8dab4/330bb8ff-340d-472f-bbcc-9278222ae835"
 storage_version_token = "1795510235482245"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "ufpdkUeQDikRTWaReqsPW"
+uri = "file://generated-artifacts/erp-cell-conflicts.tar.gz"
+type = "unspecified"
+title = "erp-cell-conflicts.tar.gz"
+description = "Обновление для сервера: правка разных ячеек одной записи больше не считается конфликтом. Инструкция внутри, README.md."
+logical_id = "3946381d-cd11-47f9-91e8-220dfcaf02eb"
+content_hash = "sha256:b0fb7f0bfccc892fe421e50ce81c995cefa1a7631e89c4173d5f625d4920434d"
+size = 381612
+mtime_ms = 1796038566705
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/3946381d-cd11-47f9-91e8-220dfcaf02eb/6b70bb2e-12e1-4ac1-8009-03afefeb10c6"
+storage_version_token = "1796038578581345"
+content_type = "application/octet-stream"

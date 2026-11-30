@@ -206,3 +206,16 @@ exclusive barrier, then revalidate user liveness while holding shared locks.
 Keep shared-lock acquisition nonblocking when row locks are already held to
 avoid deadlocks. User merge acquires its exclusive barriers before page-pair,
 entity-record, and page-row locks.
+Inline single-cell edits (entity cells and the status cell) use cell-level
+conflict detection: the client sends `baseValues` (exactly the submitted keys)
+and `baseStatusId`; a newer version is accepted only if those cells still equal
+their base. Record forms and relation edits keep whole-row CAS. Same-value
+automation writes (entity and page values) must not touch the row.
+
+**Why:** On production, async automations (delivery/status chains) changed other
+cells of the row right after a user edit, so the next edit in that row always
+got a false 409 (logist saw it constantly). The user's diagnosis: one person
+editing different cells must not count as concurrent editing.
+
+**How to apply:** Any new inline editor should send cell bases; never relax CAS
+for full-form saves. A genuine same-cell change must still return 409.

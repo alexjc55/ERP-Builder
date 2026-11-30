@@ -11344,6 +11344,21 @@ components:
         expectedVersion:
           type: integer
           minimum: 1
+        baseValues:
+          type: object
+          additionalProperties: true
+          description: >-
+            Cell-level conflict base for single-cell edits. The values of every
+            submitted valuesJson key as the client last saw them. When supplied
+            together with expectedVersion, a newer server version is accepted
+            only if each submitted field still holds exactly this value (and,
+            when statusId is submitted, the status still equals baseStatusId).
+            Not allowed with relationSelections.
+        baseStatusId:
+          type: ["integer", "null"]
+          description: >-
+            Status the client last saw; required for a cell-level status edit
+            (see baseValues).
 
     # VIEWS
     FilterOperator:

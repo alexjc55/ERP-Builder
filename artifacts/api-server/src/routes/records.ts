@@ -4712,6 +4712,33 @@ router.put("/records/:id", requireAuth, async (req, res): Promise<void> => {
   if (input.relationSelections?.length && input.expectedVersion == null) {
     res.status(400).json({ error: "expectedVersion is required when replacing relations" }); return;
   }
+  // Cell-level conflict detection (inline table edits): the client names the
+  // exact base value of every cell it writes. A newer record version is then a
+  // conflict only when one of THOSE cells (or the status, for a status edit)
+  // changed — edits/automations on other cells of the same row are rebased.
+  const cellBase = input.baseValues != null ? input.baseValues as Record<string, unknown> : null;
+  if (cellBase) {
+    if (input.expectedVersion == null || input.relationSelections?.length) {
+      res.status(400).json({ error: "baseValues requires expectedVersion and cannot be combined with relationSelections" }); return;
+    }
+    const submitted = hasValues ? Object.keys(input.valuesJson as Record<string, unknown>) : [];
+    if (submitted.some((key) => !Object.prototype.hasOwnProperty.call(cellBase, key))
+      || Object.keys(cellBase).some((key) => !submitted.includes(key))
+      || (hasStatus && input.baseStatusId === undefined)) {
+      res.status(400).json({ error: "baseValues must name exactly the submitted fields (and baseStatusId for a status edit)" }); return;
+    }
+  }
+  const sameCellValue = (a: unknown, b: unknown): boolean =>
+    JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const cellsStillAtBase = (locked: typeof entityRecordsTable.$inferSelect): boolean => {
+    if (!cellBase) return false;
+    const current = (locked.valuesJson as Record<string, unknown>) ?? {};
+    for (const [key, base] of Object.entries(cellBase)) {
+      if (!sameCellValue(current[key], base)) return false;
+    }
+    if (hasStatus && (locked.statusId ?? null) !== (input.baseStatusId ?? null)) return false;
+    return true;
+  };
   class LockedUpdateError extends Error {
     constructor(readonly status: number, message: string) { super(message); }
   }
@@ -4723,7 +4750,11 @@ router.put("/records/:id", requireAuth, async (req, res): Promise<void> => {
       const [locked] = await tx.select().from(entityRecordsTable)
         .where(eq(entityRecordsTable.id, recordId)).for("update");
       if (!locked) throw new LockedUpdateError(404, "Record not found");
-      if (input.expectedVersion != null && locked.version !== input.expectedVersion) return undefined;
+      if (
+        input.expectedVersion != null &&
+        locked.version !== input.expectedVersion &&
+        !(locked.version > input.expectedVersion && cellsStillAtBase(locked))
+      ) return undefined;
       if (locked.entityId !== existing.entityId) throw new LockedUpdateError(404, "Record not found");
       const lockedScope = await effectiveScopeFor(req, perms, locked.entityId, input.pageId ?? undefined, tx);
       if (

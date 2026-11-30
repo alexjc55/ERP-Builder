@@ -659,6 +659,7 @@ export async function systemUpdateRecord(
 
     if (Object.keys(update).length === 0 && !options?.labelChange) return false;
     let labelNoop = false;
+    let valueNoop = false;
 
     const keyFields = fields.filter((f) => f.isKey);
     const write = async (tx: Parameters<Parameters<typeof db.transaction>[0]>[0]) => {
@@ -722,6 +723,15 @@ export async function systemUpdateRecord(
         delete update.statusChangedAt;
         delete update.archiveExempt;
       }
+      // A system write that changes nothing (same values, same status, no tag
+      // change) must not touch the row: the version trigger would otherwise
+      // advance the version and turn every open editor of this row stale.
+      if (!update.labels && !statusChanging) {
+        const nextValues = update.valuesJson;
+        const valuesSame = nextValues === undefined || [...new Set([...Object.keys(lockedValues), ...Object.keys(nextValues)])]
+          .every((key) => JSON.stringify(lockedValues[key] ?? null) === JSON.stringify(nextValues[key] ?? null));
+        if (valuesSame) { valueNoop = true; return locked; }
+      }
       if (keyFields.length > 0 && update.valuesJson !== undefined) {
         await tx.execute(sql`SELECT pg_advisory_xact_lock(${UNIQUE_KEY_LOCK_NS}, ${entityId})`);
         const dup = await checkUniqueKeys(tx, entityId, keyFields, update.valuesJson, recordId);
@@ -733,7 +743,7 @@ export async function systemUpdateRecord(
     };
     const record = options?.transaction ? await write(options.transaction) : await db.transaction(write);
     if (!record) return false;
-    if (labelNoop) return true;
+    if (labelNoop || valueNoop) return true;
 
     const entries: InsertAuditLog[] = [];
     let changedFields: string[] = [];
@@ -1117,7 +1127,7 @@ async function systemSetPageValue(
       // Serialize that case with the same pair lock used by the interactive
       // page-value writer so two writers cannot both merge an empty map.
       await tx.execute(sql`SELECT pg_advisory_xact_lock((${pageId}::bigint << 32) | ${recordId}::bigint)`);
-      const [existing] = await tx.select({ id: pageRecordValuesTable.id, valuesJson: pageRecordValuesTable.valuesJson })
+      const [existing] = await tx.select({ id: pageRecordValuesTable.id, valuesJson: pageRecordValuesTable.valuesJson, version: pageRecordValuesTable.version })
         .from(pageRecordValuesTable)
         .where(and(eq(pageRecordValuesTable.pageId, pageId), eq(pageRecordValuesTable.recordId, recordId))).for("update");
       const stored = (existing?.valuesJson as Record<string, unknown> | undefined) ?? {};
@@ -1131,6 +1141,12 @@ async function systemSetPageValue(
       );
       if (userRefError) throw new Error(userRefError);
       await lockAndValidateGdriveFileReferences(tx, current, result.values);
+      // Same-value system write: leave the row (and its version) untouched so
+      // open editors of this page row do not become stale for nothing.
+      if (existing && [...new Set([...Object.keys(stored), ...Object.keys(result.values)])]
+        .every((key) => JSON.stringify(stored[key] ?? null) === JSON.stringify(result.values[key] ?? null))) {
+        return { current, values: result.values, version: existing.version };
+      }
       const [row] = existing
         ? await tx.update(pageRecordValuesTable).set({ valuesJson: result.values }).where(eq(pageRecordValuesTable.id, existing.id)).returning()
         : await tx.insert(pageRecordValuesTable).values({ pageId, recordId, valuesJson: result.values }).returning();

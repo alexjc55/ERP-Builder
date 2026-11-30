@@ -6233,11 +6233,15 @@ export function EntityRecords({
     for (const f of fields) {
       if (isDependentField(f) && !isAutoNumberField(f) && current[f.fieldKey] !== cleared[f.fieldKey]) payload[f.fieldKey] = "";
     }
+    // Cell-level conflict base: only a change to THESE cells since this row
+    // was read is a conflict; other cells of the row may have moved on.
+    const baseValues: Record<string, unknown> = {};
+    for (const key of Object.keys(payload)) baseValues[key] = current[key] ?? null;
     const pending = beginInlineWrite(`entity:${record.id}:${field.fieldKey}`, record.id);
     if (!pending) return false;
     void cellUpdateMutation.mutateAsync({
       id: record.id,
-      data: { valuesJson: payload, pageId: permPageId, expectedVersion: record.version },
+      data: { valuesJson: payload, pageId: permPageId, expectedVersion: record.version, baseValues },
     }).then(
       (saved) => handleEntityInlineSuccess(pending, saved),
       (err) => handleEntityInlineError(pending, err),
@@ -6259,7 +6263,13 @@ export function EntityRecords({
     setPendingInlineDraft(value);
     void statusUpdateMutation.mutateAsync({
       id: record.id,
-      data: { statusId: next, pageId: permPageId, expectedVersion: record.version },
+      data: {
+        statusId: next,
+        pageId: permPageId,
+        expectedVersion: record.version,
+        baseValues: {},
+        baseStatusId: record.statusId ?? null,
+      },
     }).then(
       (saved) => handleEntityInlineSuccess(pending, saved),
       (err) => handleEntityInlineError(pending, err),

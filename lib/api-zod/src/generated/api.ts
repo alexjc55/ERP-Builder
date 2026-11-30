@@ -10410,7 +10410,9 @@ export const UpdateRecordBody = zod.object({
   "valuesJson": zod.record(zod.string(), zod.unknown()).optional(),
   "statusId": zod.number().nullish(),
   "pageId": zod.number().optional().describe('Optional mirror-page context (see RecordInput.pageId): applies the mirror page\'s update-rights override when editing through it.'),
-  "expectedVersion": zod.number().min(1).optional()
+  "expectedVersion": zod.number().min(1).optional(),
+  "baseValues": zod.record(zod.string(), zod.unknown()).optional().describe('Cell-level conflict base for single-cell edits. The values of every submitted valuesJson key as the client last saw them. When supplied together with expectedVersion, a newer server version is accepted only if each submitted field still holds exactly this value (and, when statusId is submitted, the status still equals baseStatusId). Not allowed with relationSelections.'),
+  "baseStatusId": zod.number().nullish().describe('Status the client last saw; required for a cell-level status edit (see baseValues).')
 })
 
 export const UpdateRecordResponse = zod.object({
