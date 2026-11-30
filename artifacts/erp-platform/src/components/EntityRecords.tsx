@@ -278,6 +278,8 @@ const DEFAULT_PAGE_SIZE = 50;
  * NUL-prefixed so it can never collide with a real stored value.
  */
 const NULL_GROUP_KEY = "\u0000__null__";
+const INITIAL_ROW_MOUNT = 40;
+const ROW_MOUNT_STEP = 60;
 const EMPTY_ROW_VALUES: Record<string, unknown> = {};
 const EMPTY_FIELDS: Field[] = [];
 const EMPTY_PAGE_FIELDS: PageField[] = [];
@@ -3786,6 +3788,7 @@ export function EntityRecords({
     setRowGroupMap({});
     setLoadedGroupSig(undefined);
     setHasLoadedRecords(false);
+    setRowMountLimit(INITIAL_ROW_MOUNT);
     setRecordsLoading(true);
     setRelatedColumns([]);
     setRelatedByRecord(new Map());
@@ -3805,6 +3808,31 @@ export function EntityRecords({
   // (title, widgets, expanded filters) was taller/shorter than assumed, so we
   // measure the container's actual top offset and subtract room for pagination.
   const [tableMaxHeight, setTableMaxHeight] = useState<string>("calc(100vh - 12rem)");
+  // First paint of a newly opened table mounts only the rows that fill the
+  // screen; the rest follow in small batches after each paint. Mounting a
+  // wide 400-row table at once blocked the browser for seconds behind the
+  // loading skeleton. Data, totals, selection and filters always use the full
+  // record set; only DOM mounting is staged, and only on initial/scope loads.
+  const [rowMountLimit, setRowMountLimit] = useState(INITIAL_ROW_MOUNT);
+  useEffect(() => {
+    if (!hasLoadedRecords || rowMountLimit === Number.POSITIVE_INFINITY) return;
+    if (rowMountLimit >= records.length) {
+      if (records.length > 0) setRowMountLimit(Number.POSITIVE_INFINITY);
+      return;
+    }
+    if (typeof document !== "undefined" && document.hidden) {
+      setRowMountLimit(Number.POSITIVE_INFINITY);
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const frame = requestAnimationFrame(() => {
+      timer = setTimeout(() => setRowMountLimit((limit) => limit + ROW_MOUNT_STEP), 0);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, [hasLoadedRecords, records.length, rowMountLimit]);
   useLayoutEffect(() => {
     const el = tableScrollRef.current;
     if (!el) return;
@@ -9581,6 +9609,7 @@ export function EntityRecords({
                     </>
                   )}
                   {groupRowsReady && records.map((record: EntityRecord, rowIndex: number) => {
+                    if (rowIndex >= rowMountLimit) return null;
                     // Emit the group header row whenever this record's
                     // group differs from the previous record's (rows arrive
                     // ordered by group from the server, so each header shows once

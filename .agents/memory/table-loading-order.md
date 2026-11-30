@@ -69,3 +69,9 @@ description: Freshness and responsiveness constraints when reducing bootstrap re
 **How to apply:** Never fork a projection's permission logic into the bundle path. Page formulas are still computed twice (records/query and page values); removing that duplication needs an audit of every pageRecordValues consumer first.
 
 **Rule:** API JSON compression applies only to `res.json` bodies (node:zlib, no new dependency) so SSE and file streams are never buffered.
+
+**Rule:** After data arrives, the browser cost of mounting a wide table (400×25 ≈ 74k DOM nodes, ~2.5 s in one task) dominates; rows mount progressively (first screen, then batches after each paint) only on initial/scope loads. Data, totals, selection and filters always use the full record set.
+
+**Why:** Users saw the skeleton for seconds although the bundled query finished quickly; server timing and network compression did not touch this.
+
+**How to apply:** Measure first-paint in-page (MutationObserver + rAF), not with Playwright polling — a blocked main thread delays polling and hides the first chunk. Same-scope refreshes keep the full mount limit.

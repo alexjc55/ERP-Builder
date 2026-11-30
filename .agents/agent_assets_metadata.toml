@@ -331,3 +331,17 @@ mtime_ms = 1796054266077
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/3ec94b15-46f1-4d48-a881-369c4e392815/81c77bf7-ee5e-4a7c-b5a0-7d2b047bf9d7"
 storage_version_token = "1796054286749220"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "GH3VaAMPh6ff9tzaQKqL3"
+uri = "file://generated-artifacts/erp-table-first-rows.tar.gz"
+type = "unspecified"
+title = "erp-table-first-rows.tar.gz"
+description = "Обновление интерфейса: первые строки таблицы появляются сразу, остальные дорисовываются порциями."
+logical_id = "964b0eae-a4b2-4af5-8e61-e72bb6a50204"
+content_hash = "sha256:5c3f71185d0f335bddff11d0830da806b9f2f1e8070fea15c45e98171833a4fc"
+size = 151560
+mtime_ms = 1796056694785
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/964b0eae-a4b2-4af5-8e61-e72bb6a50204/6b009d75-2ed1-436f-ab4f-a63955601dab"
+storage_version_token = "1796056705365351"
+content_type = "application/octet-stream"
