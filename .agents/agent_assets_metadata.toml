@@ -289,3 +289,17 @@ mtime_ms = 1796038566705
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/3946381d-cd11-47f9-91e8-220dfcaf02eb/6b70bb2e-12e1-4ac1-8009-03afefeb10c6"
 storage_version_token = "1796038578581345"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "xx5O9wtY2eDnAVJW_lLck"
+uri = "file://generated-artifacts/erp-cell-conflicts-2.tar.gz"
+type = "unspecified"
+title = "erp-cell-conflicts-2.tar.gz"
+description = "Дополнение: повторное сохранение уже сохранённого значения больше не считается конфликтом. Только API."
+logical_id = "e0af24d6-3385-4263-8ce9-2541987a6dcc"
+content_hash = "sha256:11560dc003167358735f9347f5182255b85b5c03cb5ce7ced9d667db70a89a70"
+size = 68574
+mtime_ms = 1796044737921
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/e0af24d6-3385-4263-8ce9-2541987a6dcc/4263ded7-b698-4190-8bfa-c0123ccced82"
+storage_version_token = "1796044748267323"
+content_type = "application/octet-stream"

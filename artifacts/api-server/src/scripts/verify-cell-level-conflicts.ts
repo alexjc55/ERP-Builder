@@ -69,6 +69,14 @@ try {
   assert.equal(r.status, 409, "status changed meanwhile must conflict");
   console.log("OK: status cell follows the same rule");
 
+  // Re-sending a value the cell already holds (stale base) is not a conflict.
+  r = await put({ valuesJson: { a: "a1" }, expectedVersion: v0, baseValues: { a: "a0" } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.valuesJson?.a, "a1");
+  r = await put({ statusId: statuses[1].id, expectedVersion: v0, baseValues: {}, baseStatusId: statuses[0].id });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  console.log("OK: re-sending an already saved value is not a conflict");
+
   // Malformed bases are rejected.
   r = await put({ valuesJson: { a: "x" }, expectedVersion: v0, baseValues: { b: "b1" } });
   assert.equal(r.status, 400);

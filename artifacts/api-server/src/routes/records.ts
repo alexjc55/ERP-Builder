@@ -4733,10 +4733,22 @@ router.put("/records/:id", requireAuth, async (req, res): Promise<void> => {
   const cellsStillAtBase = (locked: typeof entityRecordsTable.$inferSelect): boolean => {
     if (!cellBase) return false;
     const current = (locked.valuesJson as Record<string, unknown>) ?? {};
+    const submitted = hasValues ? input.valuesJson as Record<string, unknown> : {};
+    const blank = (v: unknown) => v === undefined || v === null || v === "";
+    // A cell that already holds exactly the submitted value is not a conflict:
+    // nothing would be overwritten (typically the same user re-sending a value
+    // that was saved while the table still showed the previous one).
+    const alreadySubmitted = (key: string) =>
+      Object.prototype.hasOwnProperty.call(submitted, key) &&
+      (sameCellValue(current[key], submitted[key]) || (blank(current[key]) && blank(submitted[key])));
     for (const [key, base] of Object.entries(cellBase)) {
-      if (!sameCellValue(current[key], base)) return false;
+      if (!sameCellValue(current[key], base) && !alreadySubmitted(key)) return false;
     }
-    if (hasStatus && (locked.statusId ?? null) !== (input.baseStatusId ?? null)) return false;
+    if (
+      hasStatus &&
+      (locked.statusId ?? null) !== (input.baseStatusId ?? null) &&
+      (locked.statusId ?? null) !== (input.statusId ?? null)
+    ) return false;
     return true;
   };
   class LockedUpdateError extends Error {
