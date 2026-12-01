@@ -854,9 +854,16 @@ export default function EntityAutomationsPage() {
         if (!a.fieldKey) { toast({ title: t("auto.specifyActionField", "Укажите поле действия"), variant: "destructive" }); return; }
         if (a.targetFieldSource === "page") {
           if (!a.targetPageId) { toast({ title: t("auto.specifyPage", "Укажите страницу триггера"), variant: "destructive" }); return; }
-          // Page value stays a raw string; the server validates/coerces it per
-          // page-field type when writing (systemSetPageValue → validatePageValues).
-          builtActions.push({ type: "set_field", fieldKey: a.fieldKey, value: a.value === "" ? null : a.value, targetFieldSource: "page", targetPageId: Number(a.targetPageId) });
+          // The server validates page values strictly by type (no coercion), so
+          // yes/no and numeric page fields must be saved as real booleans/numbers.
+          // The page-field list is already cached by the value control above.
+          const pageFieldType = (queryClient.getQueryData(getListPageFieldsQueryKey(Number(a.targetPageId))) as PageField[] | undefined)
+            ?.find((pf) => pf.fieldKey === a.fieldKey)?.fieldType;
+          const pageValue: unknown = a.value === "" ? null
+            : pageFieldType === "boolean" ? a.value === "true"
+            : (pageFieldType === "number" || pageFieldType === "percent") && Number.isFinite(Number(a.value)) ? Number(a.value)
+            : a.value;
+          builtActions.push({ type: "set_field", fieldKey: a.fieldKey, value: pageValue, targetFieldSource: "page", targetPageId: Number(a.targetPageId) } as AutomationAction);
         } else {
           builtActions.push({ type: "set_field", fieldKey: a.fieldKey, value: coerce(a.fieldKey, a.value, fieldByKey, false) });
         }
@@ -1911,7 +1918,9 @@ function ActionCard({
                 <PageFieldSelect pageId={Number(draft.targetPageId)} value={draft.fieldKey} onChange={(v) => onChange({ fieldKey: v, value: "" })} ml={ml} t={t} className="w-44" storableOnly />
               )}
               <span className="text-slate-400">=</span>
-              <Input className="flex-1" value={draft.value} onChange={(e) => onChange({ value: e.target.value })} placeholder={t("auto.pickValue", "Выберите значение")} />
+              {/* Same type-aware control as page-field conditions: lists and
+                  yes/no fields offer their own values instead of free text. */}
+              <PageValueControl pageId={Number(draft.targetPageId) || 0} fieldKey={draft.fieldKey} value={draft.value} onChange={(v) => onChange({ value: v })} ml={ml} t={t} />
             </>
           ) : (
             <>
