@@ -359,3 +359,17 @@ mtime_ms = 1796068304957
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/9ed99f24-6585-45cf-a459-f2ba97dfc2b6/aed6e53f-1e8e-4b42-8c5f-55abd7aab80f"
 storage_version_token = "1796068324533100"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Gk7B5eyeLA0OqROsEx9zi"
+uri = "file://generated-artifacts/erp-automation-page-values.tar.gz"
+type = "unspecified"
+title = "erp-automation-page-values.tar.gz"
+description = "Обновление: выбор значения поля страницы в автоматизации «Установить поле»"
+logical_id = "a6ad8962-bf4d-4771-9bd2-215b186cf892"
+content_hash = "sha256:38a881ec38ad784bf68d0d0c2b42647e58054c7408e9e9115cccbc2729811f9a"
+size = 33392
+mtime_ms = 1796112479469
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/a6ad8962-bf4d-4771-9bd2-215b186cf892/7bd8c587-5595-4c5f-aedb-1e91187f1a71"
+storage_version_token = "1796112487124502"
+content_type = "application/octet-stream"
