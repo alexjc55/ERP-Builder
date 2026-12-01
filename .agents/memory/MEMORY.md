@@ -102,3 +102,4 @@
 - [Session revocation](session-revocation.md) — preserve the encryption secret; reject legacy tokens; browser sessions and integration keys have separate revocation lifecycles.
 - [Google Drive retention](google-drive-retention.md) — disconnect asks keep/forget with usage counts; shared folder identity must survive authorization loss.
 - [Security audit policy](security-audit-policy.md) — reconstruct the access chain; do not conflate account/IP with identity or HTTP evidence with database auditing.
+- [Personal column widths](user-column-widths.md) — widths saved per user on the server by table scope; new resizable tables must reuse the shared hook.

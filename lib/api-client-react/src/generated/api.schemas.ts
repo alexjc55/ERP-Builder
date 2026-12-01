@@ -1786,6 +1786,26 @@ export interface ChangePasswordInput {
   newPassword: string;
 }
 
+/**
+ * Map of table scope key to (column key → width in pixels)
+ */
+export interface ColumnWidthsMap {[key: string]: {[key: string]: number}}
+
+/**
+ * Column key → width in pixels; an empty object clears the scope
+ */
+export type SaveColumnWidthsInputWidths = {[key: string]: number};
+
+export interface SaveColumnWidthsInput {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  scopeKey: string;
+  /** Column key → width in pixels; an empty object clears the scope */
+  widths: SaveColumnWidthsInputWidths;
+}
+
 export type UpdateMeInputLanguage = typeof UpdateMeInputLanguage[keyof typeof UpdateMeInputLanguage];
 
 

@@ -926,6 +926,39 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  # PERSONAL TABLE COLUMN WIDTHS
+  /me/column-widths:
+    get:
+      operationId: listMyColumnWidths
+      tags: [auth]
+      summary: All saved table column widths of the current user
+      responses:
+        "200":
+          description: Column widths per table scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ColumnWidthsMap"
+    put:
+      operationId: saveMyColumnWidths
+      tags: [auth]
+      summary: Save (replace) the current user's column widths of one table scope
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveColumnWidthsInput"
+      responses:
+        "204":
+          description: Saved
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   # GENERAL / BRANDING SETTINGS
   /settings:
     get:
@@ -6828,6 +6861,28 @@ components:
           type: string
           minLength: 6
 
+    ColumnWidthsMap:
+      type: object
+      description: Map of table scope key to (column key → width in pixels)
+      additionalProperties:
+        type: object
+        additionalProperties:
+          type: integer
+    SaveColumnWidthsInput:
+      type: object
+      properties:
+        scopeKey:
+          type: string
+          minLength: 1
+          maxLength: 200
+        widths:
+          type: object
+          description: Column key → width in pixels; an empty object clears the scope
+          additionalProperties:
+            type: integer
+      required:
+        - scopeKey
+        - widths
     UpdateMeInput:
       type: object
       properties:

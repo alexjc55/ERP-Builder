@@ -37,3 +37,4 @@ export * from "./local_folders";
 export * from "./document_generation";
 export * from "./security_events";
 export * from "./card-style-presets";
+export * from "./user_column_widths";

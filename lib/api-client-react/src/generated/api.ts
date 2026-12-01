@@ -72,6 +72,7 @@ import type {
   ColumnGroup,
   ColumnGroupInput,
   ColumnGroupUpdate,
+  ColumnWidthsMap,
   CreateDriveFolderBody,
   CreateLocalFolderInput,
   CustomFilter,
@@ -219,6 +220,7 @@ import type {
   Role,
   RoleInput,
   RoleUpdate,
+  SaveColumnWidthsInput,
   SecurityEventExport,
   SecurityEventPage,
   SecurityEventQuery,
@@ -4711,6 +4713,154 @@ export const useRequestUploadUrl = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getRequestUploadUrlMutationOptions(options));
+    }
+
+export const getListMyColumnWidthsUrl = () => {
+
+
+
+
+  return `/api/me/column-widths`
+}
+
+/**
+ * @summary All saved table column widths of the current user
+ */
+export const listMyColumnWidths = async ( options?: RequestInit): Promise<ColumnWidthsMap> => {
+
+  return customFetch<ColumnWidthsMap>(getListMyColumnWidthsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMyColumnWidthsQueryKey = () => {
+    return [
+    `/api/me/column-widths`
+    ] as const;
+    }
+
+
+export const getListMyColumnWidthsQueryOptions = <TData = Awaited<ReturnType<typeof listMyColumnWidths>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyColumnWidths>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMyColumnWidthsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyColumnWidths>>> = ({ signal }) => listMyColumnWidths({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMyColumnWidths>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMyColumnWidthsQueryResult = NonNullable<Awaited<ReturnType<typeof listMyColumnWidths>>>
+export type ListMyColumnWidthsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary All saved table column widths of the current user
+ */
+
+export function useListMyColumnWidths<TData = Awaited<ReturnType<typeof listMyColumnWidths>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyColumnWidths>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMyColumnWidthsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSaveMyColumnWidthsUrl = () => {
+
+
+
+
+  return `/api/me/column-widths`
+}
+
+/**
+ * @summary Save (replace) the current user's column widths of one table scope
+ */
+export const saveMyColumnWidths = async (saveColumnWidthsInput: SaveColumnWidthsInput, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getSaveMyColumnWidthsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      saveColumnWidthsInput,)
+  }
+);}
+
+
+
+
+export const getSaveMyColumnWidthsMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMyColumnWidths>>, TError,{data: BodyType<SaveColumnWidthsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveMyColumnWidths>>, TError,{data: BodyType<SaveColumnWidthsInput>}, TContext> => {
+
+const mutationKey = ['saveMyColumnWidths'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveMyColumnWidths>>, {data: BodyType<SaveColumnWidthsInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveMyColumnWidths(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveMyColumnWidthsMutationResult = NonNullable<Awaited<ReturnType<typeof saveMyColumnWidths>>>
+    export type SaveMyColumnWidthsMutationBody = BodyType<SaveColumnWidthsInput>
+    export type SaveMyColumnWidthsMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Save (replace) the current user's column widths of one table scope
+ */
+export const useSaveMyColumnWidths = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMyColumnWidths>>, TError,{data: BodyType<SaveColumnWidthsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof saveMyColumnWidths>>,
+        TError,
+        {data: BodyType<SaveColumnWidthsInput>},
+        TContext
+      > => {
+      return useMutation(getSaveMyColumnWidthsMutationOptions(options));
     }
 
 export const getGetSettingsUrl = () => {

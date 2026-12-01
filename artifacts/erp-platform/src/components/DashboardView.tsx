@@ -1,3 +1,4 @@
+import { useServerColumnWidths } from "@/lib/columnWidthPrefs";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { isWidgetSumField } from "@/lib/widgetMetricFields";
 import { normalizeWidgetColor, widgetColorHex } from "@/lib/widgetColors";
@@ -304,21 +305,12 @@ function NotesRichText({ html }: { html: string }) {
 }
 
 /**
- * Per-user, per-widget column widths for a notes table, persisted in localStorage
- * (mirrors the records table's resize behavior). The notes table has no header
+ * Per-user, per-widget column widths for a notes table, saved on the server for
+ * the signed-in user (mirrors the records table's resize behavior). The notes table has no header
  * keys, so columns are positional and widths are keyed by column index.
  */
 function useNotesColResize(widgetId: number) {
-  const storageKey = `erp:notescolwidths:${widgetId}`;
-  const [widths, setWidths] = useState<Record<number, number>>({});
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(storageKey);
-      setWidths(raw ? (JSON.parse(raw) as Record<number, number>) : {});
-    } catch {
-      setWidths({});
-    }
-  }, [storageKey]);
+  const { widths, setWidths, persist } = useServerColumnWidths(`notes:${widgetId}`, `erp:notescolwidths:${widgetId}`);
   // Forcibly tear down an in-flight drag on unmount so a drag that never sees
   // pointerup can't leak window listeners or leave body cursor/userSelect stuck.
   const dragCleanupRef = useRef<(() => void) | null>(null);
@@ -336,20 +328,14 @@ function useNotesColResize(widgetId: number) {
       latest = { ...widths, [ci]: w };
       setWidths(latest);
     };
-    const cleanup = (persist: boolean) => {
+    const cleanup = (save: boolean) => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("blur", onAbort);
       document.body.style.userSelect = "";
       document.body.style.cursor = "";
       dragCleanupRef.current = null;
-      if (persist) {
-        try {
-          localStorage.setItem(storageKey, JSON.stringify(latest));
-        } catch {
-          /* ignore quota / disabled storage */
-        }
-      }
+      if (save) persist(latest);
     };
     const onUp = () => cleanup(true);
     const onAbort = () => cleanup(true);
@@ -361,16 +347,9 @@ function useNotesColResize(widgetId: number) {
     window.addEventListener("blur", onAbort);
   };
   const reset = (ci: number) => {
-    setWidths((prev) => {
-      const next = { ...prev };
-      delete next[ci];
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(next));
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
+    const next = { ...widths };
+    delete next[ci];
+    persist(next);
   };
   return { widths, startResize, reset };
 }

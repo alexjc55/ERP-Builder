@@ -1968,6 +1968,25 @@ export const RequestUploadUrlResponse = zod.object({
 
 
 /**
+ * @summary All saved table column widths of the current user
+ */
+export const ListMyColumnWidthsResponse = zod.record(zod.string(), zod.record(zod.string(), zod.number())).describe('Map of table scope key to (column key → width in pixels)')
+
+
+/**
+ * @summary Save (replace) the current user's column widths of one table scope
+ */
+export const saveMyColumnWidthsBodyScopeKeyMax = 200;
+
+
+
+export const SaveMyColumnWidthsBody = zod.object({
+  "scopeKey": zod.string().min(1).max(saveMyColumnWidthsBodyScopeKeyMax),
+  "widths": zod.record(zod.string(), zod.number()).describe('Column key → width in pixels; an empty object clears the scope')
+})
+
+
+/**
  * @summary Get platform branding settings (any authenticated user)
  */
 export const getSettingsResponseDefaultVatRateMin = 0;

@@ -1,3 +1,4 @@
+import { useServerColumnWidths } from "@/lib/columnWidthPrefs";
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { normalizeSelectOptions, choosableSelectOptions } from "@/lib/selectOptions";
 import { DataDirectionContent } from "./DataDirectionContent";
@@ -55,18 +56,9 @@ const SELECT_TYPES = new Set(["select"]);
 const MIN_COL_W = 56;
 const KEY_STEP = 16;
 
-/** localStorage key for viewer-local column widths of one related table. */
+/** Former browser-only key of one related table's widths (read once for upload). */
 export function relatedWidthsKey(userId: number | string | undefined, entityId: number, fieldKey: string) {
   return `erp:related-colwidths:${userId ?? "anon"}:${entityId}:${fieldKey}`;
-}
-function readWidths(key: string): Record<string, number> {
-  try {
-    const v = JSON.parse(localStorage.getItem(key) ?? "{}");
-    return v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([, n]) => typeof n === "number" && n >= MIN_COL_W)) as Record<string, number> : {};
-  } catch { return {}; }
-}
-function writeWidths(key: string, w: Record<string, number>) {
-  try { localStorage.setItem(key, JSON.stringify(w)); } catch { /* storage unavailable */ }
 }
 function isRtlEl(el: Element | null) { return !!el && getComputedStyle(el).direction === "rtl"; }
 /** System sentinel column (same key as list views): the record's own entity status. */
@@ -346,9 +338,11 @@ export function CardRelatedRecordsTable({
   const [cellPending, setCellPending] = useState<string | null>(null);
 
   // ---- Viewer-local column widths (per user / parent entity / block field) ----
-  const widthsKey = relatedWidthsKey(user?.id, entityId, field.fieldKey);
-  const [widths, setWidths] = useState<Record<string, number>>(() => readWidths(widthsKey));
-  useEffect(() => { setWidths(readWidths(widthsKey)); }, [widthsKey]);
+  // Saved on the server for the signed-in user; the old browser key is uploaded once.
+  const { widths, setWidths, persist: persistWidths } = useServerColumnWidths(
+    `related:${entityId}:${field.fieldKey}`,
+    relatedWidthsKey(user?.id, entityId, field.fieldKey),
+  );
   const widthsRef = useRef(widths);
   widthsRef.current = widths;
   const dragCleanup = useRef<(() => void) | null>(null);
@@ -358,7 +352,7 @@ export function CardRelatedRecordsTable({
     if (w == null) delete next[key]; else next[key] = Math.max(MIN_COL_W, Math.round(w));
     widthsRef.current = next;
     setWidths(next);
-    if (persist) writeWidths(widthsKey, next);
+    if (persist) persistWidths(next);
   };
   const colStyle = (key: string): CSSProperties | undefined => {
     const w = widths[key];
@@ -378,7 +372,7 @@ export function CardRelatedRecordsTable({
       window.removeEventListener("blur", onUp);
       document.body.style.userSelect = ""; document.body.style.cursor = "";
       dragCleanup.current = null;
-      if (persist) writeWidths(widthsKey, widthsRef.current);
+      if (persist) persistWidths(widthsRef.current);
     };
     const onUp = () => cleanup(true);
     dragCleanup.current = () => cleanup(false);

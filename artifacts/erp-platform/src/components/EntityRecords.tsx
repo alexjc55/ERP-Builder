@@ -1,3 +1,4 @@
+import { useServerColumnWidths } from "@/lib/columnWidthPrefs";
 import { memo, useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, useId, useContext, createContext, Fragment, cloneElement, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { resolveDataDirection, type DataDirection } from "@/lib/dataDirection";
 import { DataDirectionContext, DataDirectionContent } from "./DataDirectionContent";
@@ -3475,19 +3476,15 @@ export function EntityRecords({
   }, [entity]);
 
   // ── Resizable table columns ──────────────────────────────────────────────
-  // Per-column widths are a viewer-local preference (no server contract): we
-  // persist them in localStorage keyed by entity+page so each table remembers
-  // its layout. Columns without a stored width keep their natural auto width.
-  const widthsStorageKey = `erp:colwidths:${entityId}:${pageId ?? 0}`;
-  const [columnWidths, setColumnWidths] = useState<Record<string, number>>({});
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(widthsStorageKey);
-      setColumnWidths(raw ? (JSON.parse(raw) as Record<string, number>) : {});
-    } catch {
-      setColumnWidths({});
-    }
-  }, [widthsStorageKey]);
+  // Per-column widths are a personal preference saved on the server for the
+  // signed-in user (per entity+page), so they follow the user to any browser.
+  // The old browser-only key is uploaded once. Columns without a stored width
+  // keep their natural auto width.
+  const {
+    widths: columnWidths,
+    setWidths: setColumnWidths,
+    persist: persistColumnWidths,
+  } = useServerColumnWidths(`records:${entityId}:${pageId ?? 0}`, `erp:colwidths:${entityId}:${pageId ?? 0}`);
   // A fixed width on a cell must also clamp min/max so an auto-layout table
   // actually honours it (the widest unconstrained cell would otherwise win).
   const colWidthStyle = useCallback((key: string): CSSProperties | undefined => {
@@ -3531,13 +3528,7 @@ export function EntityRecords({
       document.body.style.userSelect = "";
       document.body.style.cursor = "";
       dragCleanupRef.current = null;
-      if (persist) {
-        try {
-          localStorage.setItem(widthsStorageKey, JSON.stringify(latest));
-        } catch {
-          /* ignore quota / disabled storage */
-        }
-      }
+      if (persist) persistColumnWidths(latest);
     };
     const onUp = () => cleanup(true);
     const onAbort = () => cleanup(true);
@@ -3557,16 +3548,9 @@ export function EntityRecords({
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => {
         e.stopPropagation();
-        setColumnWidths((prev) => {
-          const next = { ...prev };
-          delete next[colKey];
-          try {
-            localStorage.setItem(widthsStorageKey, JSON.stringify(next));
-          } catch {
-            /* ignore */
-          }
-          return next;
-        });
+        const next = { ...columnWidths };
+        delete next[colKey];
+        persistColumnWidths(next);
       }}
       title={t("records.resizeColumn", "Потяните, чтобы изменить ширину (двойной клик — сбросить)")}
       className={`absolute top-0 ${isRtl ? "left-0" : "right-0"} z-10 h-full w-1.5 cursor-col-resize touch-none select-none bg-transparent hover:bg-blue-400/60`}

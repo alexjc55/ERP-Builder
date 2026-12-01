@@ -373,3 +373,17 @@ mtime_ms = 1796112479469
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/a6ad8962-bf4d-4771-9bd2-215b186cf892/7bd8c587-5595-4c5f-aedb-1e91187f1a71"
 storage_version_token = "1796112487124502"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "BqpYGrYLmAsgD0WBngSlY"
+uri = "file://generated-artifacts/erp-column-widths.tar.gz"
+type = "unspecified"
+title = "erp-column-widths.tar.gz"
+description = "Обновление для сервера: личная ширина колонок хранится в БД"
+logical_id = "27a63956-f936-4f65-97c7-3eed406063c8"
+content_hash = "sha256:df5c666390209b40f1a38c28b2b6e18a6a38259de4c696ffa4efcd280ed84780"
+size = 390106
+mtime_ms = 1796123175224
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/27a63956-f936-4f65-97c7-3eed406063c8/2dd09496-adf2-4f93-bf31-8c53dbcb53ac"
+storage_version_token = "1796123207474445"
+content_type = "application/octet-stream"
