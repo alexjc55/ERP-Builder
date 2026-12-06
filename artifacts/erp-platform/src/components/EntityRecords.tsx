@@ -1321,6 +1321,87 @@ function LookupCreatePreview({
 }
 
 /**
+ * Write-through lookup onto a file / multi-file field of the linked record:
+ * the documents are managed right here and every change is saved immediately
+ * into the LINKED record (e.g. shared project documents from a quote card).
+ * The server's records write path stays the boundary (entity update, field
+ * access, upload sources, version CAS); a rejected write reloads the source.
+ */
+function LinkedFilesLookupEditor({
+  linkedRecordId,
+  relatedFieldKey,
+  disabled,
+  fallback,
+  onSaved,
+}: {
+  linkedRecordId: number;
+  relatedFieldKey: string;
+  disabled: boolean;
+  fallback: React.ReactNode;
+  onSaved?: () => void;
+}): React.ReactNode {
+  const t = useT();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const { canRecord, fieldAccess } = useAuth();
+  const recordKey = getGetRecordQueryKey(linkedRecordId);
+  const { data: record, refetch } = useGetRecord(linkedRecordId, {
+    query: { enabled: linkedRecordId > 0, queryKey: recordKey },
+  });
+  const { data: sourceFields = [] } = useListEntityFields(record?.entityId ?? 0, {
+    query: { enabled: record != null, queryKey: getListEntityFieldsQueryKey(record?.entityId ?? 0) },
+  });
+  const update = useUpdateRecord();
+  const [saving, setSaving] = useState(false);
+  const sourceField = sourceFields.find(f => f.fieldKey === relatedFieldKey) as Field | undefined;
+  if (!record || !sourceField) return fallback;
+  if (!isFilesField(sourceField) && sourceField.fieldType !== "file") return fallback;
+  const writable = !disabled && sourceField.isActive !== false && canRecord(record.entityId, "update")
+    && fieldAccess(sourceField, record.entityId) === "edit";
+  if (!writable) return fallback;
+  const values = (record.valuesJson ?? {}) as Record<string, unknown>;
+  const save = async (next: CellValue) => {
+    setSaving(true);
+    try {
+      const saved = await update.mutateAsync({
+        id: record.id,
+        data: { valuesJson: { [relatedFieldKey]: next }, expectedVersion: record.version },
+      });
+      queryClient.setQueryData(recordKey, saved);
+      onSaved?.();
+    } catch (e) {
+      const status = (e as { status?: number } | null)?.status;
+      toast({
+        variant: "destructive",
+        title: status === 409
+          ? t("collaboration.conflict", "Данные изменились на сервере")
+          : t("records.linkedFilesSaveError", "Не удалось сохранить файлы в связанной записи"),
+        description: status === 409 ? t("records.linkedFilesReloaded", "Файлы перезагружены, повторите изменение.") : undefined,
+      });
+      await refetch();
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div className="space-y-1" data-testid={`linked-files-${relatedFieldKey}`}>
+      <FieldInput
+        field={sourceField}
+        value={values[relatedFieldKey] as CellValue | undefined}
+        onChange={v => { void save(v); }}
+        disabled={saving}
+        allFields={sourceFields as Field[]}
+        rowValues={values as FormState}
+        entityId={record.entityId}
+      />
+      <p className="text-xs text-slate-500">
+        {t("records.linkedFilesSavedToSource", "Изменения сразу сохраняются в связанной записи и видны во всех её документах")}
+      </p>
+    </div>
+  );
+}
+
+/**
  * Auth-gated preview of a file fetched as a blob (image inline, pdf in an
  * iframe). `load` fetches a blob object URL (server object or proxied Drive
  * file); the loaded URL is revoked on cleanup.
@@ -11493,6 +11574,17 @@ function RecordFormBody({
       relVal?.linkedRecordId != null &&
       canRecord(meta.relatedEntityId, "update");
     if (!canOpen) return roBox(relDisplayFor(field));
+    if (meta?.relatedFieldType === "file" || meta?.relatedFieldType === "files") {
+      return (
+        <LinkedFilesLookupEditor
+          linkedRecordId={relVal!.linkedRecordId as number}
+          relatedFieldKey={field.relationConfigJson?.relatedFieldKey ?? ""}
+          disabled={!!viewOnly}
+          fallback={roBox(relDisplayFor(field))}
+          onSaved={() => setRelTick(x => x + 1)}
+        />
+      );
+    }
     const open = () =>
       setWriteThroughEdit({
         entityId: meta!.relatedEntityId as number,
@@ -11586,7 +11678,7 @@ function RecordFormBody({
         <Label style={cardLayout?.style === "custom" ? { color: cardLayout.customStyle.textColor } : undefined}>
           {opts.label || ml(field.nameJson)}
           {field.isRequired && <span className="text-red-500 ml-0.5">*</span>}
-          {(readOnly || relLocked) && (
+          {(readOnly || relLocked) && !(field.fieldType === "lookup" && access !== "view" && !viewOnly && field.relationConfigJson?.writeThrough) && (
             <span className="ml-1.5 text-xs font-normal text-slate-400">
               {t("records.readOnly", "(только чтение)")}
             </span>
@@ -11710,13 +11802,22 @@ function RecordFormBody({
                 fieldType: (meta?.relatedFieldType ?? "text") as Field["fieldType"],
                 optionsJson: meta?.optionsJson ?? [],
               } as unknown as Field;
-              return roBox(
+              const preview = roBox(
                 <LookupCreatePreview
                   linkedRecordId={lookupLinkedId(field) as number}
                   relatedFieldKey={field.relationConfigJson?.relatedFieldKey ?? ""}
                   fallbackField={fallbackField}
                   userNames={userNames}
                 />,
+              );
+              if (!field.relationConfigJson?.writeThrough || viewOnly) return preview;
+              return (
+                <LinkedFilesLookupEditor
+                  linkedRecordId={lookupLinkedId(field) as number}
+                  relatedFieldKey={field.relationConfigJson?.relatedFieldKey ?? ""}
+                  disabled={false}
+                  fallback={preview}
+                />
               );
             })()
           ) : (

@@ -26,3 +26,9 @@ An explicitly authorized document transfer copies its stored file reference; it 
 **Why:** The document type's storage settings already determined where the file lives. Reapplying the destination upload-source picker to an existing reference would reject CRM server uploads merely because the older ERP picker offered Drive and links.
 
 **How to apply:** Only references resolved server-side from readable, typed documents may use this copy behavior. Preserve ordinary upload restrictions, target field-write checks and Drive retention guards; never accept arbitrary file paths from transfer requests.
+
+Shared project documents are editable from a quote/offer card through a write-through lookup onto the project's multi-file field: every change saves immediately into the project record (version CAS, server field/entity checks), not into the quote.
+
+**Why:** The user does not want to leave the quote to add or replace project files later; the project may hold several shared files.
+
+**How to apply:** Generic behavior for any write-through lookup whose source is a file/multi-file field, in both create and edit modes; never copy the files into the quote's own fields.

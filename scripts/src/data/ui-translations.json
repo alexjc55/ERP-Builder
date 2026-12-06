@@ -16096,5 +16096,29 @@
     "ru": "Новые строки добавляются после нажатия «Создать»: карточка останется открытой, и появится кнопка «Добавить строку».",
     "en": "New rows are added after you click “Create”: the card stays open and an “Add row” button appears.",
     "he": "שורות חדשות מתווספות לאחר לחיצה על «צור»: הכרטיס יישאר פתוח ויופיע כפתור «הוספת שורה»."
+  },
+  {
+    "key": "cards.rowsSavedWithRecord",
+    "ru": "Строки сохранятся вместе с записью после нажатия «Создать»",
+    "en": "Rows will be saved with the record when you click “Create”",
+    "he": "השורות יישמרו יחד עם הרשומה לאחר לחיצה על «צור»"
+  },
+  {
+    "key": "records.linkedFilesSavedToSource",
+    "ru": "Изменения сразу сохраняются в связанной записи и видны во всех её документах",
+    "en": "Changes are saved to the linked record immediately and appear everywhere it is used",
+    "he": "השינויים נשמרים מיד ברשומה המקושרת ומופיעים בכל מקום שבו היא בשימוש"
+  },
+  {
+    "key": "records.linkedFilesSaveError",
+    "ru": "Не удалось сохранить файлы в связанной записи",
+    "en": "Could not save files to the linked record",
+    "he": "לא ניתן לשמור את הקבצים ברשומה המקושרת"
+  },
+  {
+    "key": "records.linkedFilesReloaded",
+    "ru": "Файлы перезагружены, повторите изменение.",
+    "en": "Files were reloaded, please repeat the change.",
+    "he": "הקבצים נטענו מחדש, חזרו על השינוי."
   }
 ]
