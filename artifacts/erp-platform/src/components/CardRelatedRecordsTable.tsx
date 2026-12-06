@@ -105,6 +105,8 @@ const unsavedCreateDrafts = new Map<string, Draft[]>();
 const claimedCreateDrafts = new Map<string, Draft[]>();
 const draftStoreKey = (entityId: number, fieldKey: string) => `${entityId}:${fieldKey}`;
 export type CreateDraftSnapshot = Map<string, Draft[]>;
+/** Rows currently shown in a card's related table; `complete` is false when some linked rows are not visible. */
+export type LiveRelatedRows = { relationId: number; rows: Record<string, unknown>[]; complete: boolean };
 /** Take the typed child rows of the new-record card before the parent is created. */
 export function takeCreateDrafts(entityId: number): CreateDraftSnapshot {
   const out: CreateDraftSnapshot = new Map();
@@ -174,7 +176,7 @@ function errText(e: unknown): string | undefined {
  */
 export function CardRelatedRecordsTable({
   entityId, pageId, field, relatedEntityIdHint, ids, columns, renderValue, refreshKey = 0,
-  editable = false, parentRecordId = null, progressRecordId = null, draftOnly = false, onChanged, renderRelationDraftInput, renderRelationRowEditor,
+  editable = false, parentRecordId = null, progressRecordId = null, draftOnly = false, onLiveRows, onChanged, renderRelationDraftInput, renderRelationRowEditor,
 }: {
   entityId: number;
   pageId?: number;
@@ -193,6 +195,8 @@ export function CardRelatedRecordsTable({
   progressRecordId?: number | null;
   /** New, unsaved parent: rows can be typed now and are saved right after the parent is created. */
   draftOnly?: boolean;
+  /** Live rows (saved + typed, formulas evaluated) so the parent card can recompute its totals before saving. */
+  onLiveRows?: (live: LiveRelatedRows | null) => void;
   /** Called after a child record was created/updated so the form reloads links. */
   onChanged?: () => void;
   renderRelationDraftInput?: (args: RelationDraftInputArgs) => ReactNode;
@@ -634,6 +638,46 @@ export function CardRelatedRecordsTable({
     }
   };
 
+  // Report saved + typed rows (with their formulas evaluated) to the parent card.
+  const onLiveRowsRef = useRef(onLiveRows);
+  onLiveRowsRef.current = onLiveRows;
+  const lastLiveRef = useRef<string | null>(null);
+  useEffect(() => {
+    const send = onLiveRowsRef.current;
+    if (!send) return;
+    // Only report real changes: the parent re-renders on every report.
+    const report = (live: LiveRelatedRows | null) => {
+      const sig = JSON.stringify(live);
+      if (sig === lastLiveRef.current) return;
+      lastLiveRef.current = sig;
+      send(live);
+    };
+    const loaded = ids.length === 0 ? { records: [] as EntityRecord[], denied: 0 } : query.data;
+    if (relationId == null || relatedEntityId == null || !loaded) { report(null); return; }
+    const defs = visible.filter(f => f.fieldType === "function").map(f => ({
+      key: f.fieldKey, expression: f.formulaConfigJson?.expression ?? "", decimals: f.formulaConfigJson?.decimals,
+    }));
+    const options = { timeZone: settings?.timeZone ?? DEFAULT_FORMULA_TIME_ZONE, workingDays: settings?.workingDays ?? DEFAULT_WORKING_DAYS };
+    const resolve = (base: Record<string, unknown>) => {
+      const scope = buildFormulaScope(base, defs, options);
+      return Object.fromEntries(visible.map(f => [f.fieldKey, scope[f.fieldKey]]));
+    };
+    const saved = loaded.records.map(rec => resolve({ ...((rec.valuesJson as Record<string, unknown>) ?? {}) }));
+    const typed = drafts.map(d => {
+      const values: Record<string, unknown> = { ...copiedValuesToStored(visible, d.copied ?? {}) };
+      for (const f of visible) {
+        if (f.fieldType === "function" || f.fieldType === "relation" || f.fieldType === "lookup") continue;
+        if (Object.prototype.hasOwnProperty.call(d.values, f.fieldKey)) {
+          try { values[f.fieldKey] = toStored(f, d.values[f.fieldKey]); } catch { values[f.fieldKey] = null; }
+        }
+      }
+      return resolve(values);
+    });
+    report({ relationId, rows: [...saved, ...typed], complete: !loaded.denied });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query.data, ids.length, drafts, visible, relationId, relatedEntityId, settings?.timeZone, settings?.workingDays]);
+  useEffect(() => () => onLiveRowsRef.current?.(null), []);
+
   if (relatedEntityId == null) return null;
   const loading = fieldsLoading || (ids.length > 0 && query.isLoading);
   const projected = (rec: EntityRecord, c: Field) => query.data?.projections.get(`${rec.id}:${c.fieldKey}`);
@@ -661,6 +705,7 @@ export function CardRelatedRecordsTable({
     return result.numeric ? <AffixedNumericValue config={c.formulaConfigJson}>{result.text}</AffixedNumericValue>
       : result.bool !== undefined ? t(result.bool ? "common.yes" : "common.no", result.bool ? "Да" : "Нет") : result.text;
   };
+
   const cell = (rec: EntityRecord, c: Field): ReactNode => {
     if (c.fieldType === "relation" || c.fieldType === "lookup") {
       const p = projected(rec, c);

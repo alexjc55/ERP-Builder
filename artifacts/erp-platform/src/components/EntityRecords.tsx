@@ -11,7 +11,7 @@ import { isGroupExpanded, toggleGroupException, groupedQueryOptions } from "@/li
 import { MultipleRelationPicker } from "./MultipleRelationPicker";
 import { draftRelationSelections, relationDraftIds } from "@/lib/relationSelections";
 import { CardLayoutView, CardTextBlock, CardDividerBlock, CardSnapshotGate } from "./CardLayoutView";
-import { CardRelatedRecordsTable, takeCreateDrafts, restoreCreateDrafts, claimCreateDrafts } from "./CardRelatedRecordsTable";
+import { CardRelatedRecordsTable, takeCreateDrafts, restoreCreateDrafts, claimCreateDrafts, type LiveRelatedRows } from "./CardRelatedRecordsTable";
 import { useRelationValueCopy } from "./RelationValueCopy";
 import { copiedValuesToStored, copyTargetsFor } from "@/lib/copyValue";
 import { CardTemplateSnapshot } from "@/components/CardTemplateSnapshot";
@@ -11360,6 +11360,30 @@ function RecordFormBody({
     },
     [allFields, entityId],
   );
+  const { data: vatSettingsForFormulas } = useGetSettings();
+  const erpVatRateForFormulas = vatSettingsForFormulas?.defaultVatRate ?? null;
+  // A new record shows the ERP VAT rate in its VAT fields right away (still editable).
+  const vatPrefilledRef = useRef(new Set<string>());
+  useEffect(() => {
+    if (mode !== "create" || erpVatRateForFormulas == null) return;
+    const targets = (allFields as Field[]).filter(f => usesErpVat(f) && !vatPrefilledRef.current.has(f.fieldKey)
+      && fieldAccess(f, entityId, pageId) === "edit");
+    if (!targets.length) return;
+    for (const f of targets) vatPrefilledRef.current.add(f.fieldKey);
+    setForm(prev => {
+      const next = { ...prev };
+      for (const f of targets) if (valueIsBlankForPolicy(next[f.fieldKey])) next[f.fieldKey] = String(erpVatRateForFormulas);
+      return next;
+    });
+  }, [mode, erpVatRateForFormulas, allFields, entityId, pageId, setForm]);
+  // Rows of the card's related tables (saved + typed but unsaved), reported live.
+  const [liveRelated, setLiveRelated] = useState<Record<string, LiveRelatedRows>>({});
+  const reportLiveRows = useCallback((fieldKey: string, live: LiveRelatedRows | null) => {
+    setLiveRelated(prev => {
+      if (!live) { if (!(fieldKey in prev)) return prev; const next = { ...prev }; delete next[fieldKey]; return next; }
+      return { ...prev, [fieldKey]: live };
+    });
+  }, []);
   const formFormulaScope = useMemo(() => {
     // Keep formWithRelationParents intact for dependency pickers; only formula
     // evaluation replaces raw relation ids with visible, permission-filtered
@@ -11371,8 +11395,63 @@ function RecordFormBody({
       undefined,
       { entityId, pageId },
     );
+    // Totals over related rows (e.g. "Итого" = sum of quote positions) follow
+    // the rows in the card as they are typed. Only when every source is an
+    // aggregate over a relation whose rows are ALL visible in the card; any
+    // other case keeps the authoritative server value.
+    const liveByRelation = new Map(Object.values(liveRelated).map(l => [l.relationId, l]));
+    let liveInputsChanged = false;
+    if (liveByRelation.size) {
+      for (const f of allFields as Field[]) {
+        const cfg = f.fieldType === "function" ? f.formulaConfigJson : null;
+        const sources = cfg?.sources ?? [];
+        if (!cfg?.expression || !sources.length) continue;
+        const inputs: Record<string, unknown> = {};
+        const ok = sources.every(src => {
+          if (src.kind !== "aggregate" || src.join.kind !== "relation" || src.limit != null || src.targetPageId != null) return false;
+          const live = liveByRelation.get(src.join.relationId);
+          if (!live?.complete) return false;
+          if (src.aggregate === "count") { inputs[src.key] = live.rows.length; return true; }
+          if (src.value?.scope !== "entity") return false;
+          const nums = live.rows.map(r => r[src.value!.fieldKey]).filter(v => v !== null && v !== "" && v !== undefined)
+            .map(Number).filter(Number.isFinite).map(n => Number(n.toPrecision(12)));
+          if (src.aggregate === "sum") inputs[src.key] = Number(nums.reduce((a, b) => a + b, 0).toPrecision(12));
+          else if (src.aggregate === "average") inputs[src.key] = nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null;
+          else if (src.aggregate === "min") inputs[src.key] = nums.length ? Math.min(...nums) : null;
+          else if (src.aggregate === "max") inputs[src.key] = nums.length ? Math.max(...nums) : null;
+          else return false;
+          return true;
+        });
+        if (!ok) continue;
+        let result: unknown = null;
+        try { result = evaluateFormula(cfg.expression, { ...vals, ...inputs }, formulaOptions); } catch { result = null; }
+        vals[f.fieldKey] = result;
+        vals[`entity:${entityId}.${f.fieldKey}`] = result;
+        liveInputsChanged = true;
+      }
+    }
+    // ERP VAT default: a blank VAT field on a new record will receive the ERP
+    // rate on save, so totals already use that rate.
+    if (mode === "create" && erpVatRateForFormulas != null) {
+      for (const f of allFields as Field[]) {
+        if (usesErpVat(f) && valueIsBlankForPolicy(vals[f.fieldKey])) {
+          vals[f.fieldKey] = erpVatRateForFormulas;
+          vals[`entity:${entityId}.${f.fieldKey}`] = erpVatRateForFormulas;
+          liveInputsChanged = true;
+        }
+      }
+    }
+    // Plain same-record formulas (e.g. VAT amount, total) are then recomputed
+    // from those live inputs instead of showing their last saved value.
+    if (liveInputsChanged) {
+      for (const f of allFields as Field[]) {
+        if (f.fieldType !== "function" || f.formulaConfigJson?.sources?.length) continue;
+        delete vals[f.fieldKey];
+        delete vals[`entity:${entityId}.${f.fieldKey}`];
+      }
+    }
     return buildFormulaScope(vals, formFormulaDefs, formulaOptions);
-  }, [formWithRelationParents, relByField, formFormulaDefs, formulaOptions, entityId, pageId]);
+  }, [formWithRelationParents, relByField, formFormulaDefs, formulaOptions, entityId, pageId, liveRelated, allFields, mode, erpVatRateForFormulas]);
 
   // Read-only display node for a relation/lookup field's current value (its
   // configured display field), or an em dash when nothing is linked.
@@ -11793,6 +11872,7 @@ function RecordFormBody({
           editable={mode === "edit" && !viewOnly}
           draftOnly={mode === "create" && !viewOnly && multiple && field.relationConfigJson?.allowCreate !== false}
           parentRecordId={mode === "edit" ? recordId ?? null : null}
+          onLiveRows={live => reportLiveRows(field.fieldKey, live)}
           progressRecordId={mode !== "create" ? recordId ?? null : null}
           onChanged={() => handleRelationChanged()}
           renderRelationDraftInput={({ entityId: childEntityId, field: rf, value, onChange }) => (
