@@ -11,7 +11,7 @@ import { isGroupExpanded, toggleGroupException, groupedQueryOptions } from "@/li
 import { MultipleRelationPicker } from "./MultipleRelationPicker";
 import { draftRelationSelections, relationDraftIds } from "@/lib/relationSelections";
 import { CardLayoutView, CardTextBlock, CardDividerBlock, CardSnapshotGate } from "./CardLayoutView";
-import { CardRelatedRecordsTable } from "./CardRelatedRecordsTable";
+import { CardRelatedRecordsTable, takeCreateDrafts, restoreCreateDrafts, claimCreateDrafts } from "./CardRelatedRecordsTable";
 import { useRelationValueCopy } from "./RelationValueCopy";
 import { copiedValuesToStored, copyTargetsFor } from "@/lib/copyValue";
 import { CardTemplateSnapshot } from "@/components/CardTemplateSnapshot";
@@ -6066,6 +6066,9 @@ export function EntityRecords({
       })();
     } else {
       void (async () => {
+        // Child rows typed in the new card (e.g. quote products) are saved
+        // right after the parent exists, in the reopened card.
+        const childDrafts = takeCreateDrafts(entityId);
         try {
           const created = await createMutation.mutateAsync({
             entityId,
@@ -6082,6 +6085,7 @@ export function EntityRecords({
               && f.relationConfigJson?.selectionMode === "multiple" && f.relationConfigJson?.allowCreate !== false
               && effFieldAccess(f) !== "hidden");
             if (hasChildRows) {
+              claimCreateDrafts(childDrafts, created.id);
               try {
                 const fresh = await getRecord(created.id);
                 openEdit(fresh as EntityRecord);
@@ -6090,7 +6094,8 @@ export function EntityRecords({
             }
           }
         } catch {
-          // errors surfaced via mutation onError toasts
+          // errors surfaced via mutation onError toasts; the card stays open with its rows
+          restoreCreateDrafts(childDrafts);
         }
       })();
     }
@@ -11757,7 +11762,7 @@ function RecordFormBody({
         {/* Existing record: the table below is the relation's editor (rows carry
             the back-reference), so the parent-side Add/link picker is redundant.
             Create mode keeps it: linking existing rows before the first save. */}
-        {mode === "edit" ? (duplicateSectionLabel ? null : (
+        {mode === "edit" || (mode === "create" && multiple && field.relationConfigJson?.allowCreate !== false) ? (duplicateSectionLabel ? null : (
           <div className="text-sm font-medium text-slate-700" data-testid={`label-related-${field.fieldKey}`}>
             {label ?? ml(field.nameJson)}
           </div>
@@ -11776,11 +11781,6 @@ function RecordFormBody({
             </>
           ) : undefined,
         })}
-        {mode === "create" && multiple && field.relationConfigJson?.allowCreate !== false && (
-          <p className="text-xs text-slate-500" data-testid={`text-save-first-${field.fieldKey}`}>
-            {t("cards.saveFirstForChildContinue", "Новые строки добавляются после нажатия «Создать»: карточка останется открытой, и появится кнопка «Добавить строку».")}
-          </p>
-        )}
         <CardRelatedRecordsTable
           entityId={entityId}
           pageId={pageId}
@@ -11791,6 +11791,7 @@ function RecordFormBody({
           refreshKey={relTick}
           renderValue={(f, v) => renderCellValue(f, v, t, userNames, undefined, ml)}
           editable={mode === "edit" && !viewOnly}
+          draftOnly={mode === "create" && !viewOnly && multiple && field.relationConfigJson?.allowCreate !== false}
           parentRecordId={mode === "edit" ? recordId ?? null : null}
           progressRecordId={mode !== "create" ? recordId ?? null : null}
           onChanged={() => handleRelationChanged()}

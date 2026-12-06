@@ -98,6 +98,32 @@ const WRAP = "whitespace-normal [overflow-wrap:anywhere] [&_*]:!whitespace-norma
 
 function isEmpty(v: unknown) { return v == null || v === ""; }
 
+// Rows typed in a NEW (not yet saved) parent card. They cannot be created
+// before the parent exists, so they wait here until the parent is created.
+// Only rows explicitly handed to a concrete new parent id are ever saved.
+const unsavedCreateDrafts = new Map<string, Draft[]>();
+const claimedCreateDrafts = new Map<string, Draft[]>();
+const draftStoreKey = (entityId: number, fieldKey: string) => `${entityId}:${fieldKey}`;
+export type CreateDraftSnapshot = Map<string, Draft[]>;
+/** Take the typed child rows of the new-record card before the parent is created. */
+export function takeCreateDrafts(entityId: number): CreateDraftSnapshot {
+  const out: CreateDraftSnapshot = new Map();
+  for (const [key, rows] of [...unsavedCreateDrafts]) {
+    if (!key.startsWith(`${entityId}:`)) continue;
+    unsavedCreateDrafts.delete(key);
+    if (rows.length) out.set(key, rows);
+  }
+  return out;
+}
+/** Parent creation failed: the card stays open, keep its rows pending. */
+export function restoreCreateDrafts(snapshot: CreateDraftSnapshot) {
+  for (const [key, rows] of snapshot) if (!unsavedCreateDrafts.get(key)?.length) unsavedCreateDrafts.set(key, rows);
+}
+/** Hand the typed child rows to the parent that was just created. */
+export function claimCreateDrafts(snapshot: CreateDraftSnapshot, parentRecordId: number) {
+  for (const [key, rows] of snapshot) claimedCreateDrafts.set(`${key}:${parentRecordId}`, rows);
+}
+
 /** Single-select catalog relation without dependency/page projection: the shared picker supports it as-is. */
 function relationInlineSupported(f: Field) {
   const c = f.relationConfigJson;
@@ -148,7 +174,7 @@ function errText(e: unknown): string | undefined {
  */
 export function CardRelatedRecordsTable({
   entityId, pageId, field, relatedEntityIdHint, ids, columns, renderValue, refreshKey = 0,
-  editable = false, parentRecordId = null, progressRecordId = null, onChanged, renderRelationDraftInput, renderRelationRowEditor,
+  editable = false, parentRecordId = null, progressRecordId = null, draftOnly = false, onChanged, renderRelationDraftInput, renderRelationRowEditor,
 }: {
   entityId: number;
   pageId?: number;
@@ -165,6 +191,8 @@ export function CardRelatedRecordsTable({
   parentRecordId?: number | null;
   /** Saved record whose transferred / remaining position quantities are shown (also in view mode). */
   progressRecordId?: number | null;
+  /** New, unsaved parent: rows can be typed now and are saved right after the parent is created. */
+  draftOnly?: boolean;
   /** Called after a child record was created/updated so the form reloads links. */
   onChanged?: () => void;
   renderRelationDraftInput?: (args: RelationDraftInputArgs) => ReactNode;
@@ -281,15 +309,17 @@ export function CardRelatedRecordsTable({
     return relFields.find(f => f.isActive && f.fieldType === "relation" && f.relationConfigJson?.relationId === relationId);
   }, [relFields, relationId, relatedEntityId, entityId]);
   const parentReady = editable && parentRecordId != null && relatedEntityId != null;
+  const draftMode = draftOnly && !parentReady && relatedEntityId != null;
+  const draftsReady = parentReady || draftMode;
   const cellEditable = (c: Field) => fieldAccess(c, relatedEntityId as number) === "edit" && c.fieldKey !== backField?.fieldKey
     && (scalarInlineSupported(c) || (relationInlineSupported(c) && !!renderRelationDraftInput));
-  const draftCols = parentReady ? cols.filter(cellEditable) : [];
-  const blockingRequired = parentReady
+  const draftCols = draftsReady ? cols.filter(cellEditable) : [];
+  const blockingRequired = draftsReady
     ? relFields.filter(f => f.isActive && f.isRequired && f.fieldKey !== backField?.fieldKey
         && !isAutoNumberField(f) && !["function", "lookup", "created_at", "activity"].includes(f.fieldType)
         && !draftCols.some(c => c.fieldKey === f.fieldKey))
     : [];
-  const canCreate = parentReady && !!backField && canRecord(relatedEntityId as number, "create");
+  const canCreate = draftsReady && !!backField && canRecord(relatedEntityId as number, "create");
   const canAdd = canCreate && draftCols.length > 0 && blockingRequired.length === 0;
   const canUpdate = parentReady && canRecord(relatedEntityId as number, "update");
   const canEditStatus = canUpdate && !!relatedEntity && transitions != null
@@ -364,6 +394,28 @@ export function CardRelatedRecordsTable({
 
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [saving, setSaving] = useState(false);
+  // New parent card: keep typed rows available for the moment the parent is created.
+  const storeKey = draftStoreKey(entityId, field.fieldKey);
+  useEffect(() => {
+    if (!draftMode) return;
+    unsavedCreateDrafts.set(storeKey, drafts.filter(d => Object.values(d.values).some(v => v != null && v !== "")));
+  }, [draftMode, storeKey, drafts]);
+  useEffect(() => {
+    // A fresh new-record card never inherits rows from an earlier, cancelled one.
+    if (draftMode) unsavedCreateDrafts.delete(storeKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftMode, storeKey]);
+  // Saved parent that was just created from a card with typed rows: take them over and save.
+  const autoSaveRef = useRef(false);
+  useEffect(() => {
+    if (parentRecordId == null) return;
+    const claimedKey = `${storeKey}:${parentRecordId}`;
+    const rows = claimedCreateDrafts.get(claimedKey);
+    if (!rows) return;
+    claimedCreateDrafts.delete(claimedKey);
+    setDrafts(rows);
+    autoSaveRef.current = true;
+  }, [parentRecordId, storeKey]);
   const draftSeq = useRef(0);
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [cellEdit, setCellEdit] = useState<{ recordId: number; fieldKey: string; value: string } | null>(null);
@@ -541,6 +593,12 @@ export function CardRelatedRecordsTable({
       void query.refetch();
     }
   };
+
+  useEffect(() => {
+    if (!autoSaveRef.current || !canAdd || saving || drafts.length === 0) return;
+    autoSaveRef.current = false;
+    void saveDrafts();
+  });
 
   const commitCell = async (rec: EntityRecord, c: Field, override?: string) => {
     if (!cellEdit || cellEdit.recordId !== rec.id || cellEdit.fieldKey !== c.fieldKey) return;
@@ -810,7 +868,7 @@ export function CardRelatedRecordsTable({
                 <th className={`relative px-3 py-2 align-bottom text-start text-xs font-semibold text-slate-500 [overflow-wrap:anywhere] ${NUMBER_TYPES.has(c.fieldType) ? "text-end" : ""}`}
                   style={colStyle(c.fieldKey)} data-testid={`header-related-${field.fieldKey}-${c.fieldKey}`}>
                   {ml(c.nameJson)}
-                  {parentReady && c.isRequired && draftCols.includes(c) && <span className="ms-0.5 text-red-500">*</span>}
+                  {draftsReady && c.isRequired && draftCols.includes(c) && <span className="ms-0.5 text-red-500">*</span>}
                   {resizeHandle(c.fieldKey, ml(c.nameJson))}
                 </th>
                 {ci === progressAfter && progressHeaders}
@@ -943,11 +1001,15 @@ export function CardRelatedRecordsTable({
           {drafts.length > 0 && (
             <>
               <span className="text-xs text-slate-400">{t("cards.inlineEnterHint", "Enter — следующая строка")}</span>
-              <Button type="button" size="sm" className="ms-auto h-7 gap-1.5 bg-blue-600 hover:bg-blue-700"
+              {draftMode ? (
+                <span className="ms-auto text-xs text-slate-500" data-testid={`text-rows-saved-with-record-${field.fieldKey}`}>
+                  {t("cards.rowsSavedWithRecord", "Строки сохранятся вместе с записью после нажатия «Создать»")}
+                </span>
+              ) : <Button type="button" size="sm" className="ms-auto h-7 gap-1.5 bg-blue-600 hover:bg-blue-700"
                 onClick={() => void saveDrafts()} disabled={saving || valueCopy.copying} data-testid={`button-save-related-rows-${field.fieldKey}`}>
                 {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                 {t("cards.inlineSaveRows", "Сохранить строки")} ({drafts.length})
-              </Button>
+              </Button>}
             </>
           )}
         </div>
