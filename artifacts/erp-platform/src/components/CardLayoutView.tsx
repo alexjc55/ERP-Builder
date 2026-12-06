@@ -3,7 +3,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLang, useML, useT } from "@/lib/i18n";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { effectiveSpan, mlIsEmpty, type CardBlock, type CardLayout, type CardMode } from "@/lib/cardLayout";
+import { effectiveSpan, mlIsEmpty, sectionBands, tabColumns, type CardBlock, type CardLayout, type CardMode, type CardSection } from "@/lib/cardLayout";
 import { cardAppearance } from "@/lib/cardAppearance";
 import { RUN_LANGS, dividerRenderProps, effectiveRuns, isWebLink, runStyle, sanitizeLink, textRenderProps, type RunLang, type TextRun } from "@/lib/cardBlockStyle";
 
@@ -13,6 +13,10 @@ export const SECTION_GRID: Record<number, string> = {
   3: "grid-cols-1 md:grid-cols-3",
 };
 export const BLOCK_SPAN: Record<number, string> = { 1: "", 2: "md:col-span-2", 3: "md:col-span-3" };
+/** Static class names for section placement in a multi-column tab (md and up). */
+export const SECTION_COL_START: Record<number, string> = { 1: "md:col-start-1", 2: "md:col-start-2", 3: "md:col-start-3" };
+/** A stretched block's cell: its rendered field fills the cell height. */
+export const STRETCH_CELL = "card-stretch flex flex-col";
 
 /**
  * Runtime renderer of a card layout. Field controls are NOT implemented here —
@@ -32,9 +36,11 @@ export function CardLayoutView({ layout, mode, renderBlock }: {
   const appearance = cardAppearance(layout);
   const gap = style === "compact" ? "gap-x-3 gap-y-2" : "gap-4";
 
-  const sectionNode = (section: CardLayout["tabs"][number]["sections"][number]) => {
+  const cellClass = (b: CardBlock, cols: number) => cn("min-w-0", !b.fieldKey && (b.kind === "field" || b.kind === "relatedTable") && "min-h-8", BLOCK_SPAN[effectiveSpan(b.span, cols)], b.stretch && STRETCH_CELL);
+  const sectionNode = (section: CardSection, fill = false) => {
     const blocks = visibleBlocks(section.blocks);
     if (blocks.length === 0) return null;
+    const stretches = blocks.some(b => b.stretch);
     const cols = Math.min(3, Math.max(1, section.columns));
     const title = ml(section.title);
     return (
@@ -43,6 +49,8 @@ export function CardLayoutView({ layout, mode, renderBlock }: {
         data-testid={`card-section-${section.id}`}
         className={cn(
           "min-w-0",
+          stretches && "flex flex-col",
+          fill && "flex-1",
           style === "sectioned" && "rounded-lg border border-slate-200 bg-slate-50/60 p-4",
           style === "custom" && "card-custom-section",
         )}
@@ -63,25 +71,25 @@ export function CardLayoutView({ layout, mode, renderBlock }: {
         {section.rows ? (
           // Explicit rows: the stack gap equals the in-row row gap, so wrapped
           // and explicit rows are spaced identically. Rows carry no padding/border.
-          <div className="flex min-w-0 flex-col" data-testid={`card-rows-${section.id}`} style={{ gap: appearance.grid.rowGap }}>
+          <div className={cn("flex min-w-0 flex-col", stretches && "flex-1")} data-testid={`card-rows-${section.id}`} style={{ gap: appearance.grid.rowGap }}>
             {section.rows.map(row => {
               const byId = new Map(blocks.map(b => [b.id, b]));
               const rowBlocks = row.blockIds.map(id => byId.get(id)).filter((b): b is CardBlock => !!b);
               if (rowBlocks.length === 0) return null;
               const rc = Math.min(3, Math.max(1, row.columns));
               return (
-                <div key={row.id} data-testid={`card-row-${row.id}`} data-row-columns={rc} className={cn("grid min-w-0", SECTION_GRID[rc], gap)} style={appearance.grid}>
+                <div key={row.id} data-testid={`card-row-${row.id}`} data-row-columns={rc} className={cn("grid min-w-0", SECTION_GRID[rc], gap, rowBlocks.some(b => b.stretch) && "flex-1")} style={appearance.grid}>
                   {rowBlocks.map(b => (
-                    <div key={b.id} data-testid={`card-cell-${b.id}`} data-block-span={effectiveSpan(b.span, rc)} className={cn("min-w-0", !b.fieldKey && (b.kind === "field" || b.kind === "relatedTable") && "min-h-8", BLOCK_SPAN[effectiveSpan(b.span, rc)])}>{renderBlock(b)}</div>
+                    <div key={b.id} data-testid={`card-cell-${b.id}`} data-block-span={effectiveSpan(b.span, rc)} className={cellClass(b, rc)}>{renderBlock(b)}</div>
                   ))}
                 </div>
               );
             })}
           </div>
         ) : (
-          <div className={cn("grid min-w-0", SECTION_GRID[cols], gap)} style={appearance.grid}>
+          <div className={cn("grid min-w-0", SECTION_GRID[cols], gap, stretches && "flex-1")} style={appearance.grid}>
             {blocks.map(b => (
-              <div key={b.id} data-testid={`card-cell-${b.id}`} data-block-span={effectiveSpan(b.span, cols)} className={cn("min-w-0", !b.fieldKey && (b.kind === "field" || b.kind === "relatedTable") && "min-h-8", BLOCK_SPAN[effectiveSpan(b.span, cols)])}>
+              <div key={b.id} data-testid={`card-cell-${b.id}`} data-block-span={effectiveSpan(b.span, cols)} className={cellClass(b, cols)}>
                 {renderBlock(b)}
               </div>
             ))}
@@ -91,11 +99,36 @@ export function CardLayoutView({ layout, mode, renderBlock }: {
     );
   };
 
-  const tabBody = (tab: CardLayout["tabs"][number]) => (
-    <div className="min-w-0" style={appearance.sections}>
-      {tab.sections.map(sectionNode)}
-    </div>
-  );
+  const tabBody = (tab: CardLayout["tabs"][number]) => {
+    const n = tabColumns(tab);
+    if (n === 1) return (
+      <div className="min-w-0" style={appearance.sections}>
+        {tab.sections.map(s => sectionNode(s))}
+      </div>
+    );
+    // Section grid: independent column stacks; a multi-column section starts
+    // a new band. The last section of each column fills the band height so a
+    // stretched field can occupy the whole column. Phones: one column.
+    const visible = tab.sections.filter(s => visibleBlocks(s.blocks).length > 0).map(section => ({ section, item: null }));
+    const bandGap = appearance.sections.gap;
+    return (
+      <div className="min-w-0" style={appearance.sections} data-testid={`card-tab-grid-${tab.id}`} data-tab-columns={n}>
+        {sectionBands(tab, visible).map((band, bi) => band.kind === "wide" ? (
+          <div key={band.section.id} className={cn("grid min-w-0", SECTION_GRID[n])} style={{ columnGap: bandGap }}>
+            <div className={cn("flex min-w-0 flex-col", SECTION_COL_START[band.column], BLOCK_SPAN[band.span])}>{sectionNode(band.section, true)}</div>
+          </div>
+        ) : (
+          <div key={`band-${bi}`} className={cn("grid min-w-0", SECTION_GRID[n])} style={{ columnGap: bandGap, rowGap: bandGap }}>
+            {band.columns.map((col, ci) => (
+              <div key={ci} data-testid={`card-tab-column-${ci + 1}`} className={cn("flex min-w-0 flex-col", col.length === 0 && "hidden md:flex")} style={{ gap: bandGap }}>
+                {col.map((entry, i) => sectionNode(entry.section, i === col.length - 1))}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    );
+  };
 
   const tabs = layout.tabs.filter(tab => tab.sections.some(s => visibleBlocks(s.blocks).length > 0));
   const body = tabs.length <= 1 ? (tabs[0] ? tabBody(tabs[0]) : null) : (

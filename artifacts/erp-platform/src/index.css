@@ -218,6 +218,37 @@
   background-color: hsl(var(--card));
 }
 
+/* Card builder "stretch to section height": the field wrapper fills the
+   cell and its control (textarea, file panel, table box) takes the rest. */
+.card-stretch > * {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.card-stretch > * > :last-child {
+  flex: 1 1 auto;
+}
+.card-stretch > * > :last-child:not(textarea):not(input) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+.card-stretch > * > :last-child > :last-child:is(textarea, div) {
+  flex: 1 1 auto;
+}
+.card-stretch div:has(textarea) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.card-stretch textarea {
+  flex: 1 1 auto;
+  min-height: 6rem;
+}
+
 /* Outside layers to override upstream cursor-default menu styles.
    Text inputs and drag/resize handles retain their specialized cursors. */
 :where(

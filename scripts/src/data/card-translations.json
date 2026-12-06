@@ -938,5 +938,37 @@
   "cards.transferOrders": [
     "Orders",
     "הזמנות"
+  ],
+  "cards.tabColumns": [
+    "Section columns",
+    "עמודות של מקטעים"
+  ],
+  "cards.tabColumnsHint": [
+    "Tab sections are arranged in columns; set each section's column and width in its settings. Column heights are independent. Phones always show one column.",
+    "המקטעים בלשונית מסודרים בעמודות; קבעו את העמודה והרוחב של כל מקטע בהגדרותיו. גובה העמודות עצמאי. בטלפון תמיד מוצגת עמודה אחת."
+  ],
+  "cards.sectionGridColumn": [
+    "Tab column",
+    "עמודה בלשונית"
+  ],
+  "cards.sectionGridSpan": [
+    "Section width (columns)",
+    "רוחב המקטע (עמודות)"
+  ],
+  "cards.sectionGridHint": [
+    "Use the Up/Down arrows to order sections within a column. A section wider than one column starts a new band.",
+    "השתמשו בחיצים למעלה/למטה כדי לסדר מקטעים בתוך עמודה. מקטע רחב מעמודה אחת מתחיל שורה חדשה."
+  ],
+  "cards.stretchHeight": [
+    "Stretch to section height",
+    "מתיחה לגובה המקטע"
+  ],
+  "cards.stretchHint": [
+    "The field fills the free height of the section, e.g. a comment or files next to taller neighbouring sections.",
+    "השדה ממלא את הגובה הפנוי של המקטע, למשל הערה או קבצים ליד מקטעים גבוהים יותר."
+  ],
+  "cards.emptyTabColumn": [
+    "Empty column — choose it in a section's settings",
+    "עמודה ריקה — בחרו אותה בהגדרות המקטע"
   ]
 }

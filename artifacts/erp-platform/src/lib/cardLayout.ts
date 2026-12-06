@@ -18,6 +18,8 @@ export interface CardBlock {
   label?: CardML;
   text?: CardML;
   span: number;
+  /** Fill the remaining height of the section (additive, optional). */
+  stretch?: boolean;
   modes: CardMode[];
   columns: string[];
   /** Whole-block formatting for text blocks (additive, optional). */
@@ -31,8 +33,10 @@ export type RowColumns = 1 | 2 | 3;
 /** Explicit row inside a section. Blocks stay canonical in `section.blocks`;
  * rows only reference them by id (each block exactly once). */
 export interface CardRow { id: string; columns: RowColumns; blockIds: string[] }
-export interface CardSection { id: string; title: CardML; columns: number; blocks: CardBlock[]; rows?: CardRow[] }
-export interface CardTab { id: string; title: CardML; sections: CardSection[] }
+/** gridColumn/gridSpan place the section in a multi-column tab (absent = 1/1). */
+export interface CardSection { id: string; title: CardML; columns: number; gridColumn?: number; gridSpan?: number; blocks: CardBlock[]; rows?: CardRow[] }
+/** columns = number of section columns of the tab (absent = 1, the stacked layout). */
+export interface CardTab { id: string; title: CardML; columns?: number; sections: CardSection[] }
 export interface CardCustomStyle {
   background?: string;
   sectionBackground?: string;
@@ -61,6 +65,39 @@ export interface CardLayout {
   style: CardStyle;
   customStyle: CardCustomStyle;
   tabs: CardTab[];
+}
+
+/** Placement of a section inside its tab's column grid. */
+export function sectionPlacement(tab: CardTab, section: CardSection): { column: number; span: number } {
+  const cols = tabColumns(tab);
+  const column = Math.min(cols, Math.max(1, section.gridColumn ?? 1));
+  const span = Math.min(cols - column + 1, Math.max(1, section.gridSpan ?? 1));
+  return { column, span };
+}
+export const tabColumns = (tab: CardTab): number => Math.min(3, Math.max(1, tab.columns ?? 1));
+
+/** A run of sections laid out together. "stack" = one independent vertical
+ * stack per tab column (heights do not align across columns); "wide" = one
+ * section that spans several columns and starts a new band. Section order in
+ * the tab decides the order inside each column and the band breaks. */
+export type SectionBand<T> =
+  | { kind: "stack"; columns: { section: CardSection; item: T }[][] }
+  | { kind: "wide"; section: CardSection; item: T; column: number; span: number };
+export function sectionBands<T>(tab: CardTab, items: { section: CardSection; item: T }[]): SectionBand<T>[] {
+  const cols = tabColumns(tab);
+  const bands: SectionBand<T>[] = [];
+  let current: { section: CardSection; item: T }[][] = Array.from({ length: cols }, () => []);
+  const flush = () => {
+    if (current.some(c => c.length)) bands.push({ kind: "stack", columns: current });
+    current = Array.from({ length: cols }, () => []);
+  };
+  for (const entry of items) {
+    const { column, span } = sectionPlacement(tab, entry.section);
+    if (span > 1) { flush(); bands.push({ kind: "wide", section: entry.section, item: entry.item, column, span }); continue; }
+    current[column - 1].push(entry);
+  }
+  flush();
+  return bands;
 }
 
 export const LIMITS = { tabs: 20, sections: 30, blocks: 100, columns: 30, text: 10000, rows: 100 } as const;
@@ -100,6 +137,7 @@ function parseBlock(v: unknown): CardBlock | null {
     ...(v.label !== undefined ? { label: parseML(v.label) } : {}),
     ...(v.text !== undefined ? { text: parseML(v.text) } : {}),
     span: clampInt(v.span, 1, 3, 1),
+    ...(v.stretch === true ? { stretch: true } : {}),
     modes: modes.length ? [...new Set(modes)] : [...CARD_MODES],
     columns: Array.isArray(v.columns) ? v.columns.filter((c): c is string => typeof c === "string").slice(0, LIMITS.columns) : [],
     ...(() => { const ts = kind === "text" ? parseTextStyle(v.textStyle) : undefined; return ts ? { textStyle: ts } : {}; })(),
@@ -223,9 +261,13 @@ export function parseCardLayout(input: unknown): CardLayout | null {
       const rows = parseRows(s.rows, blocks as CardBlock[], rowIds);
       if (rows === null) return null;
       nodeIds.push(s.id, ...(blocks as CardBlock[]).map(b => b.id));
-      sections.push({ id: s.id, title: parseML(s.title), columns: clampInt(s.columns, 1, 3, 1), blocks: blocks as CardBlock[], ...(rows ? { rows } : {}) });
+      sections.push({ id: s.id, title: parseML(s.title), columns: clampInt(s.columns, 1, 3, 1),
+        ...(typeof s.gridColumn === "number" ? { gridColumn: clampInt(s.gridColumn, 1, 3, 1) } : {}),
+        ...(typeof s.gridSpan === "number" ? { gridSpan: clampInt(s.gridSpan, 1, 3, 1) } : {}),
+        blocks: blocks as CardBlock[], ...(rows ? { rows } : {}) });
     }
-    tabs.push({ id: tab.id, title: parseML(tab.title), sections });
+    const tabColumns = typeof tab.columns === "number" ? clampInt(tab.columns, 1, 3, 1) : undefined;
+    tabs.push({ id: tab.id, title: parseML(tab.title), ...(tabColumns ? { columns: tabColumns } : {}), sections });
     nodeIds.push(tab.id);
   }
   // Row ids must not collide with any tab/section/block id either.
@@ -281,7 +323,7 @@ export function cloneLayoutWithNewIds(layout: CardLayout): CardLayout {
     ...(layout.presentation ? { presentation: layout.presentation } : {}),
     customStyle: { ...layout.customStyle },
     tabs: layout.tabs.map(tab => ({
-      id: newId("tab"), title: { ...tab.title },
+      id: newId("tab"), title: { ...tab.title }, ...(tab.columns ? { columns: tab.columns } : {}),
       sections: tab.sections.map(s => {
         const map = new Map<string, string>();
         const blocks = s.blocks.map(b => {
@@ -293,7 +335,9 @@ export function cloneLayoutWithNewIds(layout: CardLayout): CardLayout {
             ...(b.textRuns ? { textRuns: Object.fromEntries(Object.entries(b.textRuns).map(([l, r]) => [l, (r ?? []).map(x => ({ ...x }))])) } : {}) };
         });
         const rows = s.rows?.map(r => ({ id: newId("row"), columns: r.columns, blockIds: r.blockIds.map(x => map.get(x)).filter((x): x is string => !!x) }));
-        return { id: newId("sec"), title: { ...s.title }, columns: s.columns, blocks, ...(rows ? { rows } : {}) };
+        return { id: newId("sec"), title: { ...s.title }, columns: s.columns,
+          ...(s.gridColumn ? { gridColumn: s.gridColumn } : {}), ...(s.gridSpan ? { gridSpan: s.gridSpan } : {}),
+          blocks, ...(rows ? { rows } : {}) };
       }),
     })),
   };

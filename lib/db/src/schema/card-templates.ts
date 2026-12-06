@@ -42,6 +42,8 @@ const block = z.object({
     color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   }).optional(),
   span: z.number().int().min(1).max(3).default(1),
+  // Additive: the block fills the remaining height of its section.
+  stretch: z.boolean().optional(),
   modes: z.array(z.enum(["view", "create", "edit"])).min(1).default(["view", "create", "edit"]),
   columns: z.array(z.string().max(200)).max(30).default([]),
 }).superRefine((block, ctx) => {
@@ -55,6 +57,9 @@ const block = z.object({
 const section = z.object({
   id: z.string().min(1).max(100), title: ml,
   columns: z.number().int().min(1).max(3),
+  // Additive placement in a multi-column tab (absent = column 1, width 1).
+  gridColumn: z.number().int().min(1).max(3).optional(),
+  gridSpan: z.number().int().min(1).max(3).optional(),
   blocks: z.array(block).max(100),
   // Additive: absence retains the legacy auto-flow grid without rewriting it.
   rows: z.array(z.object({
@@ -95,7 +100,7 @@ export const cardLayoutSchema = z.object({
     fontSize: z.number().int().min(12).max(20).optional(),
     border: z.boolean().optional(), shadow: z.boolean().optional(),
   }).default({}),
-  tabs: z.array(z.object({ id: z.string().min(1).max(100), title: ml, sections: z.array(section).max(30) })).min(1).max(20),
+  tabs: z.array(z.object({ id: z.string().min(1).max(100), title: ml, columns: z.number().int().min(1).max(3).optional(), sections: z.array(section).max(30) })).min(1).max(20),
 });
 export type CardLayout = z.infer<typeof cardLayoutSchema>;
 export const cardTemplatesTable = pgTable("card_templates", {

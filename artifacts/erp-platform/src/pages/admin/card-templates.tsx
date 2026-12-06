@@ -48,12 +48,12 @@ import {
   CARD_MODES, boundFieldKeys, copyLayout, findBlock, insertBlock, layoutIssues, makeBlock, moveBlock, moveItem,
   newId, parseCardLayout, normalizeDuplicateIds, presetLayout, removeBlock, updateBlock, mlIsEmpty,
   addRow, blockColumnLimit, convertSectionToRows, effectiveSpan, spanChoices, findRowOf, insertBlockInRow, moveBlockAcrossRows, moveBlockToRow, moveRow, removeRow, setRowColumns,
-  CARD_PRESENTATIONS, layoutPresentation, layoutHasActivity, type CardPresentation,
+  CARD_PRESENTATIONS, layoutPresentation, layoutHasActivity, sectionBands, sectionPlacement, tabColumns, type CardPresentation, type CardTab,
   type CardBlock, type CardBlockKind, type CardLayout, type CardMode, type CardSection, type CardStyle, type LayoutPreset,
 } from "@/lib/cardLayout";
 import { cardAppearance } from "@/lib/cardAppearance";
 import { CardTemplateRow } from "@/components/CardTemplateRow";
-import { SECTION_GRID, BLOCK_SPAN, CardTextBlock, CardDividerBlock } from "@/components/CardLayoutView";
+import { SECTION_GRID, BLOCK_SPAN, SECTION_COL_START, CardTextBlock, CardDividerBlock } from "@/components/CardLayoutView";
 import { TextStyleEditor, DividerStyleEditor } from "@/components/CardBlockStyleEditor";
 import { CardPreviewDialog } from "@/components/CardPreviewDialog";
 import { blockStyleIssues } from "@/lib/cardBlockStyle";
@@ -672,6 +672,34 @@ function TemplateEditor({ id }: { id: number }) {
   const selectedBlock = selection.type === "block" ? findBlock(layout, selection.id)?.block : undefined;
   const selectedSection = selection.type === "section" ? layout.tabs.flatMap(x => x.sections).find(s => s.id === selection.id) : undefined;
   const selectedTab = selection.type === "tab" ? layout.tabs.find(x => x.id === selection.id) : undefined;
+  const selectedSectionTab = selectedSection ? layout.tabs.find(x => x.sections.some(s => s.id === selectedSection.id)) : undefined;
+  // Canvas mirrors the runtime section grid (same band rules as CardLayoutView).
+  const renderEditorBands = (tb: CardTab, render: (sec: CardSection, si: number) => ReactNode): ReactNode => {
+    const n = tabColumns(tb);
+    if (n === 1) return tb.sections.map((s, si) => render(s, si));
+    const items = tb.sections.map((section, si) => ({ section, item: si }));
+    return (
+      <div className="flex min-w-0 flex-col gap-3" data-testid="editor-tab-grid" data-tab-columns={n}>
+        {sectionBands(tb, items).map((band, bi) => band.kind === "wide" ? (
+          <div key={band.section.id} className={cn("grid min-w-0 gap-3", SECTION_GRID[n])}>
+            <div className={cn("min-w-0", SECTION_COL_START[band.column], BLOCK_SPAN[band.span])}>{render(band.section, band.item)}</div>
+          </div>
+        ) : (
+          <div key={`band-${bi}`} className={cn("grid min-w-0 gap-3", SECTION_GRID[n])}>
+            {band.columns.map((col, ci) => (
+              <div key={ci} className="flex min-w-0 flex-col gap-3" data-testid={`editor-tab-column-${ci + 1}`}>
+                {col.length ? col.map(e => render(e.section, e.item)) : (
+                  <div className="flex min-h-[60px] items-center justify-center rounded-lg border border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">
+                    {t("cards.emptyTabColumn", "Пустая колонка — выберите её в настройках раздела")}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    );
+  };
   const issueLabel = (i: (typeof issues)[number]) => {
     const fname = i.fieldKey ? ml(fieldByKey.get(i.fieldKey)?.nameJson) || i.fieldKey : "";
     switch (i.kind) {
@@ -817,19 +845,19 @@ function TemplateEditor({ id }: { id: number }) {
             className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
             style={{ ...appearance.root, ...appearance.sections }}>
             {tab.sections.length === 0 && <p className="py-8 text-center text-sm text-slate-400">{t("cards.noSections", "На вкладке нет разделов")}</p>}
-            {tab.sections.map((sec, si) => {
+            {renderEditorBands(tab, (sec: CardSection, si: number) => {
               const cols = sec.columns;
               const selected = selection.type === "section" && selection.id === sec.id;
               return (
                 <div key={sec.id} data-testid={`editor-section-${si}`}
                   style={appearance.section}
                   className={cn("rounded-lg border p-3 transition-colors", selected ? "border-blue-400 bg-blue-50/30" : "border-dashed border-slate-300")}>
-                  <div className="mb-2 flex items-center gap-2">
-                    <button type="button" style={appearance.heading} className="min-w-0 flex-1 truncate text-start text-sm font-semibold text-slate-700" onClick={() => setSelection({ type: "section", id: sec.id })} data-testid={`button-select-section-${si}`}>
+                  <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <button type="button" style={appearance.heading} className="min-w-[8rem] flex-1 truncate text-start text-sm font-semibold text-slate-700" onClick={() => setSelection({ type: "section", id: sec.id })} data-testid={`button-select-section-${si}`}>
                       {ml(sec.title) || <span className="font-normal italic text-slate-400">{t("cards.untitledSection", "Раздел без заголовка")}</span>}
                     </button>
                     {!readOnly && (
-                      <div className="flex items-center gap-0.5">
+                      <div className="flex flex-wrap items-center gap-0.5">
                         <Select value="" disabled={layout.tabs.length < 2} onValueChange={targetId => {
                           if (targetId === tab.id) return;
                           change(l => {
@@ -1013,6 +1041,17 @@ function TemplateEditor({ id }: { id: number }) {
               <fieldset disabled={readOnly} className="space-y-3">
                 <MultilingualInput label={t("cards.tabTitle", "Название вкладки")} value={selectedTab.title}
                   onChange={v => change(l => ({ ...l, tabs: l.tabs.map(x => x.id === selectedTab.id ? { ...x, title: v } : x) }))} />
+                <div className="space-y-1.5">
+                  <Label>{t("cards.tabColumns", "Колонки разделов")}</Label>
+                  <div className="flex gap-1" role="group" aria-label={t("cards.tabColumns", "Колонки разделов")}>
+                    {[1, 2, 3].map(n => (
+                      <button key={n} type="button" data-testid={`button-tab-columns-${n}`} aria-pressed={tabColumns(selectedTab) === n}
+                        onClick={() => change(l => ({ ...l, tabs: l.tabs.map(x => x.id !== selectedTab.id ? x : n === 1 ? (({ columns: _c, ...rest }) => rest)(x) : { ...x, columns: n }) }))}
+                        className={cn("flex-1 rounded border py-1 text-xs", tabColumns(selectedTab) === n ? "border-slate-800 bg-slate-800 text-white" : "border-slate-200 text-slate-600")}>{n}</button>
+                    ))}
+                  </div>
+                  <p className="text-xs text-slate-500">{t("cards.tabColumnsHint", "Разделы вкладки раскладываются по колонкам; колонку и ширину раздела задайте в его настройках. Высота колонок независима. На телефоне всегда одна колонка.")}</p>
+                </div>
                 <div className="flex gap-1.5">
                   {(() => { const idx = layout.tabs.findIndex(x => x.id === selectedTab.id); return (<>
                     <Button size="sm" variant="outline" disabled={idx === 0} onClick={() => change(l => ({ ...l, tabs: moveItem(l.tabs, idx, -1) }))}><ArrowUp className="h-3.5 w-3.5 rtl:-rotate-90 -rotate-90" /></Button>
@@ -1029,6 +1068,39 @@ function TemplateEditor({ id }: { id: number }) {
               <fieldset disabled={readOnly} className="space-y-3">
                 <MultilingualInput label={t("cards.sectionTitle", "Заголовок раздела")} value={selectedSection.title}
                   onChange={v => change(l => ({ ...l, tabs: l.tabs.map(x => ({ ...x, sections: x.sections.map(s => s.id === selectedSection.id ? { ...s, title: v } : s) })) }))} />
+                {selectedSectionTab && tabColumns(selectedSectionTab) > 1 && (() => {
+                  const n = tabColumns(selectedSectionTab);
+                  const place = sectionPlacement(selectedSectionTab, selectedSection);
+                  const setPlace = (column: number, span: number) => change(l => ({ ...l, tabs: l.tabs.map(x => ({ ...x, sections: x.sections.map(s => {
+                    if (s.id !== selectedSection.id) return s;
+                    const { gridColumn: _gc, gridSpan: _gs, ...rest } = s;
+                    return { ...rest, ...(column > 1 ? { gridColumn: column } : {}), ...(span > 1 ? { gridSpan: Math.min(span, n - column + 1) } : {}) };
+                  }) })) }));
+                  const btn = (active: boolean, disabled: boolean) => cn("flex-1 rounded border py-1 text-xs disabled:cursor-not-allowed disabled:border-dashed disabled:text-slate-300", active ? "border-slate-800 bg-slate-800 text-white" : "border-slate-200 text-slate-600");
+                  return (
+                    <div className="space-y-3" data-testid="section-grid-controls">
+                      <div className="space-y-1.5">
+                        <Label>{t("cards.sectionGridColumn", "Колонка вкладки")}</Label>
+                        <div className="flex gap-1" role="group">
+                          {Array.from({ length: n }, (_, i) => i + 1).map(c => (
+                            <button key={c} type="button" data-testid={`button-section-column-${c}`} aria-pressed={place.column === c}
+                              onClick={() => setPlace(c, place.span)} className={btn(place.column === c, false)}>{c}</button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>{t("cards.sectionGridSpan", "Ширина раздела (колонок)")}</Label>
+                        <div className="flex gap-1" role="group">
+                          {Array.from({ length: n }, (_, i) => i + 1).map(w => (
+                            <button key={w} type="button" data-testid={`button-section-span-${w}`} aria-pressed={place.span === w}
+                              disabled={place.column + w - 1 > n} onClick={() => setPlace(place.column, w)} className={btn(place.span === w, place.column + w - 1 > n)}>{w}</button>
+                          ))}
+                        </div>
+                        <p className="text-xs text-slate-500">{t("cards.sectionGridHint", "Порядок разделов внутри колонки задаётся стрелками «Выше/Ниже». Раздел шире одной колонки начинает новый ряд.")}</p>
+                      </div>
+                    </div>
+                  );
+                })()}
                 <p className="text-xs text-slate-500">{selectedSection.rows ? t("cards.sectionRowsHint", "Каждая строка имеет своё число колонок (1/2/3). Удаление строки переносит её поля в соседнюю строку. На телефоне всегда одна колонка.") : t("cards.sectionColsHint", "Количество колонок задаётся кнопками 1/2/3 в заголовке раздела. На телефоне всегда одна колонка.")}</p>
               </fieldset>
             )}
@@ -1231,6 +1303,16 @@ function BlockInspector({ block, readOnly, fields, relations, entityId, onPatch,
           {t("cards.spanHint", "Доступно колонок в строке")}: {maxCols}. {t("cards.spanPhone", "На телефоне всегда одна колонка.")}
         </p>
       </div>
+      {block.kind !== "activity" && (
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="block-stretch">{t("cards.stretchHeight", "Растянуть по высоте раздела")}</Label>
+            <Switch id="block-stretch" data-testid="switch-block-stretch" checked={!!block.stretch}
+              onCheckedChange={v => onPatch({ stretch: v ? true : undefined })} />
+          </div>
+          <p className="text-xs text-slate-500">{t("cards.stretchHint", "Поле заполняет свободную высоту раздела — например, комментарий или файлы рядом с высокими соседними разделами.")}</p>
+        </div>
+      )}
       {rowLoc && (
         <div className="space-y-1.5" data-testid="block-row-controls">
           <Label>{t("cards.blockRow", "Строка")}: <span data-testid="text-block-row">{rowLoc.rowIndex + 1}</span> / {rowLoc.rowCount}</Label>

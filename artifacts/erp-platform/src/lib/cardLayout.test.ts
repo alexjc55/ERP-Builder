@@ -280,3 +280,22 @@ test("duplicate ids are repaired while content and style are preserved", async (
   const ok = presetLayout(fields, "standard");
   assert.equal(normalizeDuplicateIds(ok), ok, "no-op when ids are unique");
 });
+
+test("section grid: parse keeps tab columns, placement and stretch; bands split on wide sections", async () => {
+  const { sectionBands, sectionPlacement } = await import("./cardLayout.ts");
+  const sec = (id: string, extra: Record<string, unknown> = {}) => ({ id, title: {}, columns: 1, blocks: [{ id: `b-${id}`, kind: "field", fieldKey: "x", span: 1, modes: ["view"], columns: [], ...(id === "a" ? { stretch: true } : {}) }], ...extra });
+  const parsed = parseCardLayout({ version: 1, style: "standard", customStyle: {}, tabs: [{ id: "t", title: {}, columns: 2, sections: [
+    sec("a"), sec("b", { gridColumn: 2 }), sec("c", { gridColumn: 2 }), sec("w", { gridSpan: 2 }), sec("d", { gridColumn: 3 }),
+  ] }] });
+  assert.ok(parsed);
+  const tab = parsed!.tabs[0];
+  assert.equal(tab.columns, 2);
+  assert.equal(tab.sections[0].blocks[0].stretch, true);
+  // Column beyond the tab's columns clamps to the last column.
+  assert.deepEqual(sectionPlacement(tab, tab.sections[4]), { column: 2, span: 1 });
+  const bands = sectionBands(tab, tab.sections.map(section => ({ section, item: section.id })));
+  assert.deepEqual(bands.map(b => b.kind === "wide" ? `wide:${b.item}` : b.columns.map(c => c.map(e => e.item).join("+")).join("|")), ["a|b+c", "wide:w", "|d"]);
+  // Legacy tab without columns stays a single stack.
+  const legacy = parseCardLayout({ version: 1, style: "standard", customStyle: {}, tabs: [{ id: "t", title: {}, sections: [sec("a")] }] });
+  assert.equal(legacy!.tabs[0].columns, undefined);
+});
