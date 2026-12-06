@@ -76,27 +76,28 @@ export function sectionPlacement(tab: CardTab, section: CardSection): { column: 
 }
 export const tabColumns = (tab: CardTab): number => Math.min(3, Math.max(1, tab.columns ?? 1));
 
-/** A run of sections laid out together. "stack" = one independent vertical
- * stack per tab column (heights do not align across columns); "wide" = one
- * section that spans several columns and starts a new band. Section order in
- * the tab decides the order inside each column and the band breaks. */
-export type SectionBand<T> =
-  | { kind: "stack"; columns: { section: CardSection; item: T }[][] }
-  | { kind: "wide"; section: CardSection; item: T; column: number; span: number };
+/** A lane = one vertical stack of sections occupying the same column range
+ * (start column + width). A band = lanes laid side by side; lane heights are
+ * independent. Sections with the same range stack in one lane; a section whose
+ * range does not touch any lane of the band opens a new lane next to them; a
+ * section that partially overlaps an existing lane starts a new band below.
+ * Section order in the tab decides stacking order and band breaks. */
+export interface SectionLane<T> { column: number; span: number; entries: { section: CardSection; item: T }[] }
+export interface SectionBand<T> { lanes: SectionLane<T>[] }
 export function sectionBands<T>(tab: CardTab, items: { section: CardSection; item: T }[]): SectionBand<T>[] {
-  const cols = tabColumns(tab);
   const bands: SectionBand<T>[] = [];
-  let current: { section: CardSection; item: T }[][] = Array.from({ length: cols }, () => []);
-  const flush = () => {
-    if (current.some(c => c.length)) bands.push({ kind: "stack", columns: current });
-    current = Array.from({ length: cols }, () => []);
-  };
+  let lanes: SectionLane<T>[] = [];
   for (const entry of items) {
     const { column, span } = sectionPlacement(tab, entry.section);
-    if (span > 1) { flush(); bands.push({ kind: "wide", section: entry.section, item: entry.item, column, span }); continue; }
-    current[column - 1].push(entry);
+    const same = lanes.find(l => l.column === column && l.span === span);
+    if (same) { same.entries.push(entry); continue; }
+    const overlaps = lanes.some(l => column < l.column + l.span && l.column < column + span);
+    if (overlaps) { bands.push({ lanes }); lanes = []; }
+    lanes.push({ column, span, entries: [entry] });
   }
-  flush();
+  if (lanes.length) bands.push({ lanes });
+  // Lanes render left to right (start column order); phones stack them in that order.
+  for (const b of bands) b.lanes.sort((a, c) => a.column - c.column);
   return bands;
 }
 

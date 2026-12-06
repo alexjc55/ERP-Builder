@@ -956,8 +956,8 @@
     "רוחב המקטע (עמודות)"
   ],
   "cards.sectionGridHint": [
-    "Use the Up/Down arrows to order sections within a column. A section wider than one column starts a new band.",
-    "השתמשו בחיצים למעלה/למטה כדי לסדר מקטעים בתוך עמודה. מקטע רחב מעמודה אחת מתחיל שורה חדשה."
+    "Sections with the same column and width stack under each other; sections in free columns sit next to them. A section that touches an occupied column starts a new band below. Order them with the Up/Down arrows.",
+    "מקטעים עם אותה עמודה ורוחב מוצגים זה מתחת לזה; מקטעים בעמודות פנויות ממוקמים לצדם. מקטע שנוגע בעמודה תפוסה מתחיל שורה חדשה למטה. הסדר נקבע בחיצים למעלה/למטה."
   ],
   "cards.stretchHeight": [
     "Stretch to section height",

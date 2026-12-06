@@ -106,22 +106,19 @@ export function CardLayoutView({ layout, mode, renderBlock }: {
         {tab.sections.map(s => sectionNode(s))}
       </div>
     );
-    // Section grid: independent column stacks; a multi-column section starts
-    // a new band. The last section of each column fills the band height so a
-    // stretched field can occupy the whole column. Phones: one column.
+    // Section grid: lanes side by side with independent heights (see
+    // sectionBands). The last section of each lane fills the band height so a
+    // stretched field can occupy the whole lane. Phones: one column.
     const visible = tab.sections.filter(s => visibleBlocks(s.blocks).length > 0).map(section => ({ section, item: null }));
     const bandGap = appearance.sections.gap;
     return (
       <div className="min-w-0" style={appearance.sections} data-testid={`card-tab-grid-${tab.id}`} data-tab-columns={n}>
-        {sectionBands(tab, visible).map((band, bi) => band.kind === "wide" ? (
-          <div key={band.section.id} className={cn("grid min-w-0", SECTION_GRID[n])} style={{ columnGap: bandGap }}>
-            <div className={cn("flex min-w-0 flex-col", SECTION_COL_START[band.column], BLOCK_SPAN[band.span])}>{sectionNode(band.section, true)}</div>
-          </div>
-        ) : (
-          <div key={`band-${bi}`} className={cn("grid min-w-0", SECTION_GRID[n])} style={{ columnGap: bandGap, rowGap: bandGap }}>
-            {band.columns.map((col, ci) => (
-              <div key={ci} data-testid={`card-tab-column-${ci + 1}`} className={cn("flex min-w-0 flex-col", col.length === 0 && "hidden md:flex")} style={{ gap: bandGap }}>
-                {col.map((entry, i) => sectionNode(entry.section, i === col.length - 1))}
+        {sectionBands(tab, visible).map((band, bi) => (
+          <div key={`band-${bi}`} data-testid={`card-tab-band-${bi}`} className={cn("grid min-w-0", SECTION_GRID[n])} style={{ columnGap: bandGap, rowGap: bandGap }}>
+            {band.lanes.map(lane => (
+              <div key={`${lane.column}-${lane.span}`} data-testid={`card-tab-lane-${lane.column}`} data-lane-span={lane.span}
+                className={cn("flex min-w-0 flex-col", SECTION_COL_START[lane.column], BLOCK_SPAN[lane.span])} style={{ gap: bandGap }}>
+                {lane.entries.map((entry, i) => sectionNode(entry.section, i === lane.entries.length - 1))}
               </div>
             ))}
           </div>

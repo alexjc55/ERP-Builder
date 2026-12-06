@@ -294,7 +294,13 @@ test("section grid: parse keeps tab columns, placement and stretch; bands split 
   // Column beyond the tab's columns clamps to the last column.
   assert.deepEqual(sectionPlacement(tab, tab.sections[4]), { column: 2, span: 1 });
   const bands = sectionBands(tab, tab.sections.map(section => ({ section, item: section.id })));
-  assert.deepEqual(bands.map(b => b.kind === "wide" ? `wide:${b.item}` : b.columns.map(c => c.map(e => e.item).join("+")).join("|")), ["a|b+c", "wide:w", "|d"]);
+  const show = (bs: typeof bands) => bs.map(b => b.lanes.map(l => `${l.column}/${l.span}:${l.entries.map(e => e.item).join("+")}`).join(" "));
+  // w overlaps lanes 1 and 2 -> new band; d (clamped to column 2) overlaps w -> new band.
+  assert.deepEqual(show(bands), ["1/1:a 2/1:b+c", "1/2:w", "2/1:d"]);
+  // Wide section first, narrow one in the free column -> side by side in one band.
+  const t3 = { ...tab, columns: 3 };
+  const wideFirst = [{ ...tab.sections[3], gridColumn: 1, gridSpan: 2 }, { ...tab.sections[1], gridColumn: 3 }, { ...tab.sections[2], gridColumn: 3 }, { ...tab.sections[0], gridColumn: 2 }];
+  assert.deepEqual(show(sectionBands(t3, wideFirst.map(section => ({ section, item: section.id })))), ["1/2:w 3/1:b+c", "2/1:a"]);
   // Legacy tab without columns stays a single stack.
   const legacy = parseCardLayout({ version: 1, style: "standard", customStyle: {}, tabs: [{ id: "t", title: {}, sections: [sec("a")] }] });
   assert.equal(legacy!.tabs[0].columns, undefined);

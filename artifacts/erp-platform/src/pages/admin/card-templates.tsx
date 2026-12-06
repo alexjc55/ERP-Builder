@@ -680,23 +680,24 @@ function TemplateEditor({ id }: { id: number }) {
     const items = tb.sections.map((section, si) => ({ section, item: si }));
     return (
       <div className="flex min-w-0 flex-col gap-3" data-testid="editor-tab-grid" data-tab-columns={n}>
-        {sectionBands(tb, items).map((band, bi) => band.kind === "wide" ? (
-          <div key={band.section.id} className={cn("grid min-w-0 gap-3", SECTION_GRID[n])}>
-            <div className={cn("min-w-0", SECTION_COL_START[band.column], BLOCK_SPAN[band.span])}>{render(band.section, band.item)}</div>
-          </div>
-        ) : (
-          <div key={`band-${bi}`} className={cn("grid min-w-0 gap-3", SECTION_GRID[n])}>
-            {band.columns.map((col, ci) => (
-              <div key={ci} className="flex min-w-0 flex-col gap-3" data-testid={`editor-tab-column-${ci + 1}`}>
-                {col.length ? col.map(e => render(e.section, e.item)) : (
-                  <div className="flex min-h-[60px] items-center justify-center rounded-lg border border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">
-                    {t("cards.emptyTabColumn", "Пустая колонка — выберите её в настройках раздела")}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        ))}
+        {sectionBands(tb, items).map((band, bi) => {
+          const covered = new Set(band.lanes.flatMap(l => Array.from({ length: l.span }, (_, i) => l.column + i)));
+          const gaps = Array.from({ length: n }, (_, i) => i + 1).filter(c => !covered.has(c));
+          return (
+            <div key={`band-${bi}`} className={cn("grid min-w-0 gap-3", SECTION_GRID[n])} data-testid={`editor-tab-band-${bi}`}>
+              {band.lanes.map(lane => (
+                <div key={`${lane.column}-${lane.span}`} className={cn("flex min-w-0 flex-col gap-3", SECTION_COL_START[lane.column], BLOCK_SPAN[lane.span])} data-testid={`editor-tab-lane-${lane.column}`}>
+                  {lane.entries.map(e => render(e.section, e.item))}
+                </div>
+              ))}
+              {gaps.map(c => (
+                <div key={`gap-${c}`} className={cn("hidden min-h-[60px] items-center justify-center rounded-lg border border-dashed border-slate-200 p-3 text-center text-xs text-slate-400 md:row-start-1 md:flex", SECTION_COL_START[c])}>
+                  {t("cards.emptyTabColumn", "Пустая колонка — выберите её в настройках раздела")}
+                </div>
+              ))}
+            </div>
+          );
+        })}
       </div>
     );
   };
@@ -1096,7 +1097,7 @@ function TemplateEditor({ id }: { id: number }) {
                               disabled={place.column + w - 1 > n} onClick={() => setPlace(place.column, w)} className={btn(place.span === w, place.column + w - 1 > n)}>{w}</button>
                           ))}
                         </div>
-                        <p className="text-xs text-slate-500">{t("cards.sectionGridHint", "Порядок разделов внутри колонки задаётся стрелками «Выше/Ниже». Раздел шире одной колонки начинает новый ряд.")}</p>
+                        <p className="text-xs text-slate-500">{t("cards.sectionGridHint", "Разделы с одинаковой колонкой и шириной идут друг под другом; разделы в свободных колонках встают рядом. Раздел, который задевает уже занятую колонку, начинает новый ряд ниже. Порядок — стрелками «Выше/Ниже».")}</p>
                       </div>
                     </div>
                   );
