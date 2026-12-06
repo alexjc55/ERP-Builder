@@ -441,6 +441,7 @@ router.put("/pages/:id", requireAuth, requireAdmin("pages"), async (req, res): P
   if ("path" in body) updateData.path = body.path ?? null;
   if ("parentPageId" in body) updateData.parentPageId = body.parentPageId ?? null;
   if (body.menuDefaultExpanded != null) updateData.menuDefaultExpanded = body.menuDefaultExpanded;
+  if (body.hideInMenu != null) updateData.hideInMenu = body.hideInMenu;
   if ("mirrorEntityId" in body) updateData.mirrorEntityId = body.mirrorEntityId ?? null;
   if ("mirrorFieldKeysJson" in body) updateData.mirrorFieldKeysJson = body.mirrorFieldKeysJson ?? null;
   if ("statusScopeJson" in body) updateData.statusScopeJson = body.statusScopeJson ?? null;

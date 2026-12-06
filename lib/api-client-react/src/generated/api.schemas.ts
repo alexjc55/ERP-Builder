@@ -2815,6 +2815,7 @@ export interface Page {
   /** @nullable */
   parentPageId?: number | null;
   menuDefaultExpanded?: boolean;
+  hideInMenu?: boolean;
   readonly isSystem?: boolean;
   /** @nullable */
   mirrorEntityId?: number | null;
@@ -2924,6 +2925,7 @@ export interface PageInput {
   /** @nullable */
   parentPageId?: number | null;
   menuDefaultExpanded?: boolean;
+  hideInMenu?: boolean;
   /** @nullable */
   mirrorEntityId?: number | null;
   /** @nullable */
@@ -3029,6 +3031,7 @@ export interface PageUpdate {
   /** @nullable */
   parentPageId?: number | null;
   menuDefaultExpanded?: boolean;
+  hideInMenu?: boolean;
   /** @nullable */
   mirrorEntityId?: number | null;
   /** @nullable */

@@ -195,8 +195,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const pages = pagesData || [];
   const tasksPage = pages.find((p: Page) => p.path === "/my-tasks");
   const TasksIcon = getIconComponent(tasksPage?.icon, ListChecks);
-  const topPages = pages.filter((p: Page) => !p.parentPageId && p.isActive);
-  const subPages = pages.filter((p: Page) => p.parentPageId && p.isActive);
+  // "Hidden from menu" pages stay active (their records remain reachable) but are not listed.
+  const topPages = pages.filter((p: Page) => !p.parentPageId && p.isActive && !p.hideInMenu);
+  const subPages = pages.filter((p: Page) => p.parentPageId && p.isActive && !p.hideInMenu);
 
   const getSubPages = (parentId: number) =>
     subPages

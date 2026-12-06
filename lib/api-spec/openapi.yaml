@@ -7944,6 +7944,8 @@ components:
           type: ["integer", "null"]
         menuDefaultExpanded:
           type: boolean
+        hideInMenu:
+          type: boolean
         isSystem:
           type: boolean
           readOnly: true
@@ -8054,6 +8056,8 @@ components:
           type: ["integer", "null"]
         menuDefaultExpanded:
           type: boolean
+        hideInMenu:
+          type: boolean
         mirrorEntityId:
           type: ["integer", "null"]
         mirrorFieldKeysJson:
@@ -8154,6 +8158,8 @@ components:
         parentPageId:
           type: ["integer", "null"]
         menuDefaultExpanded:
+          type: boolean
+        hideInMenu:
           type: boolean
         mirrorEntityId:
           type: ["integer", "null"]

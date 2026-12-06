@@ -27,6 +27,7 @@ export interface PageUpdate {
   /** @nullable */
   parentPageId?: number | null;
   menuDefaultExpanded?: boolean;
+  hideInMenu?: boolean;
   /** @nullable */
   mirrorEntityId?: number | null;
   /** @nullable */

@@ -84,6 +84,7 @@ export default function PagesPage() {
   const [parentPageId, setParentPageId] = useState<string>("none");
   const [sortOrder, setSortOrder] = useState(0);
   const [isActive, setIsActive] = useState(true);
+  const [hideInMenu, setHideInMenu] = useState(false);
   const [menuDefaultExpanded, setMenuDefaultExpanded] = useState(true);
   const [textDirection, setTextDirection] = useState<TextDirectionOverride>(null);
   const [mirrorEntityId, setMirrorEntityId] = useState<string>("none");
@@ -171,6 +172,7 @@ export default function PagesPage() {
     setParentPageId("none");
     setSortOrder(pages.length + 1);
     setIsActive(true);
+    setHideInMenu(false);
     setMirrorEntityId("none");
     setMirrorFieldKeys([]);
     setGroupByFieldKey("none");
@@ -193,6 +195,7 @@ export default function PagesPage() {
     setParentPageId(page.parentPageId ? String(page.parentPageId) : "none");
     setSortOrder(page.sortOrder);
     setIsActive(page.isActive);
+    setHideInMenu(page.hideInMenu ?? false);
     setMenuDefaultExpanded(page.menuDefaultExpanded ?? true);
     setMirrorEntityId(page.mirrorEntityId ? String(page.mirrorEntityId) : "none");
     setMirrorFieldKeys(page.mirrorFieldKeysJson ?? []);
@@ -265,6 +268,7 @@ export default function PagesPage() {
       pivotConfigJson: isPivot ? (pivotConfig ?? { source: "entity" }) : null,
       sortOrder,
       isActive,
+      hideInMenu,
       menuDefaultExpanded,
       textDirection,
     };
@@ -346,6 +350,9 @@ export default function PagesPage() {
                         ) : (
                           <Badge className="bg-slate-100 text-slate-500 border-0 font-normal">{t("pages.statusHidden", "Скрыта")}</Badge>
                         )}
+                        {page.isActive && page.hideInMenu && (
+                          <Badge className="ms-1 bg-amber-100 text-amber-700 border-0 font-normal" data-testid={`badge-hidden-menu-${page.id}`}>{t("pages.hiddenInMenuBadge", "Не в меню")}</Badge>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1">
@@ -393,6 +400,9 @@ export default function PagesPage() {
                           ) : (
                             <Badge className="bg-slate-100 text-slate-500 border-0 font-normal">{t("pages.statusHidden", "Скрыта")}</Badge>
                           )}
+                          {child.isActive && child.hideInMenu && (
+                          <Badge className="ms-1 bg-amber-100 text-amber-700 border-0 font-normal" data-testid={`badge-hidden-menu-${child.id}`}>{t("pages.hiddenInMenuBadge", "Не в меню")}</Badge>
+                        )}
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-1">
@@ -640,6 +650,13 @@ export default function PagesPage() {
             <div className="flex items-center gap-2">
               <Switch checked={isActive} onCheckedChange={setIsActive} id="page-active" />
               <Label htmlFor="page-active">{t("pages.activeInMenu", "Активна (видна в меню)")}</Label>
+            </div>
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Switch checked={hideInMenu} onCheckedChange={setHideInMenu} id="page-hide-in-menu" data-testid="switch-page-hide-in-menu" />
+                <Label htmlFor="page-hide-in-menu">{t("pages.hideInMenu", "Не показывать в меню")}</Label>
+              </div>
+              <p className="text-xs text-muted-foreground">{t("pages.hideInMenuHint", "Страница продолжает работать: её записи открываются из карточек и связей, права доступа не меняются. Она просто не отображается в боковом меню.")}</p>
             </div>
             </div>}
             <div className="space-y-2">

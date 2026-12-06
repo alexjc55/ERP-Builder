@@ -13,6 +13,9 @@ export const pagesTable = pgTable("pages", {
   path: text("path"),
   parentPageId: integer("parent_page_id"),
   menuDefaultExpanded: boolean("menu_default_expanded").notNull().default(true),
+  // Navigation only: the page stays active and keeps granting access to its
+  // records (cards, links, transfers); it is just not listed in the sidebar.
+  hideInMenu: boolean("hide_in_menu").notNull().default(false),
   // Server-owned identity: never exposed as a writable page setting.
   isSystem: boolean("is_system").notNull().default(false),
   // Mirror page: when set, this page displays the live records of an existing
