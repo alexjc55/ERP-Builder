@@ -16084,5 +16084,17 @@
     "ru": "Не в меню",
     "en": "Not in menu",
     "he": "לא בתפריט"
+  },
+  {
+    "key": "records.createdAddChildren",
+    "ru": "Запись создана — теперь можно добавить строки (например, товары)",
+    "en": "Record created — you can now add rows (for example, products)",
+    "he": "הרשומה נוצרה — כעת אפשר להוסיף שורות (למשל, מוצרים)"
+  },
+  {
+    "key": "cards.saveFirstForChildContinue",
+    "ru": "Новые строки добавляются после нажатия «Создать»: карточка останется открытой, и появится кнопка «Добавить строку».",
+    "en": "New rows are added after you click “Create”: the card stays open and an “Add row” button appears.",
+    "he": "שורות חדשות מתווספות לאחר לחיצה על «צור»: הכרטיס יישאר פתוח ויופיע כפתור «הוספת שורה»."
   }
 ]

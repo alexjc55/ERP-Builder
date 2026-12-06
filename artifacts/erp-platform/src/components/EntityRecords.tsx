@@ -6075,6 +6075,19 @@ export function EntityRecords({
           if (created?.id != null) {
             setRefreshTick(x => x + 1);
             if (await maybeRenameDriveFiles({ recordId: created.id, fields, values: valuesJson, uploaderEmail: user?.email, pageId: permPageId })) invalidate();
+            // Child rows (e.g. quote products) can only be created once the
+            // parent exists. Keep working in the same card: reopen the new
+            // record for editing so "Добавить строку" is available at once.
+            const hasChildRows = canUpdate && fields.some((f: Field) => f.isActive && f.fieldType === "relation"
+              && f.relationConfigJson?.selectionMode === "multiple" && f.relationConfigJson?.allowCreate !== false
+              && effFieldAccess(f) !== "hidden");
+            if (hasChildRows) {
+              try {
+                const fresh = await getRecord(created.id);
+                openEdit(fresh as EntityRecord);
+                toast({ title: t("records.createdAddChildren", "Запись создана — теперь можно добавить строки (например, товары)") });
+              } catch { /* the record list still shows the new record */ }
+            }
           }
         } catch {
           // errors surfaced via mutation onError toasts
@@ -11765,7 +11778,7 @@ function RecordFormBody({
         })}
         {mode === "create" && multiple && field.relationConfigJson?.allowCreate !== false && (
           <p className="text-xs text-slate-500" data-testid={`text-save-first-${field.fieldKey}`}>
-            {t("cards.saveFirstForChild", "Новую связанную запись можно создать после сохранения этой записи. Существующие записи можно выбрать уже сейчас.")}
+            {t("cards.saveFirstForChildContinue", "Новые строки добавляются после нажатия «Создать»: карточка останется открытой, и появится кнопка «Добавить строку».")}
           </p>
         )}
         <CardRelatedRecordsTable
