@@ -335,6 +335,29 @@ export const GetTransferPreviewResponse = zod.object({
 })
 
 
+export const GetRecordTransferProgressParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetRecordTransferProgressResponse = zod.object({
+  "lineRelationFieldKey": zod.string().nullable(),
+  "quantityFieldKey": zod.string().nullable(),
+  "lines": zod.array(zod.object({
+  "id": zod.number(),
+  "quantity": zod.number(),
+  "allocated": zod.number(),
+  "remaining": zod.number()
+})),
+  "transfers": zod.array(zod.object({
+  "targetNumber": zod.string().nullish(),
+  "id": zod.number(),
+  "targetRecordId": zod.number(),
+  "targetEntityId": zod.number(),
+  "createdAt": zod.string()
+}))
+})
+
+
 export const CreateRecordTransferParams = zod.object({
   "id": zod.coerce.number()
 })

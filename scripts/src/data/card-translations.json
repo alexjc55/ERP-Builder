@@ -910,5 +910,33 @@
   "cards.restoreWindow": [
     "Restore window size",
     "שחזור גודל החלון"
+  ],
+  "cards.transferredQty": [
+    "Transferred",
+    "הועבר"
+  ],
+  "cards.remainingQty": [
+    "Remaining",
+    "נותר"
+  ],
+  "cards.transferPartial": [
+    "Partly sent to production",
+    "הועבר לייצור חלקית"
+  ],
+  "cards.transferFull": [
+    "Fully sent to production",
+    "הועבר לייצור במלואו"
+  ],
+  "cards.transferFullyLines": [
+    "Fully transferred items",
+    "פריטים שהועברו במלואם"
+  ],
+  "cards.transferLeftLines": [
+    "Items left to transfer",
+    "פריטים שנותרו להעברה"
+  ],
+  "cards.transferOrders": [
+    "Orders",
+    "הזמנות"
   ]
 }

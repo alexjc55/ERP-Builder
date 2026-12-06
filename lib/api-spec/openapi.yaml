@@ -150,6 +150,17 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TransferPreview" }
+  /records/{id}/transfer-progress:
+    get:
+      operationId: getRecordTransferProgress
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Read-only transferred and remaining quantities of the record positions
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransferProgress" }
   /records/{id}/transfers:
     post:
       operationId: createRecordTransfer
@@ -5493,6 +5504,33 @@ components:
                     key: { type: string }
                     name: { type: string }
         lines: { type: array, items: { $ref: "#/components/schemas/TransferLine" } }
+        transfers:
+          type: array
+          items:
+            type: object
+            required: [id, targetRecordId, targetEntityId, createdAt]
+            properties:
+              targetNumber: { type: string, nullable: true }
+              id: { type: integer }
+              targetRecordId: { type: integer }
+              targetEntityId: { type: integer }
+              createdAt: { type: string }
+    TransferProgress:
+      type: object
+      required: [lineRelationFieldKey, quantityFieldKey, lines, transfers]
+      properties:
+        lineRelationFieldKey: { type: string, nullable: true }
+        quantityFieldKey: { type: string, nullable: true }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [id, quantity, allocated, remaining]
+            properties:
+              id: { type: integer }
+              quantity: { type: number }
+              allocated: { type: number }
+              remaining: { type: number }
         transfers:
           type: array
           items:

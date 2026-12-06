@@ -38,3 +38,9 @@ Automatic numbering and VAT defaults need database guards as well as UI settings
 **Why:** Automations and imports are independent write surfaces; new tax defaults must never rewrite historical VAT.
 
 **How to apply:** Deploy the SQL trigger migrations alongside schema changes. The generic operations are opt-in: do not enable them on imported production entities without configuring compatible relations, fields, permissions and transitions.
+
+**Rule:** The record card shows transferred/remaining per position (read-only columns next to quantity plus a summary with order numbers), derived from allocations through a read-only progress endpoint; it appears only after something was transferred.
+
+**Why:** The user could not tell from an opened card that a quote was only partly sent to production (requested 2026-12-06).
+
+**How to apply:** Progress needs only read access, re-checks each position and field boundary, and must also show in view-only cards. Never store these numbers as editable field values.

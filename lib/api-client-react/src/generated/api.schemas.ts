@@ -152,6 +152,28 @@ export interface TransferPreview {
   transfers: TransferPreviewTransfersItem[];
 }
 
+export type TransferProgressLinesItem = {
+  id: number;
+  quantity: number;
+  allocated: number;
+  remaining: number;
+};
+
+export type TransferProgressTransfersItem = {
+  targetNumber?: string | null;
+  id: number;
+  targetRecordId: number;
+  targetEntityId: number;
+  createdAt: string;
+};
+
+export interface TransferProgress {
+  lineRelationFieldKey: string | null;
+  quantityFieldKey: string | null;
+  lines: TransferProgressLinesItem[];
+  transfers: TransferProgressTransfersItem[];
+}
+
 export type RecordTransferInputFileSelections = {[key: string]: string};
 
 /**

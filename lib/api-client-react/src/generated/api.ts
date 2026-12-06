@@ -243,6 +243,7 @@ import type {
   TagsReorderInput,
   TransferPolicy,
   TransferPreview,
+  TransferProgress,
   Transition,
   TransitionInput,
   TransitionUpdate,
@@ -959,6 +960,77 @@ export function useGetTransferPreview<TData = Awaited<ReturnType<typeof getTrans
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetTransferPreviewQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetRecordTransferProgressUrl = (id: number,) => {
+
+
+
+
+  return `/api/records/${id}/transfer-progress`
+}
+
+export const getRecordTransferProgress = async (id: number, options?: RequestInit): Promise<TransferProgress> => {
+
+  return customFetch<TransferProgress>(getGetRecordTransferProgressUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRecordTransferProgressQueryKey = (id: number,) => {
+    return [
+    `/api/records/${id}/transfer-progress`
+    ] as const;
+    }
+
+
+export const getGetRecordTransferProgressQueryOptions = <TData = Awaited<ReturnType<typeof getRecordTransferProgress>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRecordTransferProgress>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRecordTransferProgressQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRecordTransferProgress>>> = ({ signal }) => getRecordTransferProgress(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRecordTransferProgress>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetRecordTransferProgressQueryResult = NonNullable<Awaited<ReturnType<typeof getRecordTransferProgress>>>
+export type GetRecordTransferProgressQueryError = ErrorType<unknown>
+
+
+
+export function useGetRecordTransferProgress<TData = Awaited<ReturnType<typeof getRecordTransferProgress>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRecordTransferProgress>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetRecordTransferProgressQueryOptions(id,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

@@ -26,6 +26,10 @@ import {
   useCreateEntityRecord,
   useUpdateRecord,
   getListEntityFieldsQueryKey,
+  useGetTransferPolicy,
+  getGetTransferPolicyQueryKey,
+  useGetRecordTransferProgress,
+  getGetRecordTransferProgressQueryKey,
   type EntityRecord,
   type Field,
   type PageRelatedValue,
@@ -63,6 +67,9 @@ export function relatedWidthsKey(userId: number | string | undefined, entityId: 
 function isRtlEl(el: Element | null) { return !!el && getComputedStyle(el).direction === "rtl"; }
 /** System sentinel column (same key as list views): the record's own entity status. */
 export const RELATED_STATUS_COLUMN = "__status__";
+const TRANSFERRED_COLUMN = "__transferred__";
+const REMAINING_COLUMN = "__remaining__";
+const defaultColW = (key: string) => key === TRANSFERRED_COLUMN || key === REMAINING_COLUMN ? 110 : 160;
 
 export type RelationDraftInputArgs = {
   /** The related (child) entity that owns the relation field. */
@@ -141,7 +148,7 @@ function errText(e: unknown): string | undefined {
  */
 export function CardRelatedRecordsTable({
   entityId, pageId, field, relatedEntityIdHint, ids, columns, renderValue, refreshKey = 0,
-  editable = false, parentRecordId = null, onChanged, renderRelationDraftInput, renderRelationRowEditor,
+  editable = false, parentRecordId = null, progressRecordId = null, onChanged, renderRelationDraftInput, renderRelationRowEditor,
 }: {
   entityId: number;
   pageId?: number;
@@ -156,6 +163,8 @@ export function CardRelatedRecordsTable({
   editable?: boolean;
   /** Saved parent record id; inline editing is never offered without it. */
   parentRecordId?: number | null;
+  /** Saved record whose transferred / remaining position quantities are shown (also in view mode). */
+  progressRecordId?: number | null;
   /** Called after a child record was created/updated so the form reloads links. */
   onChanged?: () => void;
   renderRelationDraftInput?: (args: RelationDraftInputArgs) => ReactNode;
@@ -241,6 +250,29 @@ export function CardRelatedRecordsTable({
       void query.refetch({ cancelRefetch: false });
     }
   }, [refreshIdentity, refreshKey, ids.length, query.refetch]);
+
+  // ---- Transfer progress (read-only): transferred / remaining per position ----
+  // Shown only for the positions block of an entity with an enabled transfer
+  // and only once something was transferred, so other tables stay unchanged.
+  const transferPolicy = useGetTransferPolicy(entityId, {
+    query: { queryKey: getGetTransferPolicyQueryKey(entityId), staleTime: 30_000, retry: false },
+  });
+  const progressWanted = progressRecordId != null && !!transferPolicy.data?.config?.enabled
+    && transferPolicy.data.config.lineRelationFieldKey === field.fieldKey;
+  const progressQuery = useGetRecordTransferProgress(progressRecordId ?? 0, {
+    query: { queryKey: getGetRecordTransferProgressQueryKey(progressRecordId ?? 0), enabled: progressWanted, staleTime: 0, retry: false },
+  });
+  useEffect(() => {
+    if (progressWanted && refreshKey) void progressQuery.refetch({ cancelRefetch: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshKey, progressWanted]);
+  const progress = progressWanted && progressQuery.data?.lineRelationFieldKey === field.fieldKey ? progressQuery.data : undefined;
+  const progressByLine = new Map((progress?.lines ?? []).map(l => [l.id, l]));
+  const showProgress = !!progress && cols.length > 0 && progress.lines.some(l => l.allocated > 0);
+  const progressAfter = showProgress
+    ? (cols.findIndex(c => c.fieldKey === progress!.quantityFieldKey) >= 0 ? cols.findIndex(c => c.fieldKey === progress!.quantityFieldKey) : cols.length - 1)
+    : -1;
+  const formatQty = (n: number) => n.toLocaleString(lang === "he" ? "he-IL" : lang === "en" ? "en-US" : "ru-RU", { maximumFractionDigits: 6 });
 
   // ---- Inline editing capability (computed, never assumed) ----
   // The child's back-reference to the parent: the related entity's field on the same relation.
@@ -666,7 +698,51 @@ export function CardRelatedRecordsTable({
   };
 
   const showActions = canDelete || drafts.length > 0;
-  const colCount = Math.max(1, cols.length + (showStatus ? 1 : 0)) + (showActions ? 1 : 0);
+  const colCount = Math.max(1, cols.length + (showStatus ? 1 : 0) + (showProgress ? 2 : 0)) + (showActions ? 1 : 0);
+  const progressTh = (key: string, label: string) => (
+    <th key={key} className="relative px-3 py-2 align-bottom text-end text-xs font-semibold text-slate-500 [overflow-wrap:anywhere]"
+      style={colStyle(key)} data-testid={`header-related-${field.fieldKey}-${key}`}>
+      {label}
+      {resizeHandle(key, label)}
+    </th>
+  );
+  const progressHeaders = showProgress ? [
+    progressTh(TRANSFERRED_COLUMN, t("cards.transferredQty", "Передано")),
+    progressTh(REMAINING_COLUMN, t("cards.remainingQty", "Осталось")),
+  ] : [];
+  const progressCells = (rec: EntityRecord) => {
+    if (!showProgress) return [];
+    const line = progressByLine.get(rec.id);
+    const cell = (key: string, value: number | undefined, tone: string) => (
+      <td key={key} className={`px-3 py-2 align-top text-end tabular-nums ${tone}`} style={colStyle(key)}
+        data-testid={`cell-related-${field.fieldKey}-${rec.id}-${key}`}>
+        {value == null ? <span className="text-slate-300">—</span> : formatQty(value)}
+      </td>
+    );
+    return [
+      cell(TRANSFERRED_COLUMN, line?.allocated, line && line.allocated > 0 ? "font-medium text-emerald-700" : "text-slate-400"),
+      cell(REMAINING_COLUMN, line?.remaining, line && line.remaining > 0 && line.allocated > 0 ? "font-medium text-amber-700" : "text-slate-400"),
+    ];
+  };
+  const progressDraftCells = () => showProgress ? [TRANSFERRED_COLUMN, REMAINING_COLUMN].map(key =>
+    <td key={key} className="px-3 py-1.5 text-xs text-slate-300">—</td>) : [];
+  const progressSummary = (() => {
+    if (!showProgress || !progress) return null;
+    const visibleLines = progress.lines;
+    const fully = visibleLines.filter(l => l.quantity > 0 && l.remaining === 0).length;
+    const left = visibleLines.filter(l => l.remaining > 0).length;
+    const numbers = progress.transfers.map(x => x.targetNumber).filter((n): n is string => !!n);
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-100 bg-amber-50/50 px-3 py-1.5 text-xs" data-testid={`text-transfer-progress-${field.fieldKey}`}>
+        <span className="font-medium text-slate-700">
+          {left > 0 ? t("cards.transferPartial", "Передано в производство частично") : t("cards.transferFull", "Передано в производство полностью")}
+        </span>
+        <span className="text-slate-600">{t("cards.transferFullyLines", "Полностью передано позиций")}: {fully} / {visibleLines.length}</span>
+        {left > 0 && <span className="text-amber-700">{t("cards.transferLeftLines", "Осталось передать позиций")}: {left}</span>}
+        {numbers.length > 0 && <span className="text-slate-600">{t("cards.transferOrders", "Заказы")}: {numbers.join(", ")}</span>}
+      </div>
+    );
+  })();
   const statusTh = (
     <th key="__status__" className="relative px-3 py-2 align-bottom text-start text-xs font-semibold text-slate-500 [overflow-wrap:anywhere]" style={colStyle(RELATED_STATUS_COLUMN)} data-testid={`header-related-status-${field.fieldKey}`}>
       {t("records.auditStatus", "Статус")}
@@ -677,6 +753,13 @@ export function CardRelatedRecordsTable({
     if (!showStatus) return cells;
     const out = [...cells];
     out.splice(Math.min(statusIndex, out.length), 0, slot);
+    return out;
+  };
+  const withProgressSlot = (cells: ReactNode[]): ReactNode[] => {
+    if (!showProgress) return cells;
+    const at = progressAfter + 1 + (showStatus && statusIndex <= progressAfter ? 1 : 0);
+    const out = [...cells];
+    out.splice(Math.min(at, out.length), 0, ...progressDraftCells());
     return out;
   };
   const statusTd = (rec: EntityRecord) => {
@@ -707,15 +790,17 @@ export function CardRelatedRecordsTable({
   const showEmpty = !loading && !query.isError && (query.data?.records.length ?? 0) === 0 && drafts.length === 0;
   const tableColumns = cols.map(c => c.fieldKey);
   if (showStatus) tableColumns.splice(Math.min(statusIndex, cols.length), 0, RELATED_STATUS_COLUMN);
-  const tableWidth = tableColumns.reduce((sum, key) => sum + (widths[key] ?? 160), 0) + (showActions ? 40 : 0);
+  if (showProgress) tableColumns.splice(tableColumns.indexOf(cols[progressAfter].fieldKey) + 1, 0, TRANSFERRED_COLUMN, REMAINING_COLUMN);
+  const tableWidth = tableColumns.reduce((sum, key) => sum + (widths[key] ?? defaultColW(key)), 0) + (showActions ? 40 : 0);
 
   return (
     <div className="w-full min-w-0 max-w-full overflow-hidden rounded-md border border-slate-200" data-testid={`table-related-${field.fieldKey}`}>
       {valueCopy.dialog}
+      {progressSummary}
       <div className="w-full min-w-0 overflow-x-auto" data-testid={`scroll-related-${field.fieldKey}`}>
         <table className="table-fixed text-sm" style={{ width: tableWidth, minWidth: tableWidth }}>
           <colgroup>
-            {tableColumns.map(key => <col key={key} style={{ width: widths[key] ?? 160 }} />)}
+            {tableColumns.map(key => <col key={key} style={{ width: widths[key] ?? defaultColW(key) }} />)}
             {showActions && <col style={{ width: 40 }} />}
           </colgroup>
           <thead className="bg-slate-50">
@@ -728,6 +813,7 @@ export function CardRelatedRecordsTable({
                   {parentReady && c.isRequired && draftCols.includes(c) && <span className="ms-0.5 text-red-500">*</span>}
                   {resizeHandle(c.fieldKey, ml(c.nameJson))}
                 </th>
+                {ci === progressAfter && progressHeaders}
               </Fragment>))}
               {showStatus && statusIndex >= cols.length && statusTh}
               {showActions && <th className="w-10" />}
@@ -739,6 +825,7 @@ export function CardRelatedRecordsTable({
                 <tr key={i} className="border-t border-slate-100">
                   {cols.map(c => <td key={c.id} className="px-3 py-2"><Skeleton className="h-4 w-full" /></td>)}
                   {showStatus && <td className="px-3 py-2"><Skeleton className="h-4 w-16" /></td>}
+                  {showProgress && progressDraftCells()}
                 </tr>
               ))
             ) : query.isError ? (
@@ -762,6 +849,7 @@ export function CardRelatedRecordsTable({
                       style={colStyle(c.fieldKey)} data-testid={`cell-related-${field.fieldKey}-${rec.id}-${c.fieldKey}`}>
                       {editableCell(rec, c)}
                     </FieldCell>
+                    {ci === progressAfter && progressCells(rec)}
                   </Fragment>))}
                   {showStatus && statusIndex >= cols.length && statusTd(rec)}
                   {showActions && <td className="px-1 py-2 align-top">
@@ -777,7 +865,7 @@ export function CardRelatedRecordsTable({
             )}
             {drafts.map(d => (
               <tr key={d.key} className="border-t border-dashed border-blue-200 bg-blue-50/40" data-testid={`row-related-draft-${field.fieldKey}-${d.key}`}>
-                {withStatusSlot(cols.map(c => {
+                {withProgressSlot(withStatusSlot(cols.map(c => {
                   const inDraft = draftCols.includes(c);
                   if (c.fieldType === "function") return (
                     <FieldCell direction={contentDirection(c)} key={c.id} className={`px-3 py-1.5 align-top ${WRAP}`} style={colStyle(c.fieldKey)}
@@ -823,7 +911,7 @@ export function CardRelatedRecordsTable({
                       />
                     </FieldCell>
                   );
-                }), <td key="__status__" className="px-3 py-1.5 text-xs text-slate-300">—</td>)}
+                }), <td key="__status__" className="px-3 py-1.5 text-xs text-slate-300">—</td>))}
                 <td className="px-1 py-1.5 align-top">
                   <button type="button" className="rounded p-1.5 text-slate-400 hover:bg-white hover:text-red-500"
                     aria-label={t("cards.inlineRemoveRow", "Убрать строку")} data-testid={`button-remove-draft-${field.fieldKey}-${d.key}`}

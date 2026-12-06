@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { and, eq, sql } from "drizzle-orm";
-import { db, transferPoliciesTable as policies, recordTransfersTable, entityRecordsTable, entitiesTable } from "@workspace/db";
+import { db, transferPoliciesTable as policies, recordTransfersTable, entityRecordsTable, entitiesTable, recordLinksTable, transferAllocationsTable } from "@workspace/db";
+import { inArray, isNull } from "drizzle-orm";
+import { quantityUnits, quantityString } from "../lib/transfer-quantities";
 import { CreateRecordTransferBody, UpdateTransferPolicyBody } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/auth";
 import { requireAdmin, effectiveRecordPerm, getUserRoleIds, resolveFieldAccess } from "../middlewares/permissions";
@@ -52,6 +54,63 @@ router.get("/records/:id/transfer-preview", requireAuth, async (req, res) => {
   }
   const fileChoices=(await transferFiles(req,recordId,context.config,db,false,context.access.pageId??undefined)).map(g=>({...g,choices:g.choices.map(({key,name})=>({key,name}))}));
   res.json({ recordId, sourceNumber, version: context.record.version, policyRevision: context.policy.revision, lines: context.lines, transfers, fileChoices });
+});
+// Read-only progress for the record card: how much of each position was already
+// transferred and what remains. Needs only read access; every position and
+// quantity is re-checked against the record and field boundary of the reader.
+router.get("/records/:id/transfer-progress", requireAuth, async (req, res) => {
+  const recordId = numericId(req.params.id);
+  const empty = { lineRelationFieldKey: null, quantityFieldKey: null, lines: [], transfers: [] };
+  const [record] = await db.select().from(entityRecordsTable).where(eq(entityRecordsTable.id, recordId));
+  if (!record) { res.status(404).json({ error: "Record not found" }); return; }
+  const access = await activityAccess(req, record.entityId, recordId);
+  if (!access) { res.status(404).json({ error: "Record not found" }); return; }
+  const [policy] = await db.select().from(policies).where(eq(policies.entityId, record.entityId));
+  const config = policy?.config as Parameters<typeof transferDefinition>[1] | undefined;
+  if (!config?.enabled) { res.json(empty); return; }
+  let definition: Awaited<ReturnType<typeof transferDefinition>>;
+  try { definition = await transferDefinition(record.entityId, config); }
+  catch (error) { if (error instanceof TransferError) { res.json(empty); return; } throw error; }
+  const roles = await getUserRoleIds(req);
+  const visible = async (a: NonNullable<Awaited<ReturnType<typeof activityAccess>>>, key: string) => {
+    const field = a.fields.find(f => f.fieldKey === key);
+    if (!field) return false;
+    const rp = await effectiveRecordPerm(req, a.perms, a.entity.id, a.pageId ?? undefined);
+    return resolveFieldAccess(field, a.perms, roles, a.entity.id, rp, a.pageId ?? undefined) !== "hidden";
+  };
+  if (!await visible(access, config.lineRelationFieldKey)) { res.json(empty); return; }
+  const links = await db.select().from(recordLinksTable).where(and(
+    eq(recordLinksTable.relationId, definition.relation.id),
+    eq(definition.sourceSide ? recordLinksTable.sourceRecordId : recordLinksTable.targetRecordId, recordId)));
+  const ids = links.map(l => definition.sourceSide ? l.targetRecordId : l.sourceRecordId).slice(0, 500);
+  const rows = ids.length ? await db.select().from(entityRecordsTable).where(and(
+    eq(entityRecordsTable.entityId, definition.lineEntityId), inArray(entityRecordsTable.id, ids), isNull(entityRecordsTable.archivedAt))) : [];
+  const sums = ids.length ? await db.select({ id: transferAllocationsTable.sourceLineId, quantity: sql<string>`sum(${transferAllocationsTable.quantity})` })
+    .from(transferAllocationsTable).where(inArray(transferAllocationsTable.sourceLineId, ids)).groupBy(transferAllocationsTable.sourceLineId) : [];
+  const allocated = new Map(sums.map(r => [r.id, r.quantity]));
+  const lines = [];
+  for (const row of rows) {
+    const lineAccess = await activityAccess(req, row.entityId, row.id);
+    if (!lineAccess || !await visible(lineAccess, config.quantityFieldKey)) continue;
+    let total: bigint, used: bigint;
+    try {
+      total = quantityUnits((row.valuesJson as Record<string, unknown>)[config.quantityFieldKey] ?? 0);
+      used = quantityUnits(allocated.get(row.id) ?? "0");
+    } catch { continue; }
+    const remaining = total > used ? total - used : 0n;
+    lines.push({ id: row.id, quantity: Number(quantityString(total)), allocated: Number(quantityString(used)), remaining: Number(quantityString(remaining)) });
+  }
+  const receipts = await db.select().from(recordTransfersTable).where(eq(recordTransfersTable.sourceRecordId, recordId));
+  const transfers = [];
+  for (const receipt of receipts) {
+    const target = await activityAccess(req, config.targetEntityId, receipt.targetRecordId);
+    if (!target) continue;
+    const key = config.targetNumberFieldKey ?? target.fields.find(f => f.fieldType === "auto_number")?.fieldKey;
+    const value = key && await visible(target, key) ? (target.record.valuesJson as Record<string, unknown>)[key] : null;
+    transfers.push({ id: receipt.id, targetRecordId: target.record.id, targetEntityId: target.entity.id,
+      targetNumber: typeof value === "string" || typeof value === "number" ? String(value) : null, createdAt: receipt.createdAt.toISOString() });
+  }
+  res.json({ lineRelationFieldKey: config.lineRelationFieldKey, quantityFieldKey: config.quantityFieldKey, lines, transfers });
 });
 router.post("/records/:id/transfers", requireAuth, async (req, res) => {
   const body = CreateRecordTransferBody.safeParse(req.body);

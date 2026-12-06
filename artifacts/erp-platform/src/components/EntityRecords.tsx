@@ -11779,6 +11779,7 @@ function RecordFormBody({
           renderValue={(f, v) => renderCellValue(f, v, t, userNames, undefined, ml)}
           editable={mode === "edit" && !viewOnly}
           parentRecordId={mode === "edit" ? recordId ?? null : null}
+          progressRecordId={mode !== "create" ? recordId ?? null : null}
           onChanged={() => handleRelationChanged()}
           renderRelationDraftInput={({ entityId: childEntityId, field: rf, value, onChange }) => (
             <RelationCreatePicker entityId={childEntityId} fieldKey={rf.fieldKey} value={value} onChange={onChange} />
