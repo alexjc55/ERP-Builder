@@ -56,3 +56,9 @@ The КП split into orders happens when the card moves to «Замер», not wh
 **How to apply:** required documents for design/production live on the order stages, not on КП statuses. Order stages have no default so production-created orders stay status-less.
 
 **Order card on the measurement board (Dec 2026):** the user wants the order card there to show the transferred items WITHOUT any prices, no «Стоимость и НДС» block, plus Документы, Подготовка к производству and Работа с клиентом (kept "just in case", mainly for task history). Done as a page-level card for the board, not by changing the general ERP order card.
+
+**Rule (Dec 2026, user decision):** ERP items are created ONLY when an order is sent to production, never at the Замер transfer. Each transfer step COPIES data: КП lines → «Позиции заказа» (own entity, linked to the order, prices kept but hidden in the card); order positions → ERP items via a second interactive transfer whose `targetIsSource` mode attaches created items to the order itself (no new record). User's words: «изменения в кп не должны влиять на заказ иначе утвержденные данные будут искажены».
+
+**Why:** approved order contents must not change when the КП is edited later, and ERP items must stay self-contained (production VPS has no CRM).
+
+**How to apply:** order positions are a CRM-side copy, not a link to КП lines; catalog-template lookups on positions must be read-only (no writeThrough). Partial production transfers use a separate order status «Частично передано в производство». Measurers can still edit position quantities (only the already-transferred amount is a floor); a separate measured-quantity field was not built — ask before adding one.

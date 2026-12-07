@@ -36,6 +36,7 @@ export type TransferDraft = {
   transferStatusId: string; partialStatusId: string;
   headerMappings: Pair[]; lineMappings: Pair[];
   headerToLineMappings: Pair[]; linePartialStatusId: string; lineFullStatusId: string; targetStatusId: string;
+  targetIsSource: boolean;
   intermediateEntityId: string; intermediateSourceFieldKey: string; intermediateNumberFieldKey: string;
   targetNumberFieldKey: string; intermediateMappings: Pair[];
   fileMappings: FileMap[];
@@ -46,7 +47,7 @@ export const EMPTY_TRANSFER_DRAFT: TransferDraft = {
   lineRelationFieldKey: "", positionEntityId: "", labelFieldKey: "", quantityFieldKey: "",
   targetEntityId: "", targetLineEntityId: "", targetQuantityFieldKey: "", targetParentFieldKey: "",
   transferStatusId: "", partialStatusId: "", headerMappings: [], lineMappings: [],
-  headerToLineMappings: [], linePartialStatusId: "", lineFullStatusId: "", targetStatusId: "",
+  headerToLineMappings: [], linePartialStatusId: "", lineFullStatusId: "", targetStatusId: "", targetIsSource: false,
   intermediateEntityId: "", intermediateSourceFieldKey: "", intermediateNumberFieldKey: "", targetNumberFieldKey: "", intermediateMappings: [], fileMappings: [],
 };
 const toPairs = (m: Record<string, string> | undefined) => Object.entries(m ?? {}).map(([target, source]) => ({ target, source }));
@@ -66,6 +67,7 @@ export function transferDraftFromConfig(c: TransferConfig | null | undefined): T
     linePartialStatusId: c.linePartialStatusId != null ? String(c.linePartialStatusId) : "",
     lineFullStatusId: c.lineFullStatusId != null ? String(c.lineFullStatusId) : "",
     targetStatusId: c.targetStatusId != null ? String(c.targetStatusId) : "",
+    targetIsSource: c.targetIsSource === true,
     intermediateEntityId: c.intermediateEntityId != null ? String(c.intermediateEntityId) : "",
     intermediateSourceFieldKey: c.intermediateSourceFieldKey ?? "", intermediateNumberFieldKey: c.intermediateNumberFieldKey ?? "",
     targetNumberFieldKey: c.targetNumberFieldKey ?? "", intermediateMappings: toPairs(c.intermediateMappings),
@@ -85,8 +87,9 @@ export function transferConfigFromDraft(draft: TransferDraft, enabled: boolean):
   if (Object.keys(h2l).length) optional.headerToLineMappings = h2l;
   if (draft.linePartialStatusId) optional.linePartialStatusId = Number(draft.linePartialStatusId);
   if (draft.lineFullStatusId) optional.lineFullStatusId = Number(draft.lineFullStatusId);
-  if (draft.targetStatusId) optional.targetStatusId = Number(draft.targetStatusId);
-  if (draft.intermediateEntityId) {
+  if (draft.targetIsSource) optional.targetIsSource = true;
+  else if (draft.targetStatusId) optional.targetStatusId = Number(draft.targetStatusId);
+  if (draft.intermediateEntityId && !draft.targetIsSource) {
     optional.intermediateEntityId = Number(draft.intermediateEntityId);
     optional.intermediateSourceFieldKey = draft.intermediateSourceFieldKey;
     optional.intermediateNumberFieldKey = draft.intermediateNumberFieldKey;
@@ -98,7 +101,7 @@ export function transferConfigFromDraft(draft: TransferDraft, enabled: boolean):
   const fmTargets = draft.fileMappings.map(m => m.target).filter(Boolean);
   if (new Set(fmTargets).size !== fmTargets.length) return null;
   const fm: FileMappingsCfg = Object.fromEntries(draft.fileMappings.filter(m => m.target).map(m => [m.target, { fieldKey: m.fieldKey, typeId: m.typeId.trim(), ...(() => { const extra = [...new Set(m.additionalFieldKeys)].filter(k => k && k !== m.fieldKey); return extra.length ? { additionalFieldKeys: extra } : {}; })(), ...(m.optional ? { optional: true } : {}) }]));
-  if (Object.keys(fm).length) (optional as { fileMappings?: FileMappingsCfg }).fileMappings = fm;
+  if (Object.keys(fm).length && !draft.targetIsSource) (optional as { fileMappings?: FileMappingsCfg }).fileMappings = fm;
   return {
     ...optional,
     enabled,
@@ -106,7 +109,7 @@ export function transferConfigFromDraft(draft: TransferDraft, enabled: boolean):
     targetEntityId: Number(draft.targetEntityId), targetLineEntityId: Number(draft.targetLineEntityId),
     targetQuantityFieldKey: draft.targetQuantityFieldKey, targetParentFieldKey: draft.targetParentFieldKey,
     transferStatusId: Number(draft.transferStatusId), partialStatusId: Number(draft.partialStatusId),
-    headerMappings: fromPairs(draft.headerMappings), lineMappings: fromPairs(draft.lineMappings),
+    headerMappings: draft.targetIsSource ? {} : fromPairs(draft.headerMappings), lineMappings: fromPairs(draft.lineMappings),
   };
 }
 
@@ -194,6 +197,7 @@ export function TransferConfigEditor({ entityId, value: draft, onChange, touched
   const fieldOpts = (list: Field[], filter?: (f: Field) => boolean) =>
     list.filter(f => !filter || filter(f)).map(f => ({ value: f.fieldKey, label: `${ml(f.nameJson)} · ${f.fieldKey}` }));
   const numeric = (f: Field) => ["number", "decimal", "currency", "integer", "function"].includes(String(f.fieldType));
+  const toSource = draft.targetIsSource;
   const entityOpts = entities.filter(e => e.id !== entityId).map(e => ({ value: String(e.id), label: ml(e.nameJson) }));
   const statusOpts = statuses.map(st => ({ value: String(st.id), label: ml(st.nameJson) }));
 
@@ -274,20 +278,27 @@ export function TransferConfigEditor({ entityId, value: draft, onChange, touched
             </section>
 
             <section className="grid gap-3 sm:grid-cols-2 rounded-xl border border-slate-200 p-3">
-              {pick(s.targetEntity, draft.targetEntityId, v => setDraft(d => ({ ...d, targetEntityId: v, targetStatusId: "", headerMappings: [], fileMappings: [], targetParentFieldKey: "", targetNumberFieldKey: "" })), entityOpts, "select-target-entity")}
+              <label className="sm:col-span-2 flex items-start gap-2 text-sm text-slate-700 cursor-pointer">
+                <Checkbox className="mt-0.5" checked={toSource} data-testid="checkbox-target-is-source"
+                  onCheckedChange={v => setDraft(d => ({ ...d, targetIsSource: v === true, targetEntityId: v === true ? String(entityId) : "",
+                    targetStatusId: "", headerMappings: [], fileMappings: [], targetParentFieldKey: "", targetNumberFieldKey: "",
+                    intermediateEntityId: "", intermediateSourceFieldKey: "", intermediateNumberFieldKey: "", intermediateMappings: [] }))} />
+                <span>{s.targetIsSource}<span className="block text-xs text-slate-500">{s.targetIsSourceHint}</span></span>
+              </label>
+              {!toSource && pick(s.targetEntity, draft.targetEntityId, v => setDraft(d => ({ ...d, targetEntityId: v, targetStatusId: "", headerMappings: [], fileMappings: [], targetParentFieldKey: "", targetNumberFieldKey: "" })), entityOpts, "select-target-entity")}
               {pick(s.targetLineEntity, draft.targetLineEntityId, v => setDraft(d => ({ ...d, targetLineEntityId: v, lineMappings: [], headerToLineMappings: [], targetParentFieldKey: "", targetQuantityFieldKey: "" })), entityOpts, "select-target-line-entity")}
               {pick(s.targetParent, draft.targetParentFieldKey, v => set("targetParentFieldKey", v), fieldOpts(tgtLineFields, f => f.fieldType === "relation"), "select-target-parent", !tgtLineId)}
               {pick(s.targetQuantity, draft.targetQuantityFieldKey, v => set("targetQuantityFieldKey", v), fieldOpts(tgtLineFields, numeric), "select-target-quantity", !tgtLineId)}
-              {optPick(s.targetStatus, draft.targetStatusId, v => set("targetStatusId", v), tgtStatuses.map(st => ({ value: String(st.id), label: ml(st.nameJson) })), "select-target-status", !tgtId)}
+              {!toSource && optPick(s.targetStatus, draft.targetStatusId, v => set("targetStatusId", v), tgtStatuses.map(st => ({ value: String(st.id), label: ml(st.nameJson) })), "select-target-status", !tgtId)}
             </section>
 
             <section className="grid gap-4 sm:grid-cols-2">
-              {mappingEditor("headerMappings", tgtFields, fields)}
+              {!toSource && mappingEditor("headerMappings", tgtFields, fields)}
               {mappingEditor("lineMappings", tgtLineFields, posFields)}
               <div className="sm:col-span-2">{mappingEditor("headerToLineMappings", tgtLineFields, fields)}</div>
             </section>
 
-            <section className="space-y-2 rounded-xl border border-slate-200 p-3" data-testid="section-file-mappings">
+            {!toSource && <section className="space-y-2 rounded-xl border border-slate-200 p-3" data-testid="section-file-mappings">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-1.5 text-sm font-medium text-slate-700"><FileText className="h-3.5 w-3.5 text-sky-600" />{fs.title}</div>
@@ -354,9 +365,9 @@ export function TransferConfigEditor({ entityId, value: draft, onChange, touched
                   })}
                 </div>
               )}
-            </section>
+            </section>}
 
-            <section className="space-y-3 rounded-xl border border-slate-200 p-3" data-testid="section-intermediate">
+            {!toSource && <section className="space-y-3 rounded-xl border border-slate-200 p-3" data-testid="section-intermediate">
               <div>
                 <div className="text-sm font-medium text-slate-700">{s.intermediateTitle}</div>
                 <p className="text-xs text-slate-500">{s.intermediateHint}</p>
@@ -380,7 +391,7 @@ export function TransferConfigEditor({ entityId, value: draft, onChange, touched
                 {optPick(s.targetNumber, draft.targetNumberFieldKey, v => set("targetNumberFieldKey", v), fieldOpts(tgtFields, textual), "select-target-number", !intId || !tgtId)}
               </div>
               {!!intId && mappingEditor("intermediateMappings", intFields, fields)}
-            </section>
+            </section>}
             {touched && !config && <p className="text-xs text-red-600" data-testid="text-transfer-required">{s.required}</p>}
           </div>
   );

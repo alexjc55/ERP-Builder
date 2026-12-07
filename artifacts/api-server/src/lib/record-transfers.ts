@@ -34,10 +34,16 @@ export class TransferError extends Error {
 function fail(status: number, message: string): never { throw new TransferError(status, message); }
 
 export async function transferDefinition(entityId: number, config: TransferConfig, reader: Reader = db) {
+  const toSource = config.targetIsSource === true;
+  if (toSource && config.targetEntityId !== entityId) fail(422, "Positions attached to the source record require the source entity as target");
   const ids = [entityId, config.targetEntityId, config.targetLineEntityId];
-  if (new Set(ids).size !== 3) fail(422, "Source, order and target positions must be different entities");
-  const entities = await reader.select().from(entitiesTable).where(inArray(entitiesTable.id, ids));
-  if (entities.length !== 3 || entities.some(e => !e.isActive)) fail(422, "Choose active entities");
+  const distinct = toSource ? 2 : 3;
+  if (new Set(ids).size !== distinct) fail(422, "Source, order and target positions must be different entities");
+  const entities = await reader.select().from(entitiesTable).where(inArray(entitiesTable.id, [...new Set(ids)]));
+  if (entities.length !== distinct || entities.some(e => !e.isActive)) fail(422, "Choose active entities");
+  if (toSource && (Object.keys(config.headerMappings ?? {}).length || Object.keys(config.fileMappings ?? {}).length
+    || config.intermediateEntityId || config.targetStatusId != null))
+    fail(422, "No target record is created: remove header, file and intermediate settings and the target status");
   const sourceFields = await loadActiveFields(entityId, reader);
   const relationField = sourceFields.find(f => f.fieldKey === config.lineRelationFieldKey && f.fieldType === "relation");
   if (!relationField?.relationConfigJson?.relationId) fail(422, "Select a relation field for source positions");
@@ -368,7 +374,8 @@ export async function performTransfer(req: Request, recordId: number, body: {
       return {transferId:receipt.id,targetRecordId:receipt.targetRecordId,targetEntityId:config.targetEntityId,partial:false,
         created:[],changedLines:[],previousStatusId:record.statusId,source,replay:record.statusId===targetStatusId};
     }
-    const orderInput = await mappedInput(tx, req, record, definition.sourceFields,
+    const toSource = config.targetIsSource === true;
+    const orderInput = toSource ? { values: {}, selections: [] } : await mappedInput(tx, req, record, definition.sourceFields,
       Object.fromEntries(Object.entries(config.headerMappings).filter(([key]) => definition.headerFields.find(f => f.fieldKey === key)?.fieldType !== "auto_number")), definition.headerFields);
     let intermediate: typeof entityRecordsTable.$inferSelect | undefined;
     if (config.intermediateEntityId) {
@@ -377,20 +384,22 @@ export async function performTransfer(req: Request, recordId: number, body: {
       intermediate = await createTarget(tx, req, config.intermediateEntityId, definition.intermediateFields, input, access.perms, drive);
       orderInput.values[config.targetNumberFieldKey!] = (intermediate.valuesJson as Record<string, unknown>)[config.intermediateNumberFieldKey!];
     }
-    const selectedFiles = await selectedProjectFiles(req, record.id, body.documentSelections, tx);
+    if (toSource && (Object.keys(body.documentSelections ?? {}).length || Object.keys(body.fileSelections ?? {}).length))
+      fail(422, "This transfer does not create a document-carrying record");
+    const selectedFiles = toSource ? {} : await selectedProjectFiles(req, record.id, body.documentSelections, tx);
     for(const key of Object.keys(config.fileMappings??{})) if(key in selectedFiles)fail(422,"Document mappings overlap");
-    Object.assign(orderInput.values,selectTransferFiles(await transferFiles(req,record.id,config,tx,true,body.pageId),body.fileSelections));
+    if (!toSource) Object.assign(orderInput.values,selectTransferFiles(await transferFiles(req,record.id,config,tx,true,body.pageId),body.fileSelections));
     for (const [key, file] of Object.entries(selectedFiles)) {
       if (!definition.headerFields.some(f => f.fieldKey === key && f.fieldType === "file"))
         fail(422, "Document destination must be an active file field");
       orderInput.values[key] = file;
     }
-    const order = await createTarget(tx, req, config.targetEntityId, definition.headerFields, orderInput, access.perms, drive,
+    const order = toSource ? record : await createTarget(tx, req, config.targetEntityId, definition.headerFields, orderInput, access.perms, drive,
       new Set([...Object.keys(config.fileMappings??{}),...Object.keys(selectedFiles)]), config.targetStatusId);
     const [receipt] = await tx.insert(recordTransfersTable).values({
       requestKey: body.requestKey, documentSelections: body.documentSelections ?? {}, fileSelections: body.fileSelections??{}, sourceRecordId: recordId, targetRecordId: order.id, intermediateRecordId: intermediate?.id, actorId: req.user!.userId,
     }).returning();
-    const created = intermediate ? [intermediate, order] : [order];
+    const created = toSource ? [] : intermediate ? [intermediate, order] : [order];
     const changedLines: { id: number; entityId: number; from: number | null; to: number }[] = [];
     for (const line of allocation!.rows) {
       const sourceLine = context.records.find(r => r.id === line.id)!;

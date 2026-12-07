@@ -349,7 +349,7 @@ export function RecordTransferDialog({
           </div>
         )}
 
-        {open && !restoreOnly && docsEnabled && (
+        {open && !restoreOnly && docsEnabled && !policyQ.data?.config?.targetIsSource && (
           <div className="px-6 pb-4 -mt-2" data-testid="transfer-document-selections">
             <div className="rounded-xl border border-slate-200 p-3 space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-slate-500"><FileText className="h-3.5 w-3.5" />{ds.transferDocs}</div>

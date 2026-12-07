@@ -104,6 +104,8 @@ export interface TransferConfig {
   lineFullStatusId?: number;
   /** Status of the created target record; the target entity's default status when absent. */
   targetStatusId?: number;
+  /** Do not create a target record; created positions are linked to the source record itself (targetEntityId must equal the source entity). */
+  targetIsSource?: boolean;
   intermediateEntityId?: number;
   intermediateSourceFieldKey?: string;
   intermediateNumberFieldKey?: string;
