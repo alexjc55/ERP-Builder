@@ -45,6 +45,7 @@ test("transfer creates linked order/items atomically, preserves original quantit
     ]);
     const [initial, partial, done] = await db.insert(entityStatusesTable).values(["initial", "partial", "done"].map((statusKey, sortOrder) =>
       ({ entityId: offer.id, statusKey, nameJson: {}, sortOrder }))).returning();
+    const [orderMeasurement] = await db.insert(entityStatusesTable).values({ entityId: order.id, statusKey: "measurement", nameJson: {} }).returning();
     const [source, sourceLine] = await db.insert(entityRecordsTable).values([
       { entityId: offer.id, valuesJson: { title: "Offer", supplementary: true }, statusId: initial.id },
       { entityId: line.id, valuesJson: { title: "Railing", qty: 10, removed_field: "historical" } },
@@ -54,6 +55,7 @@ test("transfer creates linked order/items atomically, preserves original quantit
       enabled: true, lineRelationFieldKey: "lines", labelFieldKey: "title", quantityFieldKey: "qty",
       targetEntityId: order.id, targetLineEntityId: item.id, targetQuantityFieldKey: "qty", targetParentFieldKey: "order",
       transferStatusId: done.id, partialStatusId: partial.id, headerMappings: { title: "title" }, lineMappings: { title: "title" },
+      targetStatusId: orderMeasurement.id,
     };
     const [automation] = await db.insert(entityAutomationsTable).values({
       entityId: offer.id, nameJson: { en: "Interactive transfer" }, isActive: true,
@@ -65,6 +67,7 @@ test("transfer creates linked order/items atomically, preserves original quantit
     const first = await performTransfer(req, source.id, input);
     assert.equal(first.partial, true);
     assert.equal(first.created.length, 2);
+    assert.equal(first.created.find(r => r.entityId === order.id)?.statusId, orderMeasurement.id);
     const repeat = await performTransfer(req, source.id, input);
     assert.equal(repeat.transferId, first.transferId);
     assert.equal(repeat.replay, true);

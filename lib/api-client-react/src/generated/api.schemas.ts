@@ -102,6 +102,8 @@ export interface TransferConfig {
   headerToLineMappings?: TransferConfigHeaderToLineMappings;
   linePartialStatusId?: number;
   lineFullStatusId?: number;
+  /** Status of the created target record; the target entity's default status when absent. */
+  targetStatusId?: number;
   intermediateEntityId?: number;
   intermediateSourceFieldKey?: string;
   intermediateNumberFieldKey?: string;

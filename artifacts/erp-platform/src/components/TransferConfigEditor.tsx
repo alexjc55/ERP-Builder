@@ -35,7 +35,7 @@ export type TransferDraft = {
   targetQuantityFieldKey: string; targetParentFieldKey: string;
   transferStatusId: string; partialStatusId: string;
   headerMappings: Pair[]; lineMappings: Pair[];
-  headerToLineMappings: Pair[]; linePartialStatusId: string; lineFullStatusId: string;
+  headerToLineMappings: Pair[]; linePartialStatusId: string; lineFullStatusId: string; targetStatusId: string;
   intermediateEntityId: string; intermediateSourceFieldKey: string; intermediateNumberFieldKey: string;
   targetNumberFieldKey: string; intermediateMappings: Pair[];
   fileMappings: FileMap[];
@@ -46,7 +46,7 @@ export const EMPTY_TRANSFER_DRAFT: TransferDraft = {
   lineRelationFieldKey: "", positionEntityId: "", labelFieldKey: "", quantityFieldKey: "",
   targetEntityId: "", targetLineEntityId: "", targetQuantityFieldKey: "", targetParentFieldKey: "",
   transferStatusId: "", partialStatusId: "", headerMappings: [], lineMappings: [],
-  headerToLineMappings: [], linePartialStatusId: "", lineFullStatusId: "",
+  headerToLineMappings: [], linePartialStatusId: "", lineFullStatusId: "", targetStatusId: "",
   intermediateEntityId: "", intermediateSourceFieldKey: "", intermediateNumberFieldKey: "", targetNumberFieldKey: "", intermediateMappings: [], fileMappings: [],
 };
 const toPairs = (m: Record<string, string> | undefined) => Object.entries(m ?? {}).map(([target, source]) => ({ target, source }));
@@ -65,6 +65,7 @@ export function transferDraftFromConfig(c: TransferConfig | null | undefined): T
     headerToLineMappings: toPairs(c.headerToLineMappings),
     linePartialStatusId: c.linePartialStatusId != null ? String(c.linePartialStatusId) : "",
     lineFullStatusId: c.lineFullStatusId != null ? String(c.lineFullStatusId) : "",
+    targetStatusId: c.targetStatusId != null ? String(c.targetStatusId) : "",
     intermediateEntityId: c.intermediateEntityId != null ? String(c.intermediateEntityId) : "",
     intermediateSourceFieldKey: c.intermediateSourceFieldKey ?? "", intermediateNumberFieldKey: c.intermediateNumberFieldKey ?? "",
     targetNumberFieldKey: c.targetNumberFieldKey ?? "", intermediateMappings: toPairs(c.intermediateMappings),
@@ -84,6 +85,7 @@ export function transferConfigFromDraft(draft: TransferDraft, enabled: boolean):
   if (Object.keys(h2l).length) optional.headerToLineMappings = h2l;
   if (draft.linePartialStatusId) optional.linePartialStatusId = Number(draft.linePartialStatusId);
   if (draft.lineFullStatusId) optional.lineFullStatusId = Number(draft.lineFullStatusId);
+  if (draft.targetStatusId) optional.targetStatusId = Number(draft.targetStatusId);
   if (draft.intermediateEntityId) {
     optional.intermediateEntityId = Number(draft.intermediateEntityId);
     optional.intermediateSourceFieldKey = draft.intermediateSourceFieldKey;
@@ -161,6 +163,7 @@ export function TransferConfigEditor({ entityId, value: draft, onChange, touched
 
   const intId = Number(draft.intermediateEntityId) || 0;
   const intFields = useListEntityFields(intId, { query: { enabled: on && !!intId, queryKey: getListEntityFieldsQueryKey(intId) } }).data ?? [];
+  const tgtStatuses = useListEntityStatuses(tgtId, { query: { enabled: on && !!tgtId, queryKey: getListEntityStatusesQueryKey(tgtId) } }).data ?? [];
   const posStatuses = useListEntityStatuses(posId, { query: { enabled: on && !!posId, queryKey: getListEntityStatusesQueryKey(posId) } }).data ?? [];
 
   const fs = lang === "en"
@@ -271,10 +274,11 @@ export function TransferConfigEditor({ entityId, value: draft, onChange, touched
             </section>
 
             <section className="grid gap-3 sm:grid-cols-2 rounded-xl border border-slate-200 p-3">
-              {pick(s.targetEntity, draft.targetEntityId, v => setDraft(d => ({ ...d, targetEntityId: v, headerMappings: [], fileMappings: [], targetParentFieldKey: "", targetNumberFieldKey: "" })), entityOpts, "select-target-entity")}
+              {pick(s.targetEntity, draft.targetEntityId, v => setDraft(d => ({ ...d, targetEntityId: v, targetStatusId: "", headerMappings: [], fileMappings: [], targetParentFieldKey: "", targetNumberFieldKey: "" })), entityOpts, "select-target-entity")}
               {pick(s.targetLineEntity, draft.targetLineEntityId, v => setDraft(d => ({ ...d, targetLineEntityId: v, lineMappings: [], headerToLineMappings: [], targetParentFieldKey: "", targetQuantityFieldKey: "" })), entityOpts, "select-target-line-entity")}
               {pick(s.targetParent, draft.targetParentFieldKey, v => set("targetParentFieldKey", v), fieldOpts(tgtLineFields, f => f.fieldType === "relation"), "select-target-parent", !tgtLineId)}
               {pick(s.targetQuantity, draft.targetQuantityFieldKey, v => set("targetQuantityFieldKey", v), fieldOpts(tgtLineFields, numeric), "select-target-quantity", !tgtLineId)}
+              {optPick(s.targetStatus, draft.targetStatusId, v => set("targetStatusId", v), tgtStatuses.map(st => ({ value: String(st.id), label: ml(st.nameJson) })), "select-target-status", !tgtId)}
             </section>
 
             <section className="grid gap-4 sm:grid-cols-2">

@@ -5468,6 +5468,9 @@ components:
         headerToLineMappings: { type: object, additionalProperties: { type: string } }
         linePartialStatusId: { type: integer }
         lineFullStatusId: { type: integer }
+        targetStatusId:
+          type: integer
+          description: Status of the created target record; the target entity's default status when absent.
         intermediateEntityId: { type: integer }
         intermediateSourceFieldKey: { type: string }
         intermediateNumberFieldKey: { type: string }

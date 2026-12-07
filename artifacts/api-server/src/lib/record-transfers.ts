@@ -115,6 +115,10 @@ export async function transferDefinition(entityId: number, config: TransferConfi
   if (config.targetNumberFieldKey && config.targetNumberFieldKey in config.headerMappings)
     fail(422, "Target number is assigned from the intermediate document");
   if (config.transferStatusId === config.partialStatusId) fail(422, "Partial and full statuses must differ");
+  if (config.targetStatusId != null) {
+    const [ts] = await reader.select().from(entityStatusesTable).where(and(eq(entityStatusesTable.id, config.targetStatusId), eq(entityStatusesTable.entityId, config.targetEntityId)));
+    if (!ts || ts.isArchiveTrigger) fail(422, "Choose a non-archiving status of the target entity");
+  }
   const statuses = await reader.select().from(entityStatusesTable).where(and(
     eq(entityStatusesTable.entityId, entityId),
     inArray(entityStatusesTable.id, [config.transferStatusId, config.partialStatusId]),
@@ -239,7 +243,7 @@ async function mappedInput(tx: Tx, req: Request, source: typeof entityRecordsTab
 
 async function createTarget(tx: Tx, req: Request, entityId: number, fields: EntityField[],
   input: Awaited<ReturnType<typeof mappedInput>>, perms: Awaited<ReturnType<typeof transferContext>>["access"]["perms"], drive: boolean,
-  authorizedFileCopies: Set<string> = new Set()) {
+  authorizedFileCopies: Set<string> = new Set(), initialStatusId?: number) {
   if (!canRecord(perms, entityId, "create")) fail(403, "No permission to create the target record");
   const roles = await getUserRoleIds(req);
   const rp = await effectiveRecordPerm(req, perms, entityId);
@@ -272,7 +276,7 @@ async function createTarget(tx: Tx, req: Request, entityId: number, fields: Enti
   if (duplicate) fail(409, duplicate);
   const mapped = mappedStatusForChangedValues(fields, undefined, values);
   if ("error" in mapped) fail(422, mapped.error);
-  const statusId = ("statusId" in mapped ? mapped.statusId : undefined) ?? await defaultStatusId(entityId);
+  const statusId = ("statusId" in mapped ? mapped.statusId : undefined) ?? initialStatusId ?? await defaultStatusId(entityId);
   if (statusId != null) {
     const [valid] = await tx.select().from(entityStatusesTable).where(and(eq(entityStatusesTable.id, statusId), eq(entityStatusesTable.entityId, entityId)));
     if (!valid) fail(422, "Invalid target status");
@@ -382,7 +386,7 @@ export async function performTransfer(req: Request, recordId: number, body: {
       orderInput.values[key] = file;
     }
     const order = await createTarget(tx, req, config.targetEntityId, definition.headerFields, orderInput, access.perms, drive,
-      new Set([...Object.keys(config.fileMappings??{}),...Object.keys(selectedFiles)]));
+      new Set([...Object.keys(config.fileMappings??{}),...Object.keys(selectedFiles)]), config.targetStatusId);
     const [receipt] = await tx.insert(recordTransfersTable).values({
       requestKey: body.requestKey, documentSelections: body.documentSelections ?? {}, fileSelections: body.fileSelections??{}, sourceRecordId: recordId, targetRecordId: order.id, intermediateRecordId: intermediate?.id, actorId: req.user!.userId,
     }).returning();
