@@ -44,12 +44,16 @@ router.get("/records/:id/transfer-preview", requireAuth, async (req, res) => {
     const value = (access.record.valuesJson as Record<string, unknown>)[field.fieldKey];
     return typeof value === "string" || typeof value === "number" ? String(value) : null;
   }
-  const sourceNumber = await visibleNumber(context.access);
+  // When positions stay on the source record, its business number is the label
+  // the created positions show for their parent link.
+  const ownKey = context.config.targetIsSource ? context.definition.itemFields
+    .find(f => f.fieldKey === context.config.targetParentFieldKey)?.relationConfigJson?.relatedFieldKey : undefined;
+  const sourceNumber = await visibleNumber(context.access, ownKey ?? undefined);
   const transfers = [];
   for (const receipt of receipts) {
     const target = await activityAccess(req, context.config.targetEntityId, receipt.targetRecordId);
     if (target) transfers.push({ id: receipt.id, targetRecordId: target.record.id,
-      targetNumber: await visibleNumber(target, context.config.targetNumberFieldKey),
+      targetNumber: await visibleNumber(target, context.config.targetNumberFieldKey ?? ownKey ?? undefined),
       targetEntityId: target.entity.id, createdAt: receipt.createdAt.toISOString() });
   }
   const fileChoices=(await transferFiles(req,recordId,context.config,db,false,context.access.pageId??undefined)).map(g=>({...g,choices:g.choices.map(({key,name})=>({key,name}))}));
@@ -67,7 +71,8 @@ router.get("/records/:id/transfer-progress", requireAuth, async (req, res) => {
   if (!access) { res.status(404).json({ error: "Record not found" }); return; }
   const [policy] = await db.select().from(policies).where(eq(policies.entityId, record.entityId));
   const config = policy?.config as Parameters<typeof transferDefinition>[1] | undefined;
-  if (!config?.enabled) { res.json(empty); return; }
+  // Whole-only transfers have no transferred/remaining split to show.
+  if (!config?.enabled || config.wholeTransfer) { res.json(empty); return; }
   let definition: Awaited<ReturnType<typeof transferDefinition>>;
   try { definition = await transferDefinition(record.entityId, config); }
   catch (error) { if (error instanceof TransferError) { res.json(empty); return; } throw error; }

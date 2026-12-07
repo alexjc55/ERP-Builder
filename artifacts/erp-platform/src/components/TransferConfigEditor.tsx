@@ -36,7 +36,7 @@ export type TransferDraft = {
   transferStatusId: string; partialStatusId: string;
   headerMappings: Pair[]; lineMappings: Pair[];
   headerToLineMappings: Pair[]; linePartialStatusId: string; lineFullStatusId: string; targetStatusId: string;
-  targetIsSource: boolean;
+  targetIsSource: boolean; wholeTransfer: boolean;
   intermediateEntityId: string; intermediateSourceFieldKey: string; intermediateNumberFieldKey: string;
   targetNumberFieldKey: string; intermediateMappings: Pair[];
   fileMappings: FileMap[];
@@ -47,7 +47,7 @@ export const EMPTY_TRANSFER_DRAFT: TransferDraft = {
   lineRelationFieldKey: "", positionEntityId: "", labelFieldKey: "", quantityFieldKey: "",
   targetEntityId: "", targetLineEntityId: "", targetQuantityFieldKey: "", targetParentFieldKey: "",
   transferStatusId: "", partialStatusId: "", headerMappings: [], lineMappings: [],
-  headerToLineMappings: [], linePartialStatusId: "", lineFullStatusId: "", targetStatusId: "", targetIsSource: false,
+  headerToLineMappings: [], linePartialStatusId: "", lineFullStatusId: "", targetStatusId: "", targetIsSource: false, wholeTransfer: false,
   intermediateEntityId: "", intermediateSourceFieldKey: "", intermediateNumberFieldKey: "", targetNumberFieldKey: "", intermediateMappings: [], fileMappings: [],
 };
 const toPairs = (m: Record<string, string> | undefined) => Object.entries(m ?? {}).map(([target, source]) => ({ target, source }));
@@ -68,6 +68,7 @@ export function transferDraftFromConfig(c: TransferConfig | null | undefined): T
     lineFullStatusId: c.lineFullStatusId != null ? String(c.lineFullStatusId) : "",
     targetStatusId: c.targetStatusId != null ? String(c.targetStatusId) : "",
     targetIsSource: c.targetIsSource === true,
+    wholeTransfer: c.wholeTransfer === true,
     intermediateEntityId: c.intermediateEntityId != null ? String(c.intermediateEntityId) : "",
     intermediateSourceFieldKey: c.intermediateSourceFieldKey ?? "", intermediateNumberFieldKey: c.intermediateNumberFieldKey ?? "",
     targetNumberFieldKey: c.targetNumberFieldKey ?? "", intermediateMappings: toPairs(c.intermediateMappings),
@@ -78,7 +79,7 @@ export function transferDraftFromConfig(c: TransferConfig | null | undefined): T
 /** Build a TransferConfig, or null when required/partial values make it invalid. `enabled` comes from the owner (rule active flag). */
 export function transferConfigFromDraft(draft: TransferDraft, enabled: boolean): TransferConfig | null {
   const req = [draft.lineRelationFieldKey, draft.labelFieldKey, draft.quantityFieldKey, draft.targetEntityId,
-    draft.targetLineEntityId, draft.targetQuantityFieldKey, draft.targetParentFieldKey, draft.transferStatusId, draft.partialStatusId];
+    draft.targetLineEntityId, draft.targetQuantityFieldKey, draft.targetParentFieldKey, draft.transferStatusId, draft.wholeTransfer ? "x" : draft.partialStatusId];
   if (req.some(v => !v)) return null;
   const inter = [draft.intermediateSourceFieldKey, draft.intermediateNumberFieldKey];
   if (draft.intermediateEntityId && inter.some(v => !v)) return null;
@@ -87,6 +88,8 @@ export function transferConfigFromDraft(draft: TransferDraft, enabled: boolean):
   if (Object.keys(h2l).length) optional.headerToLineMappings = h2l;
   if (draft.linePartialStatusId) optional.linePartialStatusId = Number(draft.linePartialStatusId);
   if (draft.lineFullStatusId) optional.lineFullStatusId = Number(draft.lineFullStatusId);
+  if (draft.wholeTransfer) optional.wholeTransfer = true;
+  else optional.partialStatusId = Number(draft.partialStatusId);
   if (draft.targetIsSource) optional.targetIsSource = true;
   else if (draft.targetStatusId) optional.targetStatusId = Number(draft.targetStatusId);
   if (draft.intermediateEntityId && !draft.targetIsSource) {
@@ -108,7 +111,7 @@ export function transferConfigFromDraft(draft: TransferDraft, enabled: boolean):
     lineRelationFieldKey: draft.lineRelationFieldKey, labelFieldKey: draft.labelFieldKey, quantityFieldKey: draft.quantityFieldKey,
     targetEntityId: Number(draft.targetEntityId), targetLineEntityId: Number(draft.targetLineEntityId),
     targetQuantityFieldKey: draft.targetQuantityFieldKey, targetParentFieldKey: draft.targetParentFieldKey,
-    transferStatusId: Number(draft.transferStatusId), partialStatusId: Number(draft.partialStatusId),
+    transferStatusId: Number(draft.transferStatusId),
     headerMappings: draft.targetIsSource ? {} : fromPairs(draft.headerMappings), lineMappings: fromPairs(draft.lineMappings),
   };
 }
@@ -261,7 +264,13 @@ export function TransferConfigEditor({ entityId, value: draft, onChange, touched
           <div className="space-y-5 py-1" data-testid="transfer-config-editor">
             <section className="grid gap-3 sm:grid-cols-2">
               {pick(s.transferStatus, draft.transferStatusId, v => set("transferStatusId", v), statusOpts, "select-transfer-status")}
-              {pick(s.partialStatus, draft.partialStatusId, v => set("partialStatusId", v), statusOpts, "select-partial-status")}
+              {!draft.wholeTransfer && pick(s.partialStatus, draft.partialStatusId, v => set("partialStatusId", v), statusOpts, "select-partial-status")}
+              <label className="sm:col-span-2 flex items-start gap-2 text-sm text-slate-700 cursor-pointer">
+                <Checkbox className="mt-0.5" checked={draft.wholeTransfer} data-testid="checkbox-whole-transfer"
+                  onCheckedChange={v => setDraft(d => ({ ...d, wholeTransfer: v === true, partialStatusId: v === true ? "" : d.partialStatusId,
+                    linePartialStatusId: v === true ? "" : d.linePartialStatusId }))} />
+                <span>{s.wholeTransfer}<span className="block text-xs text-slate-500">{s.wholeTransferHint}</span></span>
+              </label>
             </section>
 
             <section className="grid gap-3 sm:grid-cols-2 rounded-xl border border-slate-200 p-3">

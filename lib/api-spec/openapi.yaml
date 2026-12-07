@@ -5451,7 +5451,7 @@ components:
         documents: {type: array, items: {$ref: "#/components/schemas/ProjectDocument"}}
     TransferConfig:
       type: object
-      required: [enabled, lineRelationFieldKey, labelFieldKey, quantityFieldKey, targetEntityId, targetLineEntityId, targetQuantityFieldKey, targetParentFieldKey, transferStatusId, partialStatusId, headerMappings, lineMappings]
+      required: [enabled, lineRelationFieldKey, labelFieldKey, quantityFieldKey, targetEntityId, targetLineEntityId, targetQuantityFieldKey, targetParentFieldKey, transferStatusId, headerMappings, lineMappings]
       properties:
         enabled: { type: boolean }
         lineRelationFieldKey: { type: string }
@@ -5471,6 +5471,9 @@ components:
         targetStatusId:
           type: integer
           description: Status of the created target record; the target entity's default status when absent.
+        wholeTransfer:
+          type: boolean
+          description: Positions are transferred only completely, all at once; no partial status, quantity choice or transferred/remaining progress.
         targetIsSource:
           type: boolean
           description: Do not create a target record; created positions are linked to the source record itself (targetEntityId must equal the source entity).

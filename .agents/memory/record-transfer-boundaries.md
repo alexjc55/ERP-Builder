@@ -61,4 +61,4 @@ The КП split into orders happens when the card moves to «Замер», not wh
 
 **Why:** approved order contents must not change when the КП is edited later, and ERP items must stay self-contained (production VPS has no CRM).
 
-**How to apply:** order positions are a CRM-side copy, not a link to КП lines; catalog-template lookups on positions must be read-only (no writeThrough). Partial production transfers use a separate order status «Частично передано в производство». Measurers can still edit position quantities (only the already-transferred amount is a floor); a separate measured-quantity field was not built — ask before adding one.
+**How to apply:** order positions are a CRM-side copy, not a link to КП lines; catalog-template lookups on positions must be read-only (no writeThrough). Orders go to production ONLY as a whole (user, Dec 2026): whole-only transfer mode — no partial status, no quantity choice, no transferred/remaining columns in the order card. Measurers can still edit position quantities (only the already-transferred amount is a floor); a separate measured-quantity field was not built — ask before adding one.

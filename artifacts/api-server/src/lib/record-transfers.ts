@@ -120,6 +120,8 @@ export async function transferDefinition(entityId: number, config: TransferConfi
     fail(422, "Intermediate source is assigned by the transfer operation");
   if (config.targetNumberFieldKey && config.targetNumberFieldKey in config.headerMappings)
     fail(422, "Target number is assigned from the intermediate document");
+  const whole = config.wholeTransfer === true;
+  if (!whole && config.partialStatusId == null) fail(422, "Choose the partial transfer status");
   if (config.transferStatusId === config.partialStatusId) fail(422, "Partial and full statuses must differ");
   if (config.targetStatusId != null) {
     const [ts] = await reader.select().from(entityStatusesTable).where(and(eq(entityStatusesTable.id, config.targetStatusId), eq(entityStatusesTable.entityId, config.targetEntityId)));
@@ -127,9 +129,9 @@ export async function transferDefinition(entityId: number, config: TransferConfi
   }
   const statuses = await reader.select().from(entityStatusesTable).where(and(
     eq(entityStatusesTable.entityId, entityId),
-    inArray(entityStatusesTable.id, [config.transferStatusId, config.partialStatusId]),
+    inArray(entityStatusesTable.id, whole ? [config.transferStatusId] : [config.transferStatusId, config.partialStatusId!]),
   ));
-  if (statuses.length !== 2 || statuses.some(s => s.isArchiveTrigger)) fail(422, "Choose two non-archiving source statuses");
+  if (statuses.length !== (whole ? 1 : 2) || statuses.some(s => s.isArchiveTrigger)) fail(422, "Choose non-archiving source statuses");
   return { sourceFields, lineFields, headerFields, itemFields, intermediateFields, relationField: relationField!, relation, sourceSide, lineEntityId };
 }
 
@@ -334,7 +336,8 @@ export async function performTransfer(req: Request, recordId: number, body: {
     let allocation: ReturnType<typeof allocateQuantities>;
     try { allocation = body.restoreStatusOnly ? {partial:false,rows:[]} : allocateQuantities(context.lines.map(l => ({ id: l.id, total: l.quantity, allocated: l.allocated })), body.lines); }
     catch (e) { fail(422, (e as Error).message); }
-    const targetStatusId = allocation!.partial ? config.partialStatusId : config.transferStatusId;
+    if (config.wholeTransfer && allocation!.partial) fail(422, "All positions must be transferred completely at once");
+    const targetStatusId = allocation!.partial ? config.partialStatusId! : config.transferStatusId;
     if (effectiveStatusVisibility(access.perms, record.entityId).hiddenStatusIds.includes(targetStatusId)
       || !await pageStatusChangeAllowed(record.entityId, body.pageId, targetStatusId)) fail(403, "Target status is unavailable");
     // Authorize the requested production transition even when outcome is partial.

@@ -77,7 +77,22 @@ test("transfer can attach created items to the source record without creating a 
     assert.equal(last.partial, false);
     assert.equal(last.source.statusId, production.id);
     assert.equal((await db.select().from(recordTransfersTable)).length, 2);
-    // Settings that only make sense for a created target record are rejected.
+    // Whole-only mode: no partial status, every position must go completely.
+    const { partialStatusId: _p, ...wholeCfg } = base;
+    await db.update(entityAutomationsTable).set({ actionsJson: [{ type: "transfer_records", transferConfig: { ...wholeCfg, wholeTransfer: true } }] });
+    const [o3, l3] = await db.insert(entityRecordsTable).values([
+      { entityId: order.id, valuesJson: { title: "O3" }, statusId: measure.id },
+      { entityId: position.id, valuesJson: { name: "Gate", qty: 3, price: 5 } },
+    ]).returning();
+    await db.insert(recordLinksTable).values({ relationId: posRel.id, relationType: "many_to_one", sourceRecordId: l3.id, targetRecordId: o3.id });
+    const w = await transferContext(req, o3.id);
+    await assert.rejects(performTransfer(req, o3.id, { requestKey: "whole-partial-0001", expectedVersion: w.record.version, policyRevision: w.policy.revision,
+      lines: [{ id: l3.id, quantity: 1 }] }), /completely/);
+    const done = await performTransfer(req, o3.id, { requestKey: "whole-full-00001", expectedVersion: w.record.version, policyRevision: w.policy.revision,
+      lines: [{ id: l3.id, quantity: 3 }] });
+    assert.equal(done.partial, false);
+    assert.equal(done.source.statusId, production.id);
+        // Settings that only make sense for a created target record are rejected.
     await db.delete(entityAutomationsTable);
     const [o2] = await db.insert(entityRecordsTable).values({ entityId: order.id, valuesJson: { title: "O2" }, statusId: measure.id }).returning();
     await db.insert(entityAutomationsTable).values({ entityId: order.id, nameJson: {}, isActive: true,

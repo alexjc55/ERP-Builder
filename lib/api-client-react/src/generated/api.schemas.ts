@@ -96,7 +96,7 @@ export interface TransferConfig {
   targetQuantityFieldKey: string;
   targetParentFieldKey: string;
   transferStatusId: number;
-  partialStatusId: number;
+  partialStatusId?: number;
   headerMappings: TransferConfigHeaderMappings;
   lineMappings: TransferConfigLineMappings;
   headerToLineMappings?: TransferConfigHeaderToLineMappings;
@@ -104,6 +104,8 @@ export interface TransferConfig {
   lineFullStatusId?: number;
   /** Status of the created target record; the target entity's default status when absent. */
   targetStatusId?: number;
+  /** Positions are transferred only completely, all at once; no partial status, quantity choice or transferred/remaining progress. */
+  wholeTransfer?: boolean;
   /** Do not create a target record; created positions are linked to the source record itself (targetEntityId must equal the source entity). */
   targetIsSource?: boolean;
   intermediateEntityId?: number;

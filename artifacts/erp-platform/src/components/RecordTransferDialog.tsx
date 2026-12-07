@@ -119,11 +119,12 @@ export function RecordTransferDialog({
   const restoreText=lang==="en"?"Restore transferred status":lang==="he"?"שחזור סטטוס ההעברה":"Вернуть статус передачи";
   const restoreHint=lang==="en"?"All positions were already transferred. Only the status will be restored; no orders, items or documents will be created.":lang==="he"?"כל הפריטים כבר הועברו. רק הסטטוס ישוחזר, ללא יצירת הזמנות, פריטים או מסמכים.":"Все позиции уже переданы. Будет восстановлен только статус — без повторного создания заказов, изделий и документов.";
   const open_ = lines.filter(l => l.remaining > 0);
-  const payloadLines = useMemo(() => lines
+  const whole = policyQ.data?.config?.wholeTransfer === true;
+  const payloadLines = useMemo(() => whole ? lines.filter(l => l.remaining > 0).map(l => ({ id: l.id, quantity: l.remaining })) : lines
     .filter(l => draft[l.id]?.on && l.remaining > 0)
     .map(l => ({ id: l.id, quantity: Number(draft[l.id].qty) }))
-    .filter(l => Number.isFinite(l.quantity) && l.quantity > 0), [lines, draft]);
-  const invalidQty = lines.some(l => {
+    .filter(l => Number.isFinite(l.quantity) && l.quantity > 0), [lines, draft, whole]);
+  const invalidQty = !whole && lines.some(l => {
     const d = draft[l.id];
     if (!d?.on || l.remaining <= 0) return false;
     const q = Number(d.qty);
@@ -214,7 +215,7 @@ export function RecordTransferDialog({
               {s.dialogTitle}
               {recordLabel && !/^#\d+$/.test(recordLabel.trim()) && <span className="text-slate-400 font-normal truncate">· {recordLabel}</span>}
             </DialogTitle>
-            <DialogDescription>{s.dialogDesc}</DialogDescription>
+            <DialogDescription>{whole ? s.dialogDescWhole : s.dialogDesc}</DialogDescription>
           </DialogHeader>
           {data && (
             <div className="mt-3 text-sm text-slate-700" data-testid="transfer-source-number">
@@ -245,22 +246,23 @@ export function RecordTransferDialog({
               <div className="flex items-center justify-between gap-2">
                 {open_.length === 0
                   ? <span className="inline-flex items-center gap-1.5 text-sm text-emerald-700"><PackageCheck className="h-4 w-4 shrink-0" />{restoreOnly ? restoreHint : s.nothingLeft}</span>
+                  : whole ? <span className="text-sm text-slate-600" data-testid="text-whole-transfer">{s.wholeNote}</span>
                   : <span className="text-xs text-slate-500">{payloadLines.length} / {open_.length}</span>}
-                <div className="flex gap-1.5">
+                {!whole && <div className="flex gap-1.5">
                   <Button size="sm" variant="outline" onClick={fillAll} disabled={busy || open_.length === 0} data-testid="button-transfer-all-remaining">{s.allRemaining}</Button>
                   <Button size="sm" variant="ghost" onClick={clearAll} disabled={busy} data-testid="button-transfer-clear">{s.clear}</Button>
-                </div>
+                </div>}
               </div>
               <div className="rounded-xl border border-slate-200 overflow-hidden">
                 <table className="w-full text-sm">
                   <thead className="bg-slate-50 text-slate-500 text-xs">
                     <tr>
-                      <th className="w-10 px-3 py-2" />
+                      {!whole && <th className="w-10 px-3 py-2" />}
                       <th className="px-3 py-2 text-start font-medium">{s.position}</th>
                       <th className="px-3 py-2 text-end font-medium">{s.quantity}</th>
-                      <th className="px-3 py-2 text-end font-medium">{s.allocated}</th>
+                      {!whole && <><th className="px-3 py-2 text-end font-medium">{s.allocated}</th>
                       <th className="px-3 py-2 text-end font-medium">{s.remaining}</th>
-                      <th className="px-3 py-2 text-end font-medium w-32">{s.toTransfer}</th>
+                      <th className="px-3 py-2 text-end font-medium w-32">{s.toTransfer}</th></>}
                     </tr>
                   </thead>
                   <tbody>
@@ -270,6 +272,12 @@ export function RecordTransferDialog({
                       const q = Number(d?.qty);
                       const bad = !!d?.on && !done && (!Number.isFinite(q) || q <= 0 || q > l.remaining);
                       const pct = l.quantity > 0 ? Math.min(100, (l.allocated / l.quantity) * 100) : 0;
+                      if (whole) return (
+                        <tr key={l.id} className={`border-t border-slate-100 ${done ? "text-slate-400" : ""}`} data-testid={`row-transfer-line-${l.id}`}>
+                          <td className="px-3 py-2"><div className="truncate max-w-[360px]">{l.label || `#${l.id}`}</div></td>
+                          <td className="px-3 py-2 text-end font-mono tabular-nums">{fmt(l.quantity)}</td>
+                        </tr>
+                      );
                       return (
                         <tr key={l.id} className={`border-t border-slate-100 ${done ? "text-slate-400" : ""}`} data-testid={`row-transfer-line-${l.id}`}>
                           <td className="px-3 py-2 text-center">
