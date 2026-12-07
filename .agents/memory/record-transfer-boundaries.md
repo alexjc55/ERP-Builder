@@ -54,3 +54,5 @@ The КП split into orders happens when the card moves to «Замер», not wh
 **Why:** with a КП-based board, a partial transfer left the «Замер» column empty — the measurer had nothing to work with (user chose the order board).
 
 **How to apply:** required documents for design/production live on the order stages, not on КП statuses. Order stages have no default so production-created orders stay status-less.
+
+**Order card on the measurement board (Dec 2026):** the user wants the order card there to show the transferred items WITHOUT any prices, no «Стоимость и НДС» block, plus Документы, Подготовка к производству and Работа с клиентом (kept "just in case", mainly for task history). Done as a page-level card for the board, not by changing the general ERP order card.
