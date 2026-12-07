@@ -29,4 +29,9 @@ export interface RecordUpdate {
      * @nullable
      */
   baseStatusId?: number | null;
+  /**
+     * Document types the user explicitly chose to continue without when entering a status with required documents (only types the status allows to skip).
+     * @maxItems 20
+     */
+  skipDocumentTypeIds?: string[];
 }

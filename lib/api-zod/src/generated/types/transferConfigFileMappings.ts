@@ -11,4 +11,6 @@ export type TransferConfigFileMappings = {[key: string]: {
   typeId: string;
   /** @maxItems 10 */
   additionalFieldKeys?: string[];
+  /** Not required at this transfer even when the target file field is required. */
+  optional?: boolean;
 }};

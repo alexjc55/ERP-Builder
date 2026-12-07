@@ -24,6 +24,8 @@ export const AUDIT_STATUS = "__status__";
 export const AUDIT_ARCHIVED = "__archived__";
 export const AUDIT_CREATED = "__created__";
 export const AUDIT_DELETED = "__deleted__";
+/** Status entered without some required documents (newValue = their names). */
+export const AUDIT_DOCUMENTS_SKIPPED = "__documents_skipped__";
 
 /** Stringify any value for storage in the audit log's text columns. */
 export function auditStr(value: unknown): string | null {

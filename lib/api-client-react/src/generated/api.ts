@@ -231,6 +231,8 @@ import type {
   SecuritySummary,
   SelectOptionUsage,
   Status,
+  StatusDocumentsCheck,
+  StatusDocumentsCheckInput,
   StatusInput,
   StatusUpdate,
   StatusesReorderInput,
@@ -13439,6 +13441,78 @@ export const useDeleteRecord = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getDeleteRecordMutationOptions(options));
+    }
+
+export const getCheckRecordStatusDocumentsUrl = (id: number,) => {
+
+
+
+
+  return `/api/records/${id}/status-documents`
+}
+
+/**
+ * @summary Which documents a status requires and how many of each the record has
+ */
+export const checkRecordStatusDocuments = async (id: number,
+    statusDocumentsCheckInput: StatusDocumentsCheckInput, options?: RequestInit): Promise<StatusDocumentsCheck> => {
+
+  return customFetch<StatusDocumentsCheck>(getCheckRecordStatusDocumentsUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      statusDocumentsCheckInput,)
+  }
+);}
+
+
+
+
+export const getCheckRecordStatusDocumentsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkRecordStatusDocuments>>, TError,{id: number;data: BodyType<StatusDocumentsCheckInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkRecordStatusDocuments>>, TError,{id: number;data: BodyType<StatusDocumentsCheckInput>}, TContext> => {
+
+const mutationKey = ['checkRecordStatusDocuments'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkRecordStatusDocuments>>, {id: number;data: BodyType<StatusDocumentsCheckInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  checkRecordStatusDocuments(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckRecordStatusDocumentsMutationResult = NonNullable<Awaited<ReturnType<typeof checkRecordStatusDocuments>>>
+    export type CheckRecordStatusDocumentsMutationBody = BodyType<StatusDocumentsCheckInput>
+    export type CheckRecordStatusDocumentsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Which documents a status requires and how many of each the record has
+ */
+export const useCheckRecordStatusDocuments = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkRecordStatusDocuments>>, TError,{id: number;data: BodyType<StatusDocumentsCheckInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof checkRecordStatusDocuments>>,
+        TError,
+        {id: number;data: BodyType<StatusDocumentsCheckInput>},
+        TContext
+      > => {
+      return useMutation(getCheckRecordStatusDocumentsMutationOptions(options));
     }
 
 export const getArchiveRecordUrl = (id: number,) => {

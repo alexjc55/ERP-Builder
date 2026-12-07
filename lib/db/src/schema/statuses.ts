@@ -21,6 +21,11 @@ export const entityStatusesTable = pgTable(
     hideByDefault: boolean("hide_by_default").notNull().default(false),
     isArchiveTrigger: boolean("is_archive_trigger").notNull().default(false),
     archiveAfterDays: integer("archive_after_days").notNull().default(0),
+    /** Documents that must exist (by document type) before a record enters this status. */
+    requiredDocumentsJson: jsonb("required_documents_json")
+      .$type<{ typeId: string; fieldKeys: string[]; allowSkip?: boolean }[]>()
+      .notNull()
+      .default([]),
     sortOrder: integer("sort_order").notNull().default(0),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

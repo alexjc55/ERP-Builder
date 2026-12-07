@@ -7,6 +7,7 @@
  */
 import type { MultilingualText } from './multilingualText';
 import type { StatusDisplayTagsItem } from './statusDisplayTagsItem';
+import type { StatusDocumentRequirement } from './statusDocumentRequirement';
 
 export interface Status {
   id: number;
@@ -26,6 +27,8 @@ export interface Status {
   hideByDefault: boolean;
   isArchiveTrigger: boolean;
   archiveAfterDays: number;
+  /** @maxItems 20 */
+  requiredDocumentsJson: StatusDocumentRequirement[];
   sortOrder: number;
   isActive: boolean;
   createdAt: Date;

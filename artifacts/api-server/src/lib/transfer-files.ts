@@ -28,7 +28,7 @@ export async function transferFiles(req:Request,recordId:number,config:ApiTypes.
     if(mapping.additionalFieldKeys?.length) {
       const all:FileGroup[]=[];
       for(const fieldKey of new Set([mapping.fieldKey,...mapping.additionalFieldKeys])) {
-        const [group]=await transferFiles(req,recordId,{...config,fileMappings:{[targetFieldKey]:{fieldKey,typeId:mapping.typeId}}},reader,lock,pageId);
+        const [group]=await transferFiles(req,recordId,{...config,fileMappings:{[targetFieldKey]:{fieldKey,typeId:mapping.typeId,optional:mapping.optional}}},reader,lock,pageId);
         all.push(group);
       }
       result.push({...all[0],choices:[...new Map(all.flatMap(g=>g.choices).map(c=>[c.key,c])).values()]});
@@ -54,7 +54,7 @@ export async function transferFiles(req:Request,recordId:number,config:ApiTypes.
     const choices=(Array.isArray(entries)?entries:[]).filter(e=>e && e.typeId===mapping.typeId && e.file && typeof e.file==="object").map(e=>({
       key:fileSelectionKey(resolved.record.id,resolved.field.fieldKey,e),name:String(e.file.name??mapping.typeId),file:e.file,
     }));
-    result.push({targetFieldKey,label:(target.nameJson as Record<string,string>).ru??targetFieldKey,required:target.isRequired,choices});
+    result.push({targetFieldKey,label:(target.nameJson as Record<string,string>).ru??targetFieldKey,required:target.isRequired && mapping.optional!==true,choices});
   }
   return result;
 }

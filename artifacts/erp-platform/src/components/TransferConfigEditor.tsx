@@ -25,8 +25,8 @@ import { isAutoNumberField } from "@/lib/numberingVat";
 import { transferStrings } from "@/lib/recordTransfer";
 
 type Pair = { target: string; source: string };
-type FileMap = { target: string; fieldKey: string; typeId: string; additionalFieldKeys: string[] };
-type FileMappingsCfg = Record<string, { fieldKey: string; typeId: string; additionalFieldKeys?: string[] }>;
+type FileMap = { target: string; fieldKey: string; typeId: string; additionalFieldKeys: string[]; optional: boolean };
+type FileMappingsCfg = Record<string, { fieldKey: string; typeId: string; additionalFieldKeys?: string[]; optional?: boolean }>;
 /** Editable form state of a TransferConfig (shared by every transfer settings surface). */
 export type TransferDraft = {
   lineRelationFieldKey: string; positionEntityId: string;
@@ -68,7 +68,7 @@ export function transferDraftFromConfig(c: TransferConfig | null | undefined): T
     intermediateEntityId: c.intermediateEntityId != null ? String(c.intermediateEntityId) : "",
     intermediateSourceFieldKey: c.intermediateSourceFieldKey ?? "", intermediateNumberFieldKey: c.intermediateNumberFieldKey ?? "",
     targetNumberFieldKey: c.targetNumberFieldKey ?? "", intermediateMappings: toPairs(c.intermediateMappings),
-    fileMappings: Object.entries((c as { fileMappings?: FileMappingsCfg }).fileMappings ?? {}).map(([target, m]) => ({ target, fieldKey: m.fieldKey, typeId: m.typeId, additionalFieldKeys: m.additionalFieldKeys ?? [] })),
+    fileMappings: Object.entries((c as { fileMappings?: FileMappingsCfg }).fileMappings ?? {}).map(([target, m]) => ({ target, fieldKey: m.fieldKey, typeId: m.typeId, additionalFieldKeys: m.additionalFieldKeys ?? [], optional: m.optional === true })),
   };
 }
 
@@ -95,7 +95,7 @@ export function transferConfigFromDraft(draft: TransferDraft, enabled: boolean):
   if (draft.fileMappings.some(m => (m.target || m.fieldKey || m.typeId.trim()) && !(m.target && m.fieldKey && m.typeId.trim()))) return null;
   const fmTargets = draft.fileMappings.map(m => m.target).filter(Boolean);
   if (new Set(fmTargets).size !== fmTargets.length) return null;
-  const fm: FileMappingsCfg = Object.fromEntries(draft.fileMappings.filter(m => m.target).map(m => [m.target, { fieldKey: m.fieldKey, typeId: m.typeId.trim(), ...(() => { const extra = [...new Set(m.additionalFieldKeys)].filter(k => k && k !== m.fieldKey); return extra.length ? { additionalFieldKeys: extra } : {}; })() }]));
+  const fm: FileMappingsCfg = Object.fromEntries(draft.fileMappings.filter(m => m.target).map(m => [m.target, { fieldKey: m.fieldKey, typeId: m.typeId.trim(), ...(() => { const extra = [...new Set(m.additionalFieldKeys)].filter(k => k && k !== m.fieldKey); return extra.length ? { additionalFieldKeys: extra } : {}; })(), ...(m.optional ? { optional: true } : {}) }]));
   if (Object.keys(fm).length) (optional as { fileMappings?: FileMappingsCfg }).fileMappings = fm;
   return {
     ...optional,
@@ -164,10 +164,10 @@ export function TransferConfigEditor({ entityId, value: draft, onChange, touched
   const posStatuses = useListEntityStatuses(posId, { query: { enabled: on && !!posId, queryKey: getListEntityStatusesQueryKey(posId) } }).data ?? [];
 
   const fs = lang === "en"
-    ? { title: "File mappings", hint: "Copy a document type from a source file field (or a lookup projecting files) into a target file field. For lookups, enter the type id.", targetFile: "Target file field", docType: "Document type", typeIdPlaceholder: "Type id", dupTarget: "This target field is mapped twice.", additional: "Also collect from:" }
+    ? { title: "File mappings", hint: "Copy a document type from a source file field (or a lookup projecting files) into a target file field. For lookups, enter the type id.", targetFile: "Target file field", docType: "Document type", typeIdPlaceholder: "Type id", dupTarget: "This target field is mapped twice.", additional: "Also collect from:", optional: "Not required at this transfer" }
     : lang === "he"
-    ? { title: "מיפוי קבצים", hint: "העתקת סוג מסמך משדה קבצים במקור (או שדה חיפוש המציג קבצים) לשדה קובץ ביעד. בשדה חיפוש יש להזין מזהה סוג.", targetFile: "שדה קובץ ביעד", docType: "סוג מסמך", typeIdPlaceholder: "מזהה סוג", dupTarget: "שדה היעד ממופה פעמיים.", additional: "לאסוף גם מ:" }
-    : { title: "Сопоставление файлов", hint: "Тип документа из файлового поля источника (или подстановки, показывающей файлы) копируется в файловое поле цели. Для подстановки введите id типа.", targetFile: "Файловое поле цели", docType: "Тип документа", typeIdPlaceholder: "id типа", dupTarget: "Это поле цели сопоставлено дважды.", additional: "Также собирать из:" };
+    ? { title: "מיפוי קבצים", hint: "העתקת סוג מסמך משדה קבצים במקור (או שדה חיפוש המציג קבצים) לשדה קובץ ביעד. בשדה חיפוש יש להזין מזהה סוג.", targetFile: "שדה קובץ ביעד", docType: "סוג מסמך", typeIdPlaceholder: "מזהה סוג", dupTarget: "שדה היעד ממופה פעמיים.", additional: "לאסוף גם מ:", optional: "לא חובה בהעברה זו" }
+    : { title: "Сопоставление файлов", hint: "Тип документа из файлового поля источника (или подстановки, показывающей файлы) копируется в файловое поле цели. Для подстановки введите id типа.", targetFile: "Файловое поле цели", docType: "Тип документа", typeIdPlaceholder: "id типа", dupTarget: "Это поле цели сопоставлено дважды.", additional: "Также собирать из:", optional: "Необязателен при этой передаче" };
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => onChange({ ...draft, [k]: v });
 
   const config = transferConfigFromDraft(draft, true);
@@ -290,7 +290,7 @@ export function TransferConfigEditor({ entityId, value: draft, onChange, touched
                   <p className="text-xs text-slate-500">{fs.hint}</p>
                 </div>
                 <Button type="button" size="sm" variant="ghost" className="h-7 text-sky-700 shrink-0" disabled={!tgtId}
-                  onClick={() => set("fileMappings", [...draft.fileMappings, { target: "", fieldKey: "", typeId: "", additionalFieldKeys: [] }])} data-testid="button-add-fileMappings">
+                  onClick={() => set("fileMappings", [...draft.fileMappings, { target: "", fieldKey: "", typeId: "", additionalFieldKeys: [], optional: false }])} data-testid="button-add-fileMappings">
                   <Plus className="h-3.5 w-3.5 me-1" />{s.addMapping}
                 </Button>
               </div>
@@ -340,6 +340,10 @@ export function TransferConfigEditor({ entityId, value: draft, onChange, touched
                             </div>
                           );
                         })()}
+                        <label className="sm:col-span-5 inline-flex items-center gap-1.5 ps-1 pb-1 text-xs text-slate-600 cursor-pointer">
+                          <Checkbox checked={m.optional} onCheckedChange={v => patch({ optional: v === true })} data-testid={`checkbox-fileMappings-optional-${i}`} />
+                          {fs.optional}
+                        </label>
                         {dupTarget && <p className="sm:col-span-5 text-[11px] text-red-600">{fs.dupTarget}</p>}
                       </div>
                     );

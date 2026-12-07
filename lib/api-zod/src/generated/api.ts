@@ -211,7 +211,8 @@ export const GetTransferPolicyResponse = zod.object({
   "fileMappings": zod.record(zod.string(), zod.object({
   "fieldKey": zod.string(),
   "typeId": zod.string(),
-  "additionalFieldKeys": zod.array(zod.string()).max(getTransferPolicyResponseConfigOneFileMappingsAdditionalFieldKeysMax).optional()
+  "additionalFieldKeys": zod.array(zod.string()).max(getTransferPolicyResponseConfigOneFileMappingsAdditionalFieldKeysMax).optional(),
+  "optional": zod.boolean().optional().describe('Not required at this transfer even when the target file field is required.')
 })).optional()
 }),zod.null()])
 })
@@ -253,7 +254,8 @@ export const UpdateTransferPolicyBody = zod.object({
   "fileMappings": zod.record(zod.string(), zod.object({
   "fieldKey": zod.string(),
   "typeId": zod.string(),
-  "additionalFieldKeys": zod.array(zod.string()).max(updateTransferPolicyBodyConfigOneFileMappingsAdditionalFieldKeysMax).optional()
+  "additionalFieldKeys": zod.array(zod.string()).max(updateTransferPolicyBodyConfigOneFileMappingsAdditionalFieldKeysMax).optional(),
+  "optional": zod.boolean().optional().describe('Not required at this transfer even when the target file field is required.')
 })).optional()
 }),zod.null()])
 })
@@ -290,7 +292,8 @@ export const UpdateTransferPolicyResponse = zod.object({
   "fileMappings": zod.record(zod.string(), zod.object({
   "fieldKey": zod.string(),
   "typeId": zod.string(),
-  "additionalFieldKeys": zod.array(zod.string()).max(updateTransferPolicyResponseConfigOneFileMappingsAdditionalFieldKeysMax).optional()
+  "additionalFieldKeys": zod.array(zod.string()).max(updateTransferPolicyResponseConfigOneFileMappingsAdditionalFieldKeysMax).optional(),
+  "optional": zod.boolean().optional().describe('Not required at this transfer even when the target file field is required.')
 })).optional()
 }),zod.null()])
 })
@@ -7581,6 +7584,12 @@ export const GetPageRelatedValuesBody = zod.object({
 export const getPageRelatedValuesResponseValuesItemMembersItemStatusShowTagsDefault = true;
 export const getPageRelatedValuesResponseValuesItemMembersItemStatusPrimaryTagIdDefault = null;
 export const getPageRelatedValuesResponseValuesItemMembersItemStatusHideByDefaultDefault = false;
+export const getPageRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonItemFieldKeysMax = 5;
+
+export const getPageRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonItemAllowSkipDefault = false;
+export const getPageRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonMax = 20;
+
+
 
 export const GetPageRelatedValuesResponse = zod.object({
   "columns": zod.array(zod.object({
@@ -7635,6 +7644,11 @@ export const GetPageRelatedValuesResponse = zod.object({
   "hideByDefault": zod.boolean().default(getPageRelatedValuesResponseValuesItemMembersItemStatusHideByDefaultDefault).describe('Soft display preference for tables and Kanban; independent of archival and role permissions.'),
   "isArchiveTrigger": zod.boolean(),
   "archiveAfterDays": zod.number(),
+  "requiredDocumentsJson": zod.array(zod.object({
+  "typeId": zod.string().min(1),
+  "fieldKeys": zod.array(zod.string()).min(1).max(getPageRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonItemFieldKeysMax),
+  "allowSkip": zod.boolean().default(getPageRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
+}).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(getPageRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonMax),
   "sortOrder": zod.number(),
   "isActive": zod.boolean(),
   "createdAt": zod.coerce.date(),
@@ -7667,6 +7681,12 @@ export const GetPageRelatedCandidatesBody = zod.object({
 export const getPageRelatedCandidatesResponseCandidatesItemStatusShowTagsDefault = true;
 export const getPageRelatedCandidatesResponseCandidatesItemStatusPrimaryTagIdDefault = null;
 export const getPageRelatedCandidatesResponseCandidatesItemStatusHideByDefaultDefault = false;
+export const getPageRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonItemFieldKeysMax = 5;
+
+export const getPageRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonItemAllowSkipDefault = false;
+export const getPageRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonMax = 20;
+
+
 
 export const GetPageRelatedCandidatesResponse = zod.object({
   "candidates": zod.array(zod.object({
@@ -7697,6 +7717,11 @@ export const GetPageRelatedCandidatesResponse = zod.object({
   "hideByDefault": zod.boolean().default(getPageRelatedCandidatesResponseCandidatesItemStatusHideByDefaultDefault).describe('Soft display preference for tables and Kanban; independent of archival and role permissions.'),
   "isArchiveTrigger": zod.boolean(),
   "archiveAfterDays": zod.number(),
+  "requiredDocumentsJson": zod.array(zod.object({
+  "typeId": zod.string().min(1),
+  "fieldKeys": zod.array(zod.string()).min(1).max(getPageRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonItemFieldKeysMax),
+  "allowSkip": zod.boolean().default(getPageRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
+}).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(getPageRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonMax),
   "sortOrder": zod.number(),
   "isActive": zod.boolean(),
   "createdAt": zod.coerce.date(),
@@ -7734,6 +7759,12 @@ export const SetPageRelatedLinkBody = zod.object({
 export const setPageRelatedLinkResponseMembersItemStatusShowTagsDefault = true;
 export const setPageRelatedLinkResponseMembersItemStatusPrimaryTagIdDefault = null;
 export const setPageRelatedLinkResponseMembersItemStatusHideByDefaultDefault = false;
+export const setPageRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonItemFieldKeysMax = 5;
+
+export const setPageRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonItemAllowSkipDefault = false;
+export const setPageRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonMax = 20;
+
+
 
 export const SetPageRelatedLinkResponse = zod.object({
   "linkedRecordId": zod.number().nullable().describe('The linked record id after the change (null if cleared).'),
@@ -7766,6 +7797,11 @@ export const SetPageRelatedLinkResponse = zod.object({
   "hideByDefault": zod.boolean().default(setPageRelatedLinkResponseMembersItemStatusHideByDefaultDefault).describe('Soft display preference for tables and Kanban; independent of archival and role permissions.'),
   "isArchiveTrigger": zod.boolean(),
   "archiveAfterDays": zod.number(),
+  "requiredDocumentsJson": zod.array(zod.object({
+  "typeId": zod.string().min(1),
+  "fieldKeys": zod.array(zod.string()).min(1).max(setPageRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonItemFieldKeysMax),
+  "allowSkip": zod.boolean().default(setPageRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
+}).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(setPageRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonMax),
   "sortOrder": zod.number(),
   "isActive": zod.boolean(),
   "createdAt": zod.coerce.date(),
@@ -7910,6 +7946,12 @@ export const GetEntityRelatedValuesBody = zod.object({
 export const getEntityRelatedValuesResponseValuesItemMembersItemStatusShowTagsDefault = true;
 export const getEntityRelatedValuesResponseValuesItemMembersItemStatusPrimaryTagIdDefault = null;
 export const getEntityRelatedValuesResponseValuesItemMembersItemStatusHideByDefaultDefault = false;
+export const getEntityRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonItemFieldKeysMax = 5;
+
+export const getEntityRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonItemAllowSkipDefault = false;
+export const getEntityRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonMax = 20;
+
+
 
 export const GetEntityRelatedValuesResponse = zod.object({
   "columns": zod.array(zod.object({
@@ -7964,6 +8006,11 @@ export const GetEntityRelatedValuesResponse = zod.object({
   "hideByDefault": zod.boolean().default(getEntityRelatedValuesResponseValuesItemMembersItemStatusHideByDefaultDefault).describe('Soft display preference for tables and Kanban; independent of archival and role permissions.'),
   "isArchiveTrigger": zod.boolean(),
   "archiveAfterDays": zod.number(),
+  "requiredDocumentsJson": zod.array(zod.object({
+  "typeId": zod.string().min(1),
+  "fieldKeys": zod.array(zod.string()).min(1).max(getEntityRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonItemFieldKeysMax),
+  "allowSkip": zod.boolean().default(getEntityRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
+}).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(getEntityRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonMax),
   "sortOrder": zod.number(),
   "isActive": zod.boolean(),
   "createdAt": zod.coerce.date(),
@@ -7996,6 +8043,12 @@ export const GetEntityRelatedCandidatesBody = zod.object({
 export const getEntityRelatedCandidatesResponseCandidatesItemStatusShowTagsDefault = true;
 export const getEntityRelatedCandidatesResponseCandidatesItemStatusPrimaryTagIdDefault = null;
 export const getEntityRelatedCandidatesResponseCandidatesItemStatusHideByDefaultDefault = false;
+export const getEntityRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonItemFieldKeysMax = 5;
+
+export const getEntityRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonItemAllowSkipDefault = false;
+export const getEntityRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonMax = 20;
+
+
 
 export const GetEntityRelatedCandidatesResponse = zod.object({
   "candidates": zod.array(zod.object({
@@ -8026,6 +8079,11 @@ export const GetEntityRelatedCandidatesResponse = zod.object({
   "hideByDefault": zod.boolean().default(getEntityRelatedCandidatesResponseCandidatesItemStatusHideByDefaultDefault).describe('Soft display preference for tables and Kanban; independent of archival and role permissions.'),
   "isArchiveTrigger": zod.boolean(),
   "archiveAfterDays": zod.number(),
+  "requiredDocumentsJson": zod.array(zod.object({
+  "typeId": zod.string().min(1),
+  "fieldKeys": zod.array(zod.string()).min(1).max(getEntityRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonItemFieldKeysMax),
+  "allowSkip": zod.boolean().default(getEntityRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
+}).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(getEntityRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonMax),
   "sortOrder": zod.number(),
   "isActive": zod.boolean(),
   "createdAt": zod.coerce.date(),
@@ -8063,6 +8121,12 @@ export const SetEntityRelatedLinkBody = zod.object({
 export const setEntityRelatedLinkResponseMembersItemStatusShowTagsDefault = true;
 export const setEntityRelatedLinkResponseMembersItemStatusPrimaryTagIdDefault = null;
 export const setEntityRelatedLinkResponseMembersItemStatusHideByDefaultDefault = false;
+export const setEntityRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonItemFieldKeysMax = 5;
+
+export const setEntityRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonItemAllowSkipDefault = false;
+export const setEntityRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonMax = 20;
+
+
 
 export const SetEntityRelatedLinkResponse = zod.object({
   "linkedRecordId": zod.number().nullable().describe('The linked record id after the change (null if cleared).'),
@@ -8095,6 +8159,11 @@ export const SetEntityRelatedLinkResponse = zod.object({
   "hideByDefault": zod.boolean().default(setEntityRelatedLinkResponseMembersItemStatusHideByDefaultDefault).describe('Soft display preference for tables and Kanban; independent of archival and role permissions.'),
   "isArchiveTrigger": zod.boolean(),
   "archiveAfterDays": zod.number(),
+  "requiredDocumentsJson": zod.array(zod.object({
+  "typeId": zod.string().min(1),
+  "fieldKeys": zod.array(zod.string()).min(1).max(setEntityRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonItemFieldKeysMax),
+  "allowSkip": zod.boolean().default(setEntityRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
+}).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(setEntityRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonMax),
   "sortOrder": zod.number(),
   "isActive": zod.boolean(),
   "createdAt": zod.coerce.date(),
@@ -8223,6 +8292,12 @@ export const ListEntityStatusesParams = zod.object({
 export const listEntityStatusesResponseShowTagsDefault = true;
 export const listEntityStatusesResponsePrimaryTagIdDefault = null;
 export const listEntityStatusesResponseHideByDefaultDefault = false;
+export const listEntityStatusesResponseRequiredDocumentsJsonItemFieldKeysMax = 5;
+
+export const listEntityStatusesResponseRequiredDocumentsJsonItemAllowSkipDefault = false;
+export const listEntityStatusesResponseRequiredDocumentsJsonMax = 20;
+
+
 
 export const ListEntityStatusesResponseItem = zod.object({
   "id": zod.number(),
@@ -8251,6 +8326,11 @@ export const ListEntityStatusesResponseItem = zod.object({
   "hideByDefault": zod.boolean().default(listEntityStatusesResponseHideByDefaultDefault).describe('Soft display preference for tables and Kanban; independent of archival and role permissions.'),
   "isArchiveTrigger": zod.boolean(),
   "archiveAfterDays": zod.number(),
+  "requiredDocumentsJson": zod.array(zod.object({
+  "typeId": zod.string().min(1),
+  "fieldKeys": zod.array(zod.string()).min(1).max(listEntityStatusesResponseRequiredDocumentsJsonItemFieldKeysMax),
+  "allowSkip": zod.boolean().default(listEntityStatusesResponseRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
+}).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(listEntityStatusesResponseRequiredDocumentsJsonMax),
   "sortOrder": zod.number(),
   "isActive": zod.boolean(),
   "createdAt": zod.coerce.date(),
@@ -8276,6 +8356,12 @@ export const createEntityStatusBodyIsArchiveTriggerDefault = false;
 export const createEntityStatusBodyArchiveAfterDaysDefault = 0;
 export const createEntityStatusBodyArchiveAfterDaysMin = 0;
 
+
+export const createEntityStatusBodyRequiredDocumentsJsonItemFieldKeysMax = 5;
+
+export const createEntityStatusBodyRequiredDocumentsJsonItemAllowSkipDefault = false;
+export const createEntityStatusBodyRequiredDocumentsJsonMax = 20;
+
 export const createEntityStatusBodyIsActiveDefault = true;
 
 export const CreateEntityStatusBody = zod.object({
@@ -8294,6 +8380,11 @@ export const CreateEntityStatusBody = zod.object({
   "hideByDefault": zod.boolean().default(createEntityStatusBodyHideByDefaultDefault),
   "isArchiveTrigger": zod.boolean().default(createEntityStatusBodyIsArchiveTriggerDefault),
   "archiveAfterDays": zod.number().min(createEntityStatusBodyArchiveAfterDaysMin).default(createEntityStatusBodyArchiveAfterDaysDefault),
+  "requiredDocumentsJson": zod.array(zod.object({
+  "typeId": zod.string().min(1),
+  "fieldKeys": zod.array(zod.string()).min(1).max(createEntityStatusBodyRequiredDocumentsJsonItemFieldKeysMax),
+  "allowSkip": zod.boolean().default(createEntityStatusBodyRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
+}).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(createEntityStatusBodyRequiredDocumentsJsonMax).optional(),
   "sortOrder": zod.number().optional(),
   "isActive": zod.boolean().default(createEntityStatusBodyIsActiveDefault)
 })
@@ -8309,6 +8400,12 @@ export const GetStatusParams = zod.object({
 export const getStatusResponseShowTagsDefault = true;
 export const getStatusResponsePrimaryTagIdDefault = null;
 export const getStatusResponseHideByDefaultDefault = false;
+export const getStatusResponseRequiredDocumentsJsonItemFieldKeysMax = 5;
+
+export const getStatusResponseRequiredDocumentsJsonItemAllowSkipDefault = false;
+export const getStatusResponseRequiredDocumentsJsonMax = 20;
+
+
 
 export const GetStatusResponse = zod.object({
   "id": zod.number(),
@@ -8337,6 +8434,11 @@ export const GetStatusResponse = zod.object({
   "hideByDefault": zod.boolean().default(getStatusResponseHideByDefaultDefault).describe('Soft display preference for tables and Kanban; independent of archival and role permissions.'),
   "isArchiveTrigger": zod.boolean(),
   "archiveAfterDays": zod.number(),
+  "requiredDocumentsJson": zod.array(zod.object({
+  "typeId": zod.string().min(1),
+  "fieldKeys": zod.array(zod.string()).min(1).max(getStatusResponseRequiredDocumentsJsonItemFieldKeysMax),
+  "allowSkip": zod.boolean().default(getStatusResponseRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
+}).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(getStatusResponseRequiredDocumentsJsonMax),
   "sortOrder": zod.number(),
   "isActive": zod.boolean(),
   "createdAt": zod.coerce.date(),
@@ -8352,6 +8454,12 @@ export const UpdateStatusParams = zod.object({
 })
 
 export const updateStatusBodyArchiveAfterDaysMin = 0;
+
+
+export const updateStatusBodyRequiredDocumentsJsonItemFieldKeysMax = 5;
+
+export const updateStatusBodyRequiredDocumentsJsonItemAllowSkipDefault = false;
+export const updateStatusBodyRequiredDocumentsJsonMax = 20;
 
 
 
@@ -8371,6 +8479,11 @@ export const UpdateStatusBody = zod.object({
   "hideByDefault": zod.boolean().optional().describe('Omitted value preserves the current preference.'),
   "isArchiveTrigger": zod.boolean().optional(),
   "archiveAfterDays": zod.number().min(updateStatusBodyArchiveAfterDaysMin).optional(),
+  "requiredDocumentsJson": zod.array(zod.object({
+  "typeId": zod.string().min(1),
+  "fieldKeys": zod.array(zod.string()).min(1).max(updateStatusBodyRequiredDocumentsJsonItemFieldKeysMax),
+  "allowSkip": zod.boolean().default(updateStatusBodyRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
+}).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(updateStatusBodyRequiredDocumentsJsonMax).optional(),
   "sortOrder": zod.number().optional(),
   "isActive": zod.boolean().optional()
 })
@@ -8378,6 +8491,12 @@ export const UpdateStatusBody = zod.object({
 export const updateStatusResponseShowTagsDefault = true;
 export const updateStatusResponsePrimaryTagIdDefault = null;
 export const updateStatusResponseHideByDefaultDefault = false;
+export const updateStatusResponseRequiredDocumentsJsonItemFieldKeysMax = 5;
+
+export const updateStatusResponseRequiredDocumentsJsonItemAllowSkipDefault = false;
+export const updateStatusResponseRequiredDocumentsJsonMax = 20;
+
+
 
 export const UpdateStatusResponse = zod.object({
   "id": zod.number(),
@@ -8406,6 +8525,11 @@ export const UpdateStatusResponse = zod.object({
   "hideByDefault": zod.boolean().default(updateStatusResponseHideByDefaultDefault).describe('Soft display preference for tables and Kanban; independent of archival and role permissions.'),
   "isArchiveTrigger": zod.boolean(),
   "archiveAfterDays": zod.number(),
+  "requiredDocumentsJson": zod.array(zod.object({
+  "typeId": zod.string().min(1),
+  "fieldKeys": zod.array(zod.string()).min(1).max(updateStatusResponseRequiredDocumentsJsonItemFieldKeysMax),
+  "allowSkip": zod.boolean().default(updateStatusResponseRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
+}).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(updateStatusResponseRequiredDocumentsJsonMax),
   "sortOrder": zod.number(),
   "isActive": zod.boolean(),
   "createdAt": zod.coerce.date(),
@@ -8931,7 +9055,8 @@ export const ListEntityAutomationsResponseItem = zod.object({
   "fileMappings": zod.record(zod.string(), zod.object({
   "fieldKey": zod.string(),
   "typeId": zod.string(),
-  "additionalFieldKeys": zod.array(zod.string()).max(listEntityAutomationsResponseActionsJsonItemTransferConfigFileMappingsAdditionalFieldKeysMax).optional()
+  "additionalFieldKeys": zod.array(zod.string()).max(listEntityAutomationsResponseActionsJsonItemTransferConfigFileMappingsAdditionalFieldKeysMax).optional(),
+  "optional": zod.boolean().optional().describe('Not required at this transfer even when the target file field is required.')
 })).optional()
 }).optional(),
   "label": zod.string().min(1).max(listEntityAutomationsResponseActionsJsonItemLabelMax).optional(),
@@ -9193,7 +9318,8 @@ export const CreateEntityAutomationBody = zod.object({
   "fileMappings": zod.record(zod.string(), zod.object({
   "fieldKey": zod.string(),
   "typeId": zod.string(),
-  "additionalFieldKeys": zod.array(zod.string()).max(createEntityAutomationBodyActionsJsonItemTransferConfigFileMappingsAdditionalFieldKeysMax).optional()
+  "additionalFieldKeys": zod.array(zod.string()).max(createEntityAutomationBodyActionsJsonItemTransferConfigFileMappingsAdditionalFieldKeysMax).optional(),
+  "optional": zod.boolean().optional().describe('Not required at this transfer even when the target file field is required.')
 })).optional()
 }).optional(),
   "label": zod.string().min(1).max(createEntityAutomationBodyActionsJsonItemLabelMax).optional(),
@@ -9473,7 +9599,8 @@ export const GetAutomationResponse = zod.object({
   "fileMappings": zod.record(zod.string(), zod.object({
   "fieldKey": zod.string(),
   "typeId": zod.string(),
-  "additionalFieldKeys": zod.array(zod.string()).max(getAutomationResponseActionsJsonItemTransferConfigFileMappingsAdditionalFieldKeysMax).optional()
+  "additionalFieldKeys": zod.array(zod.string()).max(getAutomationResponseActionsJsonItemTransferConfigFileMappingsAdditionalFieldKeysMax).optional(),
+  "optional": zod.boolean().optional().describe('Not required at this transfer even when the target file field is required.')
 })).optional()
 }).optional(),
   "label": zod.string().min(1).max(getAutomationResponseActionsJsonItemLabelMax).optional(),
@@ -9732,7 +9859,8 @@ export const UpdateAutomationBody = zod.object({
   "fileMappings": zod.record(zod.string(), zod.object({
   "fieldKey": zod.string(),
   "typeId": zod.string(),
-  "additionalFieldKeys": zod.array(zod.string()).max(updateAutomationBodyActionsJsonItemTransferConfigFileMappingsAdditionalFieldKeysMax).optional()
+  "additionalFieldKeys": zod.array(zod.string()).max(updateAutomationBodyActionsJsonItemTransferConfigFileMappingsAdditionalFieldKeysMax).optional(),
+  "optional": zod.boolean().optional().describe('Not required at this transfer even when the target file field is required.')
 })).optional()
 }).optional(),
   "label": zod.string().min(1).max(updateAutomationBodyActionsJsonItemLabelMax).optional(),
@@ -9983,7 +10111,8 @@ export const UpdateAutomationResponse = zod.object({
   "fileMappings": zod.record(zod.string(), zod.object({
   "fieldKey": zod.string(),
   "typeId": zod.string(),
-  "additionalFieldKeys": zod.array(zod.string()).max(updateAutomationResponseActionsJsonItemTransferConfigFileMappingsAdditionalFieldKeysMax).optional()
+  "additionalFieldKeys": zod.array(zod.string()).max(updateAutomationResponseActionsJsonItemTransferConfigFileMappingsAdditionalFieldKeysMax).optional(),
+  "optional": zod.boolean().optional().describe('Not required at this transfer even when the target file field is required.')
 })).optional()
 }).optional(),
   "label": zod.string().min(1).max(updateAutomationResponseActionsJsonItemLabelMax).optional(),
@@ -10488,6 +10617,8 @@ export const UpdateRecordParams = zod.object({
 export const updateRecordBodyRelationSelectionsMax = 20;
 
 
+export const updateRecordBodySkipDocumentTypeIdsMax = 20;
+
 
 
 export const UpdateRecordBody = zod.object({
@@ -10500,7 +10631,8 @@ export const UpdateRecordBody = zod.object({
   "pageId": zod.number().optional().describe('Optional mirror-page context (see RecordInput.pageId): applies the mirror page\'s update-rights override when editing through it.'),
   "expectedVersion": zod.number().min(1).optional(),
   "baseValues": zod.record(zod.string(), zod.unknown()).optional().describe('Cell-level conflict base for single-cell edits. The values of every submitted valuesJson key as the client last saw them. When supplied together with expectedVersion, a newer server version is accepted only if each submitted field still holds exactly this value (and, when statusId is submitted, the status still equals baseStatusId). Not allowed with relationSelections.'),
-  "baseStatusId": zod.number().nullish().describe('Status the client last saw; required for a cell-level status edit (see baseValues).')
+  "baseStatusId": zod.number().nullish().describe('Status the client last saw; required for a cell-level status edit (see baseValues).'),
+  "skipDocumentTypeIds": zod.array(zod.string()).max(updateRecordBodySkipDocumentTypeIdsMax).optional().describe('Document types the user explicitly chose to continue without when entering a status with required documents (only types the status allows to skip).')
 })
 
 export const UpdateRecordResponse = zod.object({
@@ -10535,6 +10667,30 @@ export const DeleteRecordBody = zod.object({
 export const DeleteRecordResponse = zod.object({
   "success": zod.boolean(),
   "message": zod.string().optional()
+})
+
+
+/**
+ * @summary Which documents a status requires and how many of each the record has
+ */
+export const CheckRecordStatusDocumentsParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const CheckRecordStatusDocumentsBody = zod.object({
+  "statusId": zod.number(),
+  "pageId": zod.number().optional()
+})
+
+export const CheckRecordStatusDocumentsResponse = zod.object({
+  "statusId": zod.number(),
+  "uploadFieldKey": zod.string().nullable().describe('The record\'s own multi-file field where missing documents can be uploaded.'),
+  "requirements": zod.array(zod.object({
+  "typeId": zod.string(),
+  "name": zod.string(),
+  "allowSkip": zod.boolean(),
+  "count": zod.number()
+}))
 })
 
 

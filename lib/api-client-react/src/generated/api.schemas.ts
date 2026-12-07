@@ -82,6 +82,8 @@ export type TransferConfigFileMappings = {[key: string]: {
   typeId: string;
   /** @maxItems 10 */
   additionalFieldKeys?: string[];
+  /** Not required at this transfer even when the target file field is required. */
+  optional?: boolean;
 }};
 
 export interface TransferConfig {
@@ -4604,6 +4606,21 @@ export interface PageRelatedColumn {
   writeThrough?: boolean;
 }
 
+/**
+ * A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.
+ */
+export interface StatusDocumentRequirement {
+  /** @minLength 1 */
+  typeId: string;
+  /**
+     * @minItems 1
+     * @maxItems 5
+     */
+  fieldKeys: string[];
+  /** The user may explicitly continue without this document (recorded in history). */
+  allowSkip?: boolean;
+}
+
 export type StatusDisplayTagsItem = {
   id: number;
   nameJson: MultilingualText;
@@ -4628,6 +4645,8 @@ export interface Status {
   hideByDefault: boolean;
   isArchiveTrigger: boolean;
   archiveAfterDays: number;
+  /** @maxItems 20 */
+  requiredDocumentsJson: StatusDocumentRequirement[];
   sortOrder: number;
   isActive: boolean;
   createdAt: string;
@@ -4987,6 +5006,8 @@ export interface StatusInput {
   isArchiveTrigger?: boolean;
   /** @minimum 0 */
   archiveAfterDays?: number;
+  /** @maxItems 20 */
+  requiredDocumentsJson?: StatusDocumentRequirement[];
   sortOrder?: number;
   isActive?: boolean;
 }
@@ -5008,8 +5029,32 @@ export interface StatusUpdate {
   isArchiveTrigger?: boolean;
   /** @minimum 0 */
   archiveAfterDays?: number;
+  /** @maxItems 20 */
+  requiredDocumentsJson?: StatusDocumentRequirement[];
   sortOrder?: number;
   isActive?: boolean;
+}
+
+export interface StatusDocumentsCheckInput {
+  statusId: number;
+  pageId?: number;
+}
+
+export type StatusDocumentsCheckRequirementsItem = {
+  typeId: string;
+  name: string;
+  allowSkip: boolean;
+  count: number;
+};
+
+export interface StatusDocumentsCheck {
+  statusId: number;
+  /**
+     * The record's own multi-file field where missing documents can be uploaded.
+     * @nullable
+     */
+  uploadFieldKey: string | null;
+  requirements: StatusDocumentsCheckRequirementsItem[];
 }
 
 export type StatusesReorderInputItemsItem = {
@@ -5816,6 +5861,11 @@ export interface RecordUpdate {
      * @nullable
      */
   baseStatusId?: number | null;
+  /**
+     * Document types the user explicitly chose to continue without when entering a status with required documents (only types the status allows to skip).
+     * @maxItems 20
+     */
+  skipDocumentTypeIds?: string[];
 }
 
 export type ViewFilterConditionSource = typeof ViewFilterConditionSource[keyof typeof ViewFilterConditionSource];

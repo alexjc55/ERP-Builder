@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { MultilingualText } from './multilingualText';
+import type { StatusDocumentRequirement } from './statusDocumentRequirement';
 
 export interface StatusUpdate {
   statusKey?: string;
@@ -24,6 +25,8 @@ export interface StatusUpdate {
   isArchiveTrigger?: boolean;
   /** @minimum 0 */
   archiveAfterDays?: number;
+  /** @maxItems 20 */
+  requiredDocumentsJson?: StatusDocumentRequirement[];
   sortOrder?: number;
   isActive?: boolean;
 }

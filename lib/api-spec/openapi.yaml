@@ -3493,6 +3493,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/SuccessResponse"
 
+  /records/{id}/status-documents:
+    post:
+      operationId: checkRecordStatusDocuments
+      tags: [records]
+      summary: Which documents a status requires and how many of each the record has
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusDocumentsCheckInput"
+      responses:
+        "200":
+          description: Requirement check
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusDocumentsCheck"
+
   /records/{id}/archive:
     post:
       operationId: archiveRecord
@@ -5460,6 +5485,9 @@ components:
                 type: array
                 maxItems: 10
                 items: { type: string }
+              optional:
+                type: boolean
+                description: Not required at this transfer even when the target file field is required.
     TransferPolicy:
       type: object
       required: [revision, config]
@@ -10450,7 +10478,7 @@ components:
 
     Status:
       type: object
-      required: [id, entityId, statusKey, nameJson, color, tagIds, showTags, primaryTagId, displayTags, isDefault, isFinal, hideByDefault, isArchiveTrigger, archiveAfterDays, sortOrder, isActive, createdAt, updatedAt]
+      required: [id, entityId, statusKey, nameJson, color, tagIds, showTags, primaryTagId, displayTags, isDefault, isFinal, hideByDefault, isArchiveTrigger, archiveAfterDays, requiredDocumentsJson, sortOrder, isActive, createdAt, updatedAt]
       properties:
         id:
           type: integer
@@ -10500,6 +10528,11 @@ components:
           type: boolean
         archiveAfterDays:
           type: integer
+        requiredDocumentsJson:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/StatusDocumentRequirement"
         sortOrder:
           type: integer
         isActive:
@@ -10551,6 +10584,11 @@ components:
           type: integer
           minimum: 0
           default: 0
+        requiredDocumentsJson:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/StatusDocumentRequirement"
         sortOrder:
           type: integer
         isActive:
@@ -10590,10 +10628,71 @@ components:
         archiveAfterDays:
           type: integer
           minimum: 0
+        requiredDocumentsJson:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/StatusDocumentRequirement"
         sortOrder:
           type: integer
         isActive:
           type: boolean
+
+    StatusDocumentRequirement:
+      type: object
+      description: >-
+        A document type that must be present before a record enters the status.
+        Satisfied by at least one entry of typeId in any of fieldKeys (a
+        multi-file field of the entity or a lookup onto one), or by a filled
+        single file field listed in fieldKeys.
+      required: [typeId, fieldKeys]
+      properties:
+        typeId:
+          type: string
+          minLength: 1
+        fieldKeys:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items:
+            type: string
+        allowSkip:
+          type: boolean
+          default: false
+          description: The user may explicitly continue without this document (recorded in history).
+
+    StatusDocumentsCheckInput:
+      type: object
+      required: [statusId]
+      properties:
+        statusId:
+          type: integer
+        pageId:
+          type: integer
+
+    StatusDocumentsCheck:
+      type: object
+      required: [statusId, requirements, uploadFieldKey]
+      properties:
+        statusId:
+          type: integer
+        uploadFieldKey:
+          type: ["string", "null"]
+          description: The record's own multi-file field where missing documents can be uploaded.
+        requirements:
+          type: array
+          items:
+            type: object
+            required: [typeId, name, allowSkip, count]
+            properties:
+              typeId:
+                type: string
+              name:
+                type: string
+              allowSkip:
+                type: boolean
+              count:
+                type: integer
 
     StatusesReorderInput:
       type: object
@@ -11511,6 +11610,15 @@ components:
           description: >-
             Status the client last saw; required for a cell-level status edit
             (see baseValues).
+        skipDocumentTypeIds:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+          description: >-
+            Document types the user explicitly chose to continue without when
+            entering a status with required documents (only types the status
+            allows to skip).
 
     # VIEWS
     FilterOperator:

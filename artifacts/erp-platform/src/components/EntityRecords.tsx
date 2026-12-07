@@ -212,6 +212,7 @@ import { useGoogleDriveReady } from "@/lib/googleDrive";
 import { composeDriveFileNameDetailed, type DriveNameSection } from "@/lib/driveNaming";
 import { maybeRenameDriveFiles } from "@/lib/driveRename";
 import { MultiFilesDisplay, MultiFilesFieldInput, useFilesText } from "@/components/MultiFilesField";
+import { useStatusDocumentsGate } from "@/components/StatusDocumentsGate";
 import { isFilesField, normalizeDocumentTypes, type AnyFileValue } from "@/lib/multiFiles";
 import { FieldConfigDialog } from "@/components/FieldConfigDialog";
 import { MultilingualInput } from "@/components/MultilingualInput";
@@ -5495,6 +5496,17 @@ export function EntityRecords({
     // The source record's version/status changed server-side: close a stale editor.
     recordDialogRef.current?.setState(current => current.dialogOpen && current.editing ? { ...current, dialogOpen: false, dialogRelationEditing: false } : current);
   });
+  const docsGate = useStatusDocumentsGate({
+    statuses,
+    pageId: permPageId,
+    renderFilesInput: (fieldKey, value, onChange, record) => {
+      const field = fields.find(f => f.fieldKey === fieldKey);
+      if (!field) return null;
+      return <FieldInput field={field} value={value as CellValue} onChange={onChange} allFields={fields}
+        rowValues={record.valuesJson ?? {}} entityId={entityId} pageId={pageId ?? undefined} />;
+    },
+    onSaved: () => { invalidate(); scheduleAutomationRefresh(); },
+  });
   const invalidateFields = () => {
     queryClient.invalidateQueries({ queryKey: [`/api/entities/${entityId}/fields`] });
   };
@@ -6424,6 +6436,12 @@ export function EntityRecords({
       // Transfer status: open the transfer dialog; no status write from here.
       setEditingCell(null);
       transferGate.openTransfer(record.id, `#${record.id}`);
+      return true;
+    }
+    if (docsGate.requires(next)) {
+      // Required documents: the gate checks, asks for uploads/skips and writes the status.
+      setEditingCell(null);
+      void docsGate.open(record, next!);
       return true;
     }
     const pending = beginInlineWrite(`entity:${record.id}:${STATUS_COLUMN_KEY}`, record.id);
@@ -8804,9 +8822,15 @@ export function EntityRecords({
             canArchive={record => canUpdate && !record.archivedAt}
             onDataChanged={invalidate}
             interceptMove={(record, next) => {
-              if (!transferGate.intercepts(next)) return false;
-              transferGate.openTransfer(record.id, `#${record.id}`);
-              return true;
+              if (transferGate.intercepts(next)) {
+                transferGate.openTransfer(record.id, `#${record.id}`);
+                return true;
+              }
+              if (docsGate.requires(next)) {
+                void docsGate.open(record, next!);
+                return true;
+              }
+              return false;
             }}
             canMove={record => canUpdate && statusManualEditable && !record.archivedAt}
             allowedStatuses={record => statuses.filter(status => {
@@ -9901,6 +9925,29 @@ export function EntityRecords({
                       transferGate.openTransfer(editing.id, `#${editing.id}`);
                       return;
                     }
+                    const nextDocsStatus = next === NO_STATUS ? null : Number(next);
+                    if (editing && next !== statusId && docsGate.requires(nextDocsStatus)) {
+                      if (!viewing) {
+                        const baseline: FormState = {};
+                        for (const f of fields) baseline[f.fieldKey] = valueToForm(f, editing.valuesJson?.[f.fieldKey]);
+                        const dirty = dialog.statusDirty || fields.some(f => JSON.stringify(form[f.fieldKey] ?? null) !== JSON.stringify(baseline[f.fieldKey] ?? null));
+                        if (dirty) {
+                          toast({ title: transferStrings(lang).saveFirst, variant: "destructive" });
+                          return;
+                        }
+                      }
+                      void docsGate.open({ ...editing, version: editingVersionRef.current ?? editing.version }, nextDocsStatus!, saved => {
+                        setDialog(current => {
+                          if (current !== dialog) return current;
+                          editingVersionRef.current = saved.version;
+                          const refreshed: FormState = {};
+                          for (const f of fields) refreshed[f.fieldKey] = valueToForm(f, saved.valuesJson?.[f.fieldKey]);
+                          return { ...current, editing: saved, form: refreshed,
+                            statusId: saved.statusId == null ? NO_STATUS : String(saved.statusId), statusDirty: false };
+                        });
+                      });
+                      return;
+                    }
                     if (viewing && editing) {
                       if (next === statusId || viewStatusMutation.isPending) return;
                       viewStatusMutation.mutate({
@@ -10233,6 +10280,7 @@ export function EntityRecords({
       </AlertDialog>
 
       {transferGate.element}
+      {docsGate.element}
       <Dialog open={mergeOpen} onOpenChange={(o) => { if (!o) { setMergeOpen(false); setMergeTargetId(null); } }}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
@@ -10506,6 +10554,7 @@ const AUDIT_RESERVED: Record<string, { key: string; def: string }> = {
   __archived__: { key: "records.auditArchived", def: "Архив" },
   __created__: { key: "records.auditCreated", def: "Запись создана" },
   __deleted__: { key: "records.auditDeleted", def: "Запись удалена" },
+  __documents_skipped__: { key: "records.auditDocumentsSkipped", def: "Статус без документов" },
 };
 
 function RecordHistoryDialog({

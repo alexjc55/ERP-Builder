@@ -1,4 +1,5 @@
 import { entityAutomationsTable, entityAutomationRunsTable } from "@workspace/db";
+import { assertStatusDocuments, StatusDocumentsError } from "./status-documents";
 import { interactiveConditionsMatch } from "./automations-engine";
 import { selectedProjectFiles } from "./project-documents";
 import { transferFiles, selectTransferFiles } from "./transfer-files";
@@ -343,6 +344,10 @@ export async function performTransfer(req: Request, recordId: number, body: {
             fail(422, `Required before transfer: ${key}`);
         }
       }
+    }
+    if(record.statusId!==targetStatusId){
+      try{await assertStatusDocuments(record.entityId,recordId,targetStatusId,record.valuesJson as Record<string,unknown>,[],tx);}
+      catch(e){if(e instanceof StatusDocumentsError)fail(422,e.message);throw e;}
     }
     if(body.restoreStatusOnly){
       const receipts=await tx.select().from(recordTransfersTable).where(eq(recordTransfersTable.sourceRecordId,recordId));

@@ -2,6 +2,7 @@ import { validateMultipleFiles, multipleFileReferences } from "../lib/multiple-f
 import { Router, type IRouter } from "express";
 import { withLatestActivity } from "../lib/latest-record-activity";
 import { pageStatusChangeAllowed } from "../lib/page-status-scope";
+import { assertStatusDocuments, evaluateStatusDocuments, statusDocumentRequirements, StatusDocumentsError, type StatusDocumentState } from "../lib/status-documents";
 import { transferPoliciesTable } from "@workspace/db";
 import { createRecordRelationSelections, lockRecordRelationSelections } from "../lib/record-relation-selections";
 import { recordLinkUniqueMessage } from "../lib/record-links";
@@ -37,6 +38,8 @@ import {
   GetRecordParams,
   UpdateRecordParams,
   UpdateRecordBody,
+  CheckRecordStatusDocumentsParams,
+  CheckRecordStatusDocumentsBody,
   DeleteRecordParams,
   DeleteRecordBody,
   QueryEntityRecordsParams,
@@ -87,6 +90,7 @@ import {
   diffValues,
   AUDIT_STATUS,
   AUDIT_ARCHIVED,
+  AUDIT_DOCUMENTS_SKIPPED,
   AUDIT_CREATED,
   AUDIT_DELETED,
 } from "./audit-log";
@@ -4771,6 +4775,7 @@ router.put("/records/:id", requireAuth, async (req, res): Promise<void> => {
   class LockedUpdateError extends Error {
     constructor(readonly status: number, message: string) { super(message); }
   }
+  let skippedDocuments: StatusDocumentState[] = [];
   try {
     record = await db.transaction(async (tx) => {
       if (input.relationSelections?.length) {
@@ -4924,6 +4929,11 @@ router.put("/records/:id", requireAuth, async (req, res): Promise<void> => {
           }
         }
       }
+      // Required documents of the target status (a business rule: applies to every role).
+      if (statusChanging && update.statusId != null) {
+        skippedDocuments = await assertStatusDocuments(locked.entityId, locked.id, update.statusId,
+          update.valuesJson ?? existingValues, input.skipDocumentTypeIds ?? [], tx);
+      }
       if (update.valuesJson !== undefined) {
         const preservedValues = { ...existingValues };
         for (const field of fields) {
@@ -4986,6 +4996,10 @@ router.put("/records/:id", requireAuth, async (req, res): Promise<void> => {
       res.status(err.status).json({ error: err.message });
       return;
     }
+    if (err instanceof StatusDocumentsError) {
+      res.status(err.status).json({ error: err.message, code: "DOCUMENTS_REQUIRED", missing: err.missing });
+      return;
+    }
     if (err instanceof UserReferenceBusyError) {
       res.status(409).json({ error: err.message });
       return;
@@ -5018,6 +5032,10 @@ router.put("/records/:id", requireAuth, async (req, res): Promise<void> => {
       newValue: record.statusId != null ? String(record.statusId) : null,
       userId,
     });
+    if (skippedDocuments.length) {
+      updateEntries.push({ entityId: authoritativeExisting.entityId, recordId: record.id, fieldKey: AUDIT_DOCUMENTS_SKIPPED,
+        oldValue: null, newValue: skippedDocuments.map(d => d.name).join(", "), userId });
+    }
     // A delay=0 archive-trigger status archives immediately as a side effect.
     if (authoritativeExisting.archivedAt == null && record.archivedAt != null) {
       updateEntries.push({ entityId: authoritativeExisting.entityId, recordId: record.id, fieldKey: AUDIT_ARCHIVED, oldValue: "false", newValue: "true", userId });
@@ -5430,6 +5448,38 @@ router.post("/records/:id/archive", requireAuth, async (req, res): Promise<void>
   await setArchived(req, res, params.data.id, true, body.data.expectedVersion, body.data.pageId);
 });
 
+/**
+ * Required documents of a target status for one record: presence counts only
+ * (never file contents). Same read boundary as GET /records/:id.
+ */
+router.post("/records/:id/status-documents", requireAuth, async (req, res): Promise<void> => {
+  const params = CheckRecordStatusDocumentsParams.safeParse(req.params);
+  const body = CheckRecordStatusDocumentsBody.safeParse(req.body ?? {});
+  if (!params.success || !body.success) {
+    res.status(400).json({ error: (params.error ?? body.error)!.message });
+    return;
+  }
+  const [existing] = await db.select().from(entityRecordsTable).where(eq(entityRecordsTable.id, params.data.id)).limit(1);
+  if (!existing) { res.status(404).json({ error: "Record not found" }); return; }
+  if (!(await assertRecord(req, res, existing.entityId, "view", body.data.pageId))) return;
+  const perms = await getPermissions(req);
+  const fields = await loadActiveFields(existing.entityId);
+  const { scope, scopeFieldKeys } = await effectiveScopeFor(req, perms, existing.entityId, body.data.pageId);
+  if (scope === "own" && !(await isRecordOwned(existing.entityId, existing, scopeFieldKeys, req.user!.userId, fields))) {
+    res.status(404).json({ error: "Record not found" });
+    return;
+  }
+  if (!(await statusBelongsToEntity(body.data.statusId, existing.entityId))) {
+    res.status(400).json({ error: "Status does not belong to this entity" });
+    return;
+  }
+  const reqs = await statusDocumentRequirements(body.data.statusId);
+  const requirements = await evaluateStatusDocuments(existing.entityId, existing.id,
+    (existing.valuesJson as Record<string, unknown>) ?? {}, reqs);
+  const own = reqs.flatMap(r => r.fieldKeys).find(k => fields.find(f => f.fieldKey === k)?.fieldType === "files") ?? null;
+  res.json({ statusId: body.data.statusId, uploadFieldKey: own, requirements });
+});
+
 router.post("/records/:id/unarchive", requireAuth, async (req, res): Promise<void> => {
   const params = UnarchiveRecordParams.safeParse(req.params);
   if (!params.success) {
@@ -5723,6 +5773,14 @@ router.post("/records/bulk-field", requireAuth, async (req, res): Promise<void> 
                 }
               }
             }
+          }
+        }
+        if (statusChanging && mappedStatusId != null) {
+          try {
+            await assertStatusDocuments(entityId, recordId, mappedStatusId, validated.values, [], tx);
+          } catch (err) {
+            if (err instanceof StatusDocumentsError) throw new BulkFieldUpdateError(422, recordId, err.message);
+            throw err;
           }
         }
         const userRefError = await validateUserRefs(fields, validated.values, tx);

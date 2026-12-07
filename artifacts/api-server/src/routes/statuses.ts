@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { validateStatusDocumentRequirements } from "../lib/status-documents";
 import { db, entityStatusesTable, entitiesTable, tagsTable, statusTagsTable, type EntityStatus } from "@workspace/db";
 import { eq, asc, and, ne, inArray } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth";
@@ -117,6 +118,11 @@ router.post("/entities/:entityId/statuses", requireAuth, requireAdmin("entities"
     return;
   }
 
+  const docError = await validateStatusDocumentRequirements(entityId, parsed.data.requiredDocumentsJson ?? []);
+  if (docError) {
+    res.status(400).json({ error: docError });
+    return;
+  }
   if (await statusKeyTaken(entityId, key, null)) {
     res.status(409).json({ error: "A status with this key already exists on this entity" });
     return;
@@ -279,6 +285,14 @@ router.put("/statuses/:id", requireAuth, requireAdmin("entities"), async (req, r
   if (body.isDefault != null) updateData.isDefault = body.isDefault;
   if (body.isFinal != null) updateData.isFinal = body.isFinal;
   if (body.hideByDefault !== undefined) updateData.hideByDefault = body.hideByDefault;
+  if (body.requiredDocumentsJson !== undefined) {
+    const docError = await validateStatusDocumentRequirements(current.entityId, body.requiredDocumentsJson);
+    if (docError) {
+      res.status(400).json({ error: docError });
+      return;
+    }
+    updateData.requiredDocumentsJson = body.requiredDocumentsJson;
+  }
   if (body.isArchiveTrigger != null) updateData.isArchiveTrigger = body.isArchiveTrigger;
   if (body.archiveAfterDays != null) {
     if (!Number.isInteger(body.archiveAfterDays) || body.archiveAfterDays < 0) {

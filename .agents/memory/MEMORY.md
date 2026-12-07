@@ -103,3 +103,4 @@
 - [Google Drive retention](google-drive-retention.md) — disconnect asks keep/forget with usage counts; shared folder identity must survive authorization loss.
 - [Security audit policy](security-audit-policy.md) — reconstruct the access chain; do not conflate account/IP with identity or HTTP evidence with database auditing.
 - [Personal column widths](user-column-widths.md) — widths saved per user on the server by table scope; new resizable tables must reuse the shared hook.
+- [Status required documents](status-required-documents.md) — статусы требуют типы документов на всех путях записи; пропуск только явный и с историей; файлы передачи на замер необязательны.

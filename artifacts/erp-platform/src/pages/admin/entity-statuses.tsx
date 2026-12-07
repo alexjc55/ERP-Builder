@@ -16,6 +16,7 @@ import {
   type Entity,
   type MultilingualText,
   type Tag,
+  type StatusDocumentRequirement,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,6 +47,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MultilingualInput } from "@/components/MultilingualInput";
+import { StatusDocumentRequirementsEditor } from "@/components/StatusDocumentRequirementsEditor";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus, Pencil, Trash2, Loader2, ArrowLeft, CircleDot, Star, Flag, Archive, ChevronUp, ChevronDown, AlertTriangle, EyeOff, Tags as TagsIcon } from "lucide-react";
@@ -89,6 +91,7 @@ export default function EntityStatusesPage() {
   const [sortOrder, setSortOrder] = useState(0);
   const [isActive, setIsActive] = useState(true);
   const [hideByDefault, setHideByDefault] = useState(false);
+  const [requiredDocuments, setRequiredDocuments] = useState<StatusDocumentRequirement[]>([]);
   const [tagIds, setTagIds] = useState<number[]>([]);
   const [showTags, setShowTags] = useState(true);
   const [primaryTagId, setPrimaryTagId] = useState<number | null>(null);
@@ -220,6 +223,7 @@ export default function EntityStatusesPage() {
     setTagIds([]);
     setShowTags(true);
     setPrimaryTagId(null);
+    setRequiredDocuments([]);
     setDialogOpen(true);
   };
 
@@ -239,6 +243,7 @@ export default function EntityStatusesPage() {
     setTagIds(status.tagIds);
     setShowTags(status.showTags ?? true);
     setPrimaryTagId(status.primaryTagId ?? null);
+    setRequiredDocuments(status.requiredDocumentsJson ?? []);
     setDialogOpen(true);
   };
 
@@ -260,6 +265,7 @@ export default function EntityStatusesPage() {
       sortOrder,
       isActive,
       hideByDefault,
+      requiredDocumentsJson: requiredDocuments.filter(r => r.typeId.trim() && r.fieldKeys.length),
       tagIds: [...new Set(tagIds)],
       showTags,
       primaryTagId: primaryTagId != null && tagIds.includes(primaryTagId) ? primaryTagId : null,
@@ -606,6 +612,7 @@ export default function EntityStatusesPage() {
                 {t("statuses.hideByDefaultHint", "Скрывает колонку этого статуса в канбане и записи с этим статусом в таблице по умолчанию. Пользователь может включить их отображение. Это не архивирование и не ограничение доступа.")}
               </p>
             </div>
+            <StatusDocumentRequirementsEditor entityId={entityId} value={requiredDocuments} onChange={setRequiredDocuments} />
             <div className="rounded-md border border-slate-200 bg-slate-50/50 p-3 space-y-3">
               <div className="flex items-center gap-2">
                 <Switch checked={isArchiveTrigger} onCheckedChange={setIsArchiveTrigger} id="status-archive-trigger" />
