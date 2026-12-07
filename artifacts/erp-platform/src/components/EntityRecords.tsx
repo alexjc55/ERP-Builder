@@ -1333,12 +1333,15 @@ function LinkedFilesLookupEditor({
   disabled,
   fallback,
   onSaved,
+  compact = false,
 }: {
   linkedRecordId: number;
   relatedFieldKey: string;
   disabled: boolean;
   fallback: React.ReactNode;
   onSaved?: () => void;
+  /** Table cell: no explanatory hint under the control. */
+  compact?: boolean;
 }): React.ReactNode {
   const t = useT();
   const { toast } = useToast();
@@ -1394,9 +1397,9 @@ function LinkedFilesLookupEditor({
         rowValues={values as FormState}
         entityId={record.entityId}
       />
-      <p className="text-xs text-slate-500">
+      {compact ? null : <p className="text-xs text-slate-500">
         {t("records.linkedFilesSavedToSource", "Изменения сразу сохраняются в связанной записи и видны во всех её документах")}
-      </p>
+      </p>}
     </div>
   );
 }
@@ -11984,6 +11987,10 @@ function RecordFormBody({
               expectedVersion={child.version} currentLinkedId={currentLinkedId} display={display}
               interceptChoose={interceptChoose}
               onChanged={() => onChanged()} onEditingChange={() => {}} />
+          )}
+          renderLinkedFilesCell={({ field: lf, linkedRecordId, display, editable: cellWritable, onSaved }) => (
+            <LinkedFilesLookupEditor key={linkedRecordId} linkedRecordId={linkedRecordId} relatedFieldKey={lf.relationConfigJson?.relatedFieldKey ?? ""}
+              disabled={viewOnly || !cellWritable} fallback={display} onSaved={onSaved} compact />
           )}
         />
       </div>

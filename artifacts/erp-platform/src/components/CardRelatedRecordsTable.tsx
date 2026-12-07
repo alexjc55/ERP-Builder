@@ -177,6 +177,7 @@ function errText(e: unknown): string | undefined {
 export function CardRelatedRecordsTable({
   entityId, pageId, field, relatedEntityIdHint, ids, columns, renderValue, refreshKey = 0,
   editable = false, parentRecordId = null, progressRecordId = null, draftOnly = false, onLiveRows, onChanged, renderRelationDraftInput, renderRelationRowEditor,
+  renderLinkedFilesCell,
 }: {
   entityId: number;
   pageId?: number;
@@ -201,6 +202,10 @@ export function CardRelatedRecordsTable({
   onChanged?: () => void;
   renderRelationDraftInput?: (args: RelationDraftInputArgs) => ReactNode;
   renderRelationRowEditor?: (args: RelationRowEditorArgs) => ReactNode;
+  /** Write-through lookup onto a file field of the linked record (e.g. the
+   * catalogue product's template): shows the linked file and lets the user
+   * upload one into the linked record when allowed. Saved and draft rows. */
+  renderLinkedFilesCell?: (args: { field: Field; linkedRecordId: number; display: ReactNode; editable: boolean; onSaved: () => void }) => ReactNode;
 }) {
   const t = useT();
   const ml = useML();
@@ -739,8 +744,20 @@ export function CardRelatedRecordsTable({
     );
   };
 
+  /** Local single-link relation that drives a lookup column. */
+  const lookupRelationField = (c: Field) => c.fieldType === "lookup"
+    ? relFields.find(f => f.isActive && f.fieldType === "relation" && f.relationConfigJson?.relationId === c.relationConfigJson?.relationId
+      && f.relationConfigJson?.selectionMode !== "multiple")
+    : undefined;
+  const writeThroughLookup = (c: Field) => c.fieldType === "lookup" && c.relationConfigJson?.writeThrough === true && !!renderLinkedFilesCell;
   const editableCell = (rec: EntityRecord, c: Field): ReactNode => {
     const display = cell(rec, c);
+    if (writeThroughLookup(c)) {
+      const linked = projected(rec, c)?.linkedRecordId ?? null;
+      if (linked == null) return display;
+      return <>{renderLinkedFilesCell!({ field: c, linkedRecordId: linked, display, editable: editable && fieldAccess(c, relatedEntityId as number) !== "hidden",
+        onSaved: () => { void query.refetch(); } })}</>;
+    }
     if (!canUpdate || !cellEditable(c)) return display;
     const raw = (rec.valuesJson as Record<string, unknown> | undefined)?.[c.fieldKey];
     if (c.fieldType === "relation") {
@@ -894,7 +911,10 @@ export function CardRelatedRecordsTable({
   const tableColumns = cols.map(c => c.fieldKey);
   if (showStatus) tableColumns.splice(Math.min(statusIndex, cols.length), 0, RELATED_STATUS_COLUMN);
   if (showProgress) tableColumns.splice(tableColumns.indexOf(cols[progressAfter].fieldKey) + 1, 0, TRANSFERRED_COLUMN, REMAINING_COLUMN);
-  const tableWidth = tableColumns.reduce((sum, key) => sum + (widths[key] ?? defaultColW(key)), 0) + (showActions ? 40 : 0);
+  // Write-through file cells hold a source picker + input: give them room by default.
+  const fileColKeys = new Set(cols.filter(c => writeThroughLookup(c)).map(c => c.fieldKey));
+  const colW = (key: string) => widths[key] ?? (fileColKeys.has(key) ? 300 : defaultColW(key));
+  const tableWidth = tableColumns.reduce((sum, key) => sum + colW(key), 0) + (showActions ? 40 : 0);
 
   return (
     <div className="w-full min-w-0 max-w-full overflow-hidden rounded-md border border-slate-200" data-testid={`table-related-${field.fieldKey}`}>
@@ -903,7 +923,7 @@ export function CardRelatedRecordsTable({
       <div className="w-full min-w-0 overflow-x-auto" data-testid={`scroll-related-${field.fieldKey}`}>
         <table className="table-fixed text-sm" style={{ width: tableWidth, minWidth: tableWidth }}>
           <colgroup>
-            {tableColumns.map(key => <col key={key} style={{ width: widths[key] ?? defaultColW(key) }} />)}
+            {tableColumns.map(key => <col key={key} style={{ width: colW(key) }} />)}
             {showActions && <col style={{ width: 40 }} />}
           </colgroup>
           <thead className="bg-slate-50">
@@ -976,6 +996,18 @@ export function CardRelatedRecordsTable({
                       {draftFormula(d, c)}
                     </FieldCell>
                   );
+                  if (!inDraft && writeThroughLookup(c)) {
+                    const rf = lookupRelationField(c);
+                    const linked = rf ? d.values[rf.fieldKey] : null;
+                    return (
+                      <FieldCell direction={contentDirection(c)} key={c.id} className={`px-2 py-1.5 align-top ${WRAP}`} style={colStyle(c.fieldKey)}
+                        data-testid={`cell-related-draft-${field.fieldKey}-${d.key}-${c.fieldKey}`}>
+                        {typeof linked === "number"
+                          ? renderLinkedFilesCell!({ field: c, linkedRecordId: linked, display: <span className="text-xs text-slate-300">—</span>, editable: true, onSaved: () => {} })
+                          : <span className="text-xs text-slate-300">—</span>}
+                      </FieldCell>
+                    );
+                  }
                   if (!inDraft) return <td key={c.id} className="px-3 py-1.5 text-xs text-slate-300">—</td>;
                   if (c.fieldType === "relation") {
                     const v = d.values[c.fieldKey];

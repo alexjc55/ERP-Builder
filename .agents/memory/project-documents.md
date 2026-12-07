@@ -32,3 +32,7 @@ Shared project documents are editable from a quote/offer card through a write-th
 **Why:** The user does not want to leave the quote to add or replace project files later; the project may hold several shared files.
 
 **How to apply:** Generic behavior for any write-through lookup whose source is a file/multi-file field, in both create and edit modes; never copy the files into the quote's own fields.
+
+Catalogue files shown in a quote's product lines (e.g. «Шаблон») are a write-through lookup column in the card's related table: uploads save into the catalogue product (shared by every quote), never into the line.
+
+**Why:** The user asked the line to "pull" the template from the catalogue and allow uploading when it is empty.
