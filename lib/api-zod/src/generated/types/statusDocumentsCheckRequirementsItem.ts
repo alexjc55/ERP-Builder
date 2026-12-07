@@ -11,4 +11,6 @@ export type StatusDocumentsCheckRequirementsItem = {
   name: string;
   allowSkip: boolean;
   count: number;
+  /** Names of the files that satisfy this requirement. */
+  files?: string[];
 };

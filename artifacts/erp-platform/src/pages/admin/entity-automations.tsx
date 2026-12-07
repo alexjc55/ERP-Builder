@@ -104,6 +104,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { MultilingualInput } from "@/components/MultilingualInput";
+import { CreateRecordLinkOptions, type CopyLinesDraft } from "@/components/automations/CreateRecordLinkOptions";
 import { CompactStatus } from "@/components/CompactStatus";
 import { DriveNameTemplateEditor } from "@/components/DriveNameTemplateEditor";
 import { validDocumentFilenameTemplate, type DriveNameSection } from "@/lib/driveNaming";
@@ -218,6 +219,10 @@ type ActionDraft = {
   overwrite: "replace" | "error";
   /** notify / create_task: message, task template and recipients. */
   recipients: RecipientDraft;
+  /** create_record: relation field of the new record linked back to the triggering record. */
+  linkBackFieldKey: string;
+  /** create_record: copy the triggering record's positions. */
+  copyLines: CopyLinesDraft | null;
 };
 
 function extractError(err: unknown): string {
@@ -253,6 +258,7 @@ const TRIGGER_TYPES: { value: AutomationTriggerType; labelKey: string; label: st
   { value: "inactivity", labelKey: "auto.trig.inactivity", label: "Нет активности N дней (по расписанию)" },
   { value: "status_age", labelKey: "auto.trig.status_age", label: "В статусе дольше N дней (по расписанию)" },
   { value: "task_due", labelKey: "auto.trig.task_due", label: "Срок задачи (по расписанию)" },
+  { value: "manual_button", labelKey: "auto.trig.manual_button", label: "Нажатие кнопки в карточке записи" },
   { value: "status_transition_requested" as AutomationTriggerType, labelKey: "auto.trig.status_transition_requested", label: "Запрошена смена статуса (интерактивный перенос)" },
 ];
 
@@ -341,6 +347,8 @@ function emptyAction(defaultFieldKey: string): ActionDraft {
     filenameTemplate: { sections: [{ kind: "text", text: "document" }] },
     overwrite: "replace",
     recipients: emptyRecipients(),
+    linkBackFieldKey: "",
+    copyLines: null,
   };
 }
 
@@ -496,6 +504,7 @@ export default function EntityAutomationsPage() {
   const [trigFrom, setTrigFrom] = useState<string>(ANY);
   const [trigTo, setTrigTo] = useState<string>(ANY);
   const [trigOffset, setTrigOffset] = useState("0");
+  const [trigButtonLabel, setTrigButtonLabel] = useState<MultilingualText>({ ru: "", en: "", he: "" });
   const [trigPageId, setTrigPageId] = useState<string>("");
   const [trigPageFieldKey, setTrigPageFieldKey] = useState<string>("");
   const [conditions, setConditions] = useState<ConditionDraft[]>([]);
@@ -668,6 +677,7 @@ export default function EntityAutomationsPage() {
     setTrigFrom(ANY);
     setTrigTo(ANY);
     setTrigOffset("0");
+    setTrigButtonLabel({ ru: "", en: "", he: "" });
     setTrigPageId("");
     setTrigPageFieldKey("");
     setMonitor(emptyMonitor());
@@ -692,6 +702,7 @@ export default function EntityAutomationsPage() {
     setTrigFrom(trig.fromStatusId == null ? ANY : String(trig.fromStatusId));
     setTrigTo(trig.toStatusId == null ? ANY : String(trig.toStatusId));
     setTrigOffset(String(trig.offsetDays ?? 0));
+    setTrigButtonLabel({ ru: trig.buttonLabel?.ru ?? "", en: trig.buttonLabel?.en ?? "", he: trig.buttonLabel?.he ?? "" });
     setTrigPageId(trig.type === "page_field_changed" && trig.pageId != null ? String(trig.pageId) : "");
     setTrigPageFieldKey(trig.type === "page_field_changed" ? trig.fieldKey ?? "" : "");
     setMonitor(monitorFromTrigger(trig));
@@ -755,6 +766,15 @@ export default function EntityAutomationsPage() {
     filenameTemplate: a.output?.filenameTemplate ?? "document",
     overwrite: a.output?.overwrite ?? "replace",
     recipients: a.type === "notify" || a.type === "create_task" ? recipientsFromAction(a) : emptyRecipients(),
+    linkBackFieldKey: a.type === "create_record" ? a.linkBackFieldKey ?? "" : "",
+    copyLines: a.type === "create_record" && a.copyLines ? {
+      sourceFieldKey: a.copyLines.sourceFieldKey,
+      targetFieldKey: a.copyLines.targetFieldKey,
+      mapping: Object.entries(a.copyLines.mapping ?? {}).map(([target, source]) => ({ target, source })),
+      onlyStatusIds: (a.copyLines.onlyStatusIds ?? []).map(String),
+      doneStatusId: a.copyLines.doneStatusId == null ? "" : String(a.copyLines.doneStatusId),
+      requireLines: !!a.copyLines.requireLines,
+    } : null,
   });
 
   /** Coerce a string to a field's stored type for conditions/values. */
@@ -823,6 +843,10 @@ export default function EntityAutomationsPage() {
       trigger.fieldKey = trigFieldKey;
     }
     if (triggerType === "date_reached") trigger.offsetDays = Number(trigOffset) || 0;
+    if (triggerType === "manual_button") {
+      const label = Object.fromEntries(Object.entries(trigButtonLabel).map(([k, v]) => [k, (v ?? "").trim()]).filter(([, v]) => v));
+      if (Object.keys(label).length) trigger.buttonLabel = label;
+    }
     if (triggerType === "status_changed") {
       trigger.fromStatusId = trigFrom === ANY ? null : Number(trigFrom);
       trigger.toStatusId = trigTo === ANY ? null : Number(trigTo);
@@ -907,6 +931,22 @@ export default function EntityAutomationsPage() {
         if (a.type === "create_record") {
           const action: AutomationAction = { type: "create_record", targetEntityId: targetId, mapping };
           if (a.statusId) action.statusId = Number(a.statusId);
+          if (a.linkBackFieldKey) action.linkBackFieldKey = a.linkBackFieldKey;
+          if (a.copyLines) {
+            const cl = a.copyLines;
+            const pairs = cl.mapping.filter((m) => m.target && m.source);
+            if (!cl.sourceFieldKey || !cl.targetFieldKey || !pairs.length) {
+              toast({ title: t("auto.copyLinesIncomplete", "Укажите поля позиций для копирования"), variant: "destructive" });
+              return;
+            }
+            action.copyLines = {
+              sourceFieldKey: cl.sourceFieldKey, targetFieldKey: cl.targetFieldKey,
+              mapping: Object.fromEntries(pairs.map((m) => [m.target, m.source])),
+              onlyStatusIds: cl.onlyStatusIds.map(Number),
+              ...(cl.doneStatusId ? { doneStatusId: Number(cl.doneStatusId) } : {}),
+              requireLines: cl.requireLines,
+            };
+          }
           builtActions.push(action);
         } else {
           const match = buildConditions(a.match, tMap);
@@ -1469,10 +1509,16 @@ export default function EntityAutomationsPage() {
                   </>
                 )}
               </div>
+              {triggerType === "manual_button" && (
+                <div className="space-y-1.5" data-testid="section-button-label">
+                  <MultilingualInput label={t("auto.buttonLabel", "Надпись на кнопке")} value={trigButtonLabel} onChange={setTrigButtonLabel} />
+                  <p className="text-[11px] text-slate-500">{t("auto.buttonHint", "Кнопка появляется в карточке записи. Запустить её может только пользователь с правом изменять запись; если надпись пустая, используется название автоматизации.")}</p>
+                </div>
+              )}
               <ActivityTriggerHint type={triggerType} />
               <ActivityTriggerOptions type={triggerType} value={monitor} error={monitorError}
                 onChange={(patch) => { setMonitor((m) => ({ ...m, ...patch })); setMonitorError(null); }} />
-              {!isMonitorTrigger(triggerType) && triggerType !== "date_reached" && triggerType !== INTERACTIVE_TRIGGER && (
+              {!isMonitorTrigger(triggerType) && triggerType !== "date_reached" && triggerType !== INTERACTIVE_TRIGGER && triggerType !== "manual_button" && (
                 <p className="text-[11px] text-slate-400">{t("auto.immediate", "Срабатывает сразу при событии, без расписания.")}</p>
               )}
               {triggerType === "page_field_changed" && mirrorPages.length === 0 && (
@@ -2129,6 +2175,11 @@ function ActionCard({
               })}
               <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={addMapping}><Plus className="w-3.5 h-3.5" />{t("auto.addMapping", "Добавить поле")}</Button>
             </div>
+          )}
+          {draft.type === "create_record" && targetId > 0 && (
+            <CreateRecordLinkOptions currentEntityId={currentEntityId} currentFields={currentFields} targetEntityId={targetId}
+              targetFields={targetFields} linkBackFieldKey={draft.linkBackFieldKey} copyLines={draft.copyLines}
+              onChange={(patch) => onChange(patch)} />
           )}
         </div>
       )}

@@ -16162,5 +16162,119 @@
     "ru": "Запись нельзя перевести в этот статус, пока нет этих документов. При переводе можно загрузить недостающие; документы, отмеченные как необязательные, можно явно пропустить (это записывается в историю).",
     "en": "A record cannot enter this status until these documents exist. Missing ones can be uploaded during the move; documents marked as skippable can be explicitly skipped (recorded in history).",
     "he": "לא ניתן להעביר רשומה לסטטוס זה עד שהמסמכים קיימים. ניתן להעלות מסמכים חסרים בעת ההעברה; מסמכים שסומנו כניתנים לדילוג ניתן לדלג במפורש (נרשם בהיסטוריה)."
+  },
+  {
+    "key": "auto.trig.manual_button",
+    "ru": "Нажатие кнопки в карточке записи",
+    "en": "Button pressed in a record card",
+    "he": "לחיצה על כפתור בכרטיס הרשומה"
+  },
+  {
+    "key": "auto.buttonLabel",
+    "ru": "Надпись на кнопке",
+    "en": "Button caption",
+    "he": "כיתוב הכפתור"
+  },
+  {
+    "key": "auto.buttonHint",
+    "ru": "Кнопка появляется в карточке записи. Запустить её может только пользователь с правом изменять запись; если надпись пустая, используется название автоматизации.",
+    "en": "The button appears in the record card. Only users who can edit the record can run it; if the caption is empty, the automation name is used.",
+    "he": "הכפתור מופיע בכרטיס הרשומה. רק משתמש עם הרשאה לערוך את הרשומה יכול להפעיל אותו; אם הכיתוב ריק, ישמש שם האוטומציה."
+  },
+  {
+    "key": "auto.button.done",
+    "ru": "Готово",
+    "en": "Done",
+    "he": "בוצע"
+  },
+  {
+    "key": "auto.button.created",
+    "ru": "Создано записей",
+    "en": "Records created",
+    "he": "רשומות שנוצרו"
+  },
+  {
+    "key": "auto.button.notDone",
+    "ru": "Не выполнено",
+    "en": "Not completed",
+    "he": "לא בוצע"
+  },
+  {
+    "key": "auto.button.failed",
+    "ru": "Автоматизация завершилась с ошибкой",
+    "en": "The automation finished with an error",
+    "he": "האוטומציה הסתיימה בשגיאה"
+  },
+  {
+    "key": "auto.linkBack",
+    "ru": "Связать новую запись с этой через поле",
+    "en": "Link the new record to this one via field",
+    "he": "לקשר את הרשומה החדשה לזו דרך השדה"
+  },
+  {
+    "key": "auto.noLinkBack",
+    "ru": "Не связывать",
+    "en": "Do not link",
+    "he": "ללא קישור"
+  },
+  {
+    "key": "auto.copyLines",
+    "ru": "Скопировать позиции в новую запись",
+    "en": "Copy positions into the new record",
+    "he": "להעתיק פריטים לרשומה החדשה"
+  },
+  {
+    "key": "auto.copyLinesHint",
+    "ru": "Позиции копируются как новые записи: их последующие изменения не влияют на исходные. Всё создаётся одной операцией — при ошибке не создаётся ничего.",
+    "en": "Positions are copied as new records: later changes do not affect the originals. Everything is created in one operation; on error nothing is created.",
+    "he": "הפריטים מועתקים כרשומות חדשות: שינויים בהם לא משפיעים על המקור. הכול נוצר בפעולה אחת; בשגיאה לא נוצר דבר."
+  },
+  {
+    "key": "auto.copyFrom",
+    "ru": "Из поля этой записи",
+    "en": "From this record's field",
+    "he": "מהשדה של רשומה זו"
+  },
+  {
+    "key": "auto.copyTo",
+    "ru": "в поле новой записи",
+    "en": "into the new record's field",
+    "he": "לשדה של הרשומה החדשה"
+  },
+  {
+    "key": "auto.copyLineFields",
+    "ru": "Поля позиций",
+    "en": "Position fields",
+    "he": "שדות הפריטים"
+  },
+  {
+    "key": "auto.copyOnlyStatus",
+    "ru": "Копировать позиции в статусе",
+    "en": "Copy positions in status",
+    "he": "להעתיק פריטים בסטטוס"
+  },
+  {
+    "key": "auto.copyDoneStatus",
+    "ru": "после копирования перевести в",
+    "en": "after copying move to",
+    "he": "לאחר ההעתקה להעביר ל"
+  },
+  {
+    "key": "auto.keepStatus",
+    "ru": "Не менять",
+    "en": "Keep unchanged",
+    "he": "ללא שינוי"
+  },
+  {
+    "key": "auto.requireLines",
+    "ru": "Не создавать запись, если нечего копировать",
+    "en": "Do not create the record if there is nothing to copy",
+    "he": "לא ליצור רשומה אם אין מה להעתיק"
+  },
+  {
+    "key": "auto.copyLinesIncomplete",
+    "ru": "Укажите поля позиций для копирования",
+    "en": "Choose the position fields to copy",
+    "he": "בחרו את שדות הפריטים להעתקה"
   }
 ]

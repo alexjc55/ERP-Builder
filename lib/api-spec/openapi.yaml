@@ -3176,6 +3176,51 @@ paths:
                 items:
                   $ref: "#/components/schemas/AutomationRun"
 
+  /entities/{entityId}/automation-buttons:
+    get:
+      operationId: listAutomationButtons
+      tags: [automations]
+      summary: Active button-triggered automations of an entity (for record cards)
+      parameters:
+        - name: entityId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Buttons
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ManualAutomationButton"
+
+  /records/{id}/automation-buttons/{automationId}/run:
+    post:
+      operationId: runAutomationButton
+      tags: [automations]
+      summary: Run a button-triggered automation for one record
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: automationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Run result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManualAutomationRunResult"
+
   /automations/{id}:
     get:
       operationId: getAutomation
@@ -10702,6 +10747,10 @@ components:
                 type: boolean
               count:
                 type: integer
+              files:
+                type: array
+                description: Names of the files that satisfy this requirement.
+                items: { type: string }
 
     StatusesReorderInput:
       type: object
@@ -11005,13 +11054,16 @@ components:
       properties:
         type:
           type: string
-          enum: [record_created, record_created_or_status_changed, record_updated, field_changed, status_changed, status_transition_requested, date_reached, page_field_changed, inactivity, status_age, task_due, activity_logged, task_completed]
+          enum: [record_created, record_created_or_status_changed, record_updated, field_changed, status_changed, status_transition_requested, manual_button, date_reached, page_field_changed, inactivity, status_age, task_due, activity_logged, task_completed]
           description: >-
             record_created_or_status_changed matches record.created or
             status.changed only, never record.updated. It has no from/to
             status selectors; use common conditions (including __status__)
             to constrain the record's current status.
         schedule: { $ref: "#/components/schemas/AutomationCheckSchedule" }
+        buttonLabel:
+          $ref: "#/components/schemas/MultilingualText"
+          description: For manual_button, the button caption in a record card.
         repeatHours: { type: ["number", "null"], minimum: 1 }
         maxRuns: { type: ["integer", "null"], minimum: 1 }
         days: { type: number, minimum: 0.01 }
@@ -11155,6 +11207,44 @@ components:
           maxLength: 200
         output:
           $ref: "#/components/schemas/DocumentGenerationOutput"
+        linkBackFieldKey:
+          type: string
+          description: For create_record, the relation field of the new record linked to the triggering record.
+        copyLines:
+          $ref: "#/components/schemas/AutomationCopyLines"
+
+    AutomationCopyLines:
+      type: object
+      required: [sourceFieldKey, targetFieldKey, mapping]
+      description: For create_record, copies the triggering record's positions into new positions of the created record.
+      properties:
+        sourceFieldKey: { type: string }
+        targetFieldKey: { type: string }
+        mapping:
+          type: object
+          additionalProperties: { type: string }
+          description: Target position field key to source position field key.
+        onlyStatusIds: { type: array, items: { type: integer } }
+        doneStatusId: { type: ["integer", "null"] }
+        requireLines: { type: boolean }
+
+    ManualAutomationButton:
+      type: object
+      required: [id, label]
+      properties:
+        id: { type: integer }
+        label: { $ref: "#/components/schemas/MultilingualText" }
+
+    ManualAutomationRunResult:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [success, skipped, error] }
+        message: { type: string }
+        createdRecordIds: { type: array, items: { type: integer } }
+        recordVersion:
+          type: integer
+          description: Current version of the record the button was pressed on.
 
     Automation:
       type: object

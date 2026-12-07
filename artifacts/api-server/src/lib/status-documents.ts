@@ -10,7 +10,11 @@ import { db, entityFieldsTable, entityRecordsTable, entityStatusesTable, recordL
  */
 type Reader = Pick<typeof db, "select">;
 export type StatusDocumentRequirement = { typeId: string; fieldKeys: string[]; allowSkip?: boolean };
-export type StatusDocumentState = { typeId: string; name: string; allowSkip: boolean; count: number };
+export type StatusDocumentState = { typeId: string; name: string; allowSkip: boolean; count: number; files: string[] };
+const fileName = (v: unknown) => {
+  const n = v && typeof v === "object" ? (v as { name?: unknown }).name : undefined;
+  return typeof n === "string" && n ? n : "file";
+};
 
 export class StatusDocumentsError extends Error {
   constructor(readonly status: number, message: string, readonly missing: StatusDocumentState[] = []) { super(message); }
@@ -57,11 +61,11 @@ export async function evaluateStatusDocuments(
     .where(and(eq(entityFieldsTable.entityId, entityId), inArray(entityFieldsTable.fieldKey, keys), eq(entityFieldsTable.isActive, true)));
   // fieldKey -> { entries, source field (for type names) }
   const sources = new Map<string, { entries: unknown[]; field: FieldRow | undefined }>();
-  const singles = new Map<string, { present: boolean; name: string }>();
+  const singles = new Map<string, { present: boolean; name: string; file: string }>();
   for (const f of fields) {
     if (f.fieldType === "file") {
       const v = values[f.fieldKey];
-      singles.set(f.fieldKey, { present: !!v && typeof v === "object",
+      singles.set(f.fieldKey, { present: !!v && typeof v === "object", file: fileName(v),
         name: (f.nameJson as Record<string, string>)?.ru ?? f.fieldKey });
       continue;
     }
@@ -92,17 +96,20 @@ export async function evaluateStatusDocuments(
   return reqs.map(r => {
     let count = 0;
     let name = "";
+    const files: string[] = [];
     for (const key of r.fieldKeys) {
       const single = singles.get(key);
       // A single file field satisfies a requirement by being filled (typeId is only a label key there).
-      if (single) { count += single.present ? 1 : 0; name ||= single.name; continue; }
+      if (single) { if (single.present) { count += 1; files.push(single.file); } name ||= single.name; continue; }
       const s = sources.get(key);
       if (!s) continue;
-      count += s.entries.filter(e => !!e && typeof e === "object" && (e as { typeId?: unknown }).typeId === r.typeId
-        && !!(e as { file?: unknown }).file).length;
+      const hits = s.entries.filter(e => !!e && typeof e === "object" && (e as { typeId?: unknown }).typeId === r.typeId
+        && !!(e as { file?: unknown }).file);
+      count += hits.length;
+      files.push(...hits.map(e => fileName((e as { file: unknown }).file)));
       name ||= docTypes(s.field).find(t => t.id === r.typeId)?.name ?? "";
     }
-    return { typeId: r.typeId, name: name || r.typeId, allowSkip: r.allowSkip === true, count };
+    return { typeId: r.typeId, name: name || r.typeId, allowSkip: r.allowSkip === true, count, files };
   });
 }
 

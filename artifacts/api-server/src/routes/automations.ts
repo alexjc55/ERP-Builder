@@ -352,6 +352,12 @@ async function validateSpec(
           return `Unknown source field in mapping: ${m.sourceFieldKey ?? "(none)"}`;
         }
       }
+      if (a.type === "create_record" && a.linkBackFieldKey && tk.get(a.linkBackFieldKey) !== "relation")
+        return "The back-link field must be a relation field of the target entity";
+      if (a.type === "create_record" && a.copyLines) {
+        if (keys.get(a.copyLines.sourceFieldKey) !== "relation") return "Positions source must be a relation field of this entity";
+        if (tk.get(a.copyLines.targetFieldKey) !== "relation") return "Positions target must be a relation field of the target entity";
+      }
       if (a.type === "create_record" && a.statusId != null) {
         const ts = await targetStatusFor(a.targetEntityId);
         if (!ts.has(a.statusId)) return "Unknown status in create_record action";

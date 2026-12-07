@@ -164,6 +164,8 @@ import type {
   Login429,
   LoginHistoryEntry,
   LoginInput,
+  ManualAutomationButton,
+  ManualAutomationRunResult,
   MergeRecords,
   MergeRecordsResult,
   MergeUsers,
@@ -12336,6 +12338,155 @@ export function useListEntityAutomationRuns<TData = Awaited<ReturnType<typeof li
 
 
 
+
+export const getListAutomationButtonsUrl = (entityId: number,) => {
+
+
+
+
+  return `/api/entities/${entityId}/automation-buttons`
+}
+
+/**
+ * @summary Active button-triggered automations of an entity (for record cards)
+ */
+export const listAutomationButtons = async (entityId: number, options?: RequestInit): Promise<ManualAutomationButton[]> => {
+
+  return customFetch<ManualAutomationButton[]>(getListAutomationButtonsUrl(entityId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAutomationButtonsQueryKey = (entityId: number,) => {
+    return [
+    `/api/entities/${entityId}/automation-buttons`
+    ] as const;
+    }
+
+
+export const getListAutomationButtonsQueryOptions = <TData = Awaited<ReturnType<typeof listAutomationButtons>>, TError = ErrorType<unknown>>(entityId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAutomationButtons>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAutomationButtonsQueryKey(entityId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAutomationButtons>>> = ({ signal }) => listAutomationButtons(entityId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(entityId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAutomationButtons>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAutomationButtonsQueryResult = NonNullable<Awaited<ReturnType<typeof listAutomationButtons>>>
+export type ListAutomationButtonsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Active button-triggered automations of an entity (for record cards)
+ */
+
+export function useListAutomationButtons<TData = Awaited<ReturnType<typeof listAutomationButtons>>, TError = ErrorType<unknown>>(
+ entityId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAutomationButtons>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAutomationButtonsQueryOptions(entityId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getRunAutomationButtonUrl = (id: number,
+    automationId: number,) => {
+
+
+
+
+  return `/api/records/${id}/automation-buttons/${automationId}/run`
+}
+
+/**
+ * @summary Run a button-triggered automation for one record
+ */
+export const runAutomationButton = async (id: number,
+    automationId: number, options?: RequestInit): Promise<ManualAutomationRunResult> => {
+
+  return customFetch<ManualAutomationRunResult>(getRunAutomationButtonUrl(id,automationId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getRunAutomationButtonMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runAutomationButton>>, TError,{id: number;automationId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runAutomationButton>>, TError,{id: number;automationId: number}, TContext> => {
+
+const mutationKey = ['runAutomationButton'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runAutomationButton>>, {id: number;automationId: number}> = (props) => {
+          const {id,automationId} = props ?? {};
+
+          return  runAutomationButton(id,automationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunAutomationButtonMutationResult = NonNullable<Awaited<ReturnType<typeof runAutomationButton>>>
+
+    export type RunAutomationButtonMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Run a button-triggered automation for one record
+ */
+export const useRunAutomationButton = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runAutomationButton>>, TError,{id: number;automationId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof runAutomationButton>>,
+        TError,
+        {id: number;automationId: number},
+        TContext
+      > => {
+      return useMutation(getRunAutomationButtonMutationOptions(options));
+    }
 
 export const getGetAutomationUrl = (id: number,) => {
 

@@ -4,6 +4,7 @@ import { resolveDataDirection, type DataDirection } from "@/lib/dataDirection";
 import { DataDirectionContext, DataDirectionContent } from "./DataDirectionContent";
 import { LatestActivityValue } from "./activity/LatestActivityValue";
 import { RecordLabels } from "./RecordLabels";
+import { RecordAutomationButtons } from "./RecordAutomationButtons";
 import { CellCollabTooltip } from "./CellCollabTooltip";
 import { ACTION_ICON_MASKS } from "@/lib/actionIconMasks";
 import { sameAggregateTopology } from "@/lib/aggregateSnapshot";
@@ -5491,20 +5492,21 @@ export function EntityRecords({
     queryClient.invalidateQueries({ queryKey: [`/api/entities/${entityId}/records`] });
     setRefreshTick((t) => t + 1);
   };
+  const renderStatusFilesInput = (fieldKey: string, value: unknown, onChange: (v: unknown) => void, record: EntityRecord) => {
+    const field = fields.find(f => f.fieldKey === fieldKey);
+    if (!field) return null;
+    return <FieldInput field={field} value={value as CellValue} onChange={onChange} allFields={fields}
+      rowValues={record.valuesJson ?? {}} entityId={entityId} pageId={pageId ?? undefined} />;
+  };
   const transferGate = useRecordTransferGate(entityId, permPageId, () => {
     invalidate();
     // The source record's version/status changed server-side: close a stale editor.
     recordDialogRef.current?.setState(current => current.dialogOpen && current.editing ? { ...current, dialogOpen: false, dialogRelationEditing: false } : current);
-  });
+  }, renderStatusFilesInput);
   const docsGate = useStatusDocumentsGate({
     statuses,
     pageId: permPageId,
-    renderFilesInput: (fieldKey, value, onChange, record) => {
-      const field = fields.find(f => f.fieldKey === fieldKey);
-      if (!field) return null;
-      return <FieldInput field={field} value={value as CellValue} onChange={onChange} allFields={fields}
-        rowValues={record.valuesJson ?? {}} entityId={entityId} pageId={pageId ?? undefined} />;
-    },
+    renderFilesInput: renderStatusFilesInput,
     onSaved: () => { invalidate(); scheduleAutomationRefresh(); },
   });
   const invalidateFields = () => {
@@ -10026,6 +10028,17 @@ export function EntityRecords({
             )}
 
             <RecordLabels labels={editing?.labels} />
+            {editing && (
+              <RecordAutomationButtons entityId={entityId} recordId={editing.id} disabled={dialogRelationEditing}
+                onDone={(version) => {
+                  if (version != null) {
+                    editingVersionRef.current = version;
+                    setEditing((current) => current ? { ...current, version } : current);
+                  }
+                  void queryClient.invalidateQueries({ predicate: q => typeof q.queryKey[0] === "string" && ((q.queryKey[0] as string).startsWith("/api/entities/") || q.queryKey[0] === "card-related-table") });
+                  invalidate();
+                }} />
+            )}
             <CardSnapshotGate snapshot={cardSnapshot}>{cardLayout => (
             <RecordFormBody
               cardLayout={cardLayout}

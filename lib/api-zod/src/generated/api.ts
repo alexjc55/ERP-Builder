@@ -9007,13 +9007,18 @@ export const ListEntityAutomationsResponseItem = zod.object({
 }),
   "isActive": zod.boolean(),
   "triggerJson": zod.object({
-  "type": zod.enum(['record_created', 'record_created_or_status_changed', 'record_updated', 'field_changed', 'status_changed', 'status_transition_requested', 'date_reached', 'page_field_changed', 'inactivity', 'status_age', 'task_due', 'activity_logged', 'task_completed']).describe('record_created_or_status_changed matches record.created or status.changed only, never record.updated. It has no from\/to status selectors; use common conditions (including __status__) to constrain the record\'s current status.'),
+  "type": zod.enum(['record_created', 'record_created_or_status_changed', 'record_updated', 'field_changed', 'status_changed', 'status_transition_requested', 'manual_button', 'date_reached', 'page_field_changed', 'inactivity', 'status_age', 'task_due', 'activity_logged', 'task_completed']).describe('record_created_or_status_changed matches record.created or status.changed only, never record.updated. It has no from\/to status selectors; use common conditions (including __status__) to constrain the record\'s current status.'),
   "schedule": zod.object({
   "frequency": zod.enum(['minute', 'hour', 'day', 'month']),
   "hour": zod.number().min(listEntityAutomationsResponseTriggerJsonScheduleHourMin).max(listEntityAutomationsResponseTriggerJsonScheduleHourMax),
   "day": zod.number().min(1).max(listEntityAutomationsResponseTriggerJsonScheduleDayMax),
   "timezone": zod.string()
 }).optional(),
+  "buttonLabel": zod.object({
+  "ru": zod.string().optional(),
+  "en": zod.string().optional(),
+  "he": zod.string().optional()
+}).optional().describe('For manual_button, the button caption in a record card.'),
   "repeatHours": zod.number().min(1).nullish(),
   "maxRuns": zod.number().min(1).nullish(),
   "days": zod.number().min(listEntityAutomationsResponseTriggerJsonDaysMin).optional(),
@@ -9167,7 +9172,16 @@ export const ListEntityAutomationsResponseItem = zod.object({
 })])).min(1).max(listEntityAutomationsResponseActionsJsonItemOutputTwoFilenameTemplateTwoSectionsMax)
 })]),
   "overwrite": zod.enum(['replace', 'error'])
-})]).optional()
+})]).optional(),
+  "linkBackFieldKey": zod.string().optional().describe('For create_record, the relation field of the new record linked to the triggering record.'),
+  "copyLines": zod.object({
+  "sourceFieldKey": zod.string(),
+  "targetFieldKey": zod.string(),
+  "mapping": zod.record(zod.string(), zod.string()).describe('Target position field key to source position field key.'),
+  "onlyStatusIds": zod.array(zod.number()).optional(),
+  "doneStatusId": zod.number().nullish(),
+  "requireLines": zod.boolean().optional()
+}).optional().describe('For create_record, copies the triggering record\'s positions into new positions of the created record.')
 })),
   "sortOrder": zod.number(),
   "createdAt": zod.coerce.date(),
@@ -9273,13 +9287,18 @@ export const CreateEntityAutomationBody = zod.object({
 }).optional(),
   "isActive": zod.boolean().optional(),
   "triggerJson": zod.object({
-  "type": zod.enum(['record_created', 'record_created_or_status_changed', 'record_updated', 'field_changed', 'status_changed', 'status_transition_requested', 'date_reached', 'page_field_changed', 'inactivity', 'status_age', 'task_due', 'activity_logged', 'task_completed']).describe('record_created_or_status_changed matches record.created or status.changed only, never record.updated. It has no from\/to status selectors; use common conditions (including __status__) to constrain the record\'s current status.'),
+  "type": zod.enum(['record_created', 'record_created_or_status_changed', 'record_updated', 'field_changed', 'status_changed', 'status_transition_requested', 'manual_button', 'date_reached', 'page_field_changed', 'inactivity', 'status_age', 'task_due', 'activity_logged', 'task_completed']).describe('record_created_or_status_changed matches record.created or status.changed only, never record.updated. It has no from\/to status selectors; use common conditions (including __status__) to constrain the record\'s current status.'),
   "schedule": zod.object({
   "frequency": zod.enum(['minute', 'hour', 'day', 'month']),
   "hour": zod.number().min(createEntityAutomationBodyTriggerJsonScheduleHourMin).max(createEntityAutomationBodyTriggerJsonScheduleHourMax),
   "day": zod.number().min(1).max(createEntityAutomationBodyTriggerJsonScheduleDayMax),
   "timezone": zod.string()
 }).optional(),
+  "buttonLabel": zod.object({
+  "ru": zod.string().optional(),
+  "en": zod.string().optional(),
+  "he": zod.string().optional()
+}).optional().describe('For manual_button, the button caption in a record card.'),
   "repeatHours": zod.number().min(1).nullish(),
   "maxRuns": zod.number().min(1).nullish(),
   "days": zod.number().min(createEntityAutomationBodyTriggerJsonDaysMin).optional(),
@@ -9433,7 +9452,16 @@ export const CreateEntityAutomationBody = zod.object({
 })])).min(1).max(createEntityAutomationBodyActionsJsonItemOutputTwoFilenameTemplateTwoSectionsMax)
 })]),
   "overwrite": zod.enum(['replace', 'error'])
-})]).optional()
+})]).optional(),
+  "linkBackFieldKey": zod.string().optional().describe('For create_record, the relation field of the new record linked to the triggering record.'),
+  "copyLines": zod.object({
+  "sourceFieldKey": zod.string(),
+  "targetFieldKey": zod.string(),
+  "mapping": zod.record(zod.string(), zod.string()).describe('Target position field key to source position field key.'),
+  "onlyStatusIds": zod.array(zod.number()).optional(),
+  "doneStatusId": zod.number().nullish(),
+  "requireLines": zod.boolean().optional()
+}).optional().describe('For create_record, copies the triggering record\'s positions into new positions of the created record.')
 })).default(createEntityAutomationBodyActionsJsonDefault),
   "sortOrder": zod.number().optional()
 })
@@ -9458,6 +9486,40 @@ export const ListEntityAutomationRunsResponseItem = zod.object({
   "createdAt": zod.coerce.date()
 })
 export const ListEntityAutomationRunsResponse = zod.array(ListEntityAutomationRunsResponseItem)
+
+
+/**
+ * @summary Active button-triggered automations of an entity (for record cards)
+ */
+export const ListAutomationButtonsParams = zod.object({
+  "entityId": zod.coerce.number()
+})
+
+export const ListAutomationButtonsResponseItem = zod.object({
+  "id": zod.number(),
+  "label": zod.object({
+  "ru": zod.string().optional(),
+  "en": zod.string().optional(),
+  "he": zod.string().optional()
+})
+})
+export const ListAutomationButtonsResponse = zod.array(ListAutomationButtonsResponseItem)
+
+
+/**
+ * @summary Run a button-triggered automation for one record
+ */
+export const RunAutomationButtonParams = zod.object({
+  "id": zod.coerce.number(),
+  "automationId": zod.coerce.number()
+})
+
+export const RunAutomationButtonResponse = zod.object({
+  "status": zod.enum(['success', 'skipped', 'error']),
+  "message": zod.string().optional(),
+  "createdRecordIds": zod.array(zod.number()).optional(),
+  "recordVersion": zod.number().optional().describe('Current version of the record the button was pressed on.')
+})
 
 
 /**
@@ -9557,13 +9619,18 @@ export const GetAutomationResponse = zod.object({
 }),
   "isActive": zod.boolean(),
   "triggerJson": zod.object({
-  "type": zod.enum(['record_created', 'record_created_or_status_changed', 'record_updated', 'field_changed', 'status_changed', 'status_transition_requested', 'date_reached', 'page_field_changed', 'inactivity', 'status_age', 'task_due', 'activity_logged', 'task_completed']).describe('record_created_or_status_changed matches record.created or status.changed only, never record.updated. It has no from\/to status selectors; use common conditions (including __status__) to constrain the record\'s current status.'),
+  "type": zod.enum(['record_created', 'record_created_or_status_changed', 'record_updated', 'field_changed', 'status_changed', 'status_transition_requested', 'manual_button', 'date_reached', 'page_field_changed', 'inactivity', 'status_age', 'task_due', 'activity_logged', 'task_completed']).describe('record_created_or_status_changed matches record.created or status.changed only, never record.updated. It has no from\/to status selectors; use common conditions (including __status__) to constrain the record\'s current status.'),
   "schedule": zod.object({
   "frequency": zod.enum(['minute', 'hour', 'day', 'month']),
   "hour": zod.number().min(getAutomationResponseTriggerJsonScheduleHourMin).max(getAutomationResponseTriggerJsonScheduleHourMax),
   "day": zod.number().min(1).max(getAutomationResponseTriggerJsonScheduleDayMax),
   "timezone": zod.string()
 }).optional(),
+  "buttonLabel": zod.object({
+  "ru": zod.string().optional(),
+  "en": zod.string().optional(),
+  "he": zod.string().optional()
+}).optional().describe('For manual_button, the button caption in a record card.'),
   "repeatHours": zod.number().min(1).nullish(),
   "maxRuns": zod.number().min(1).nullish(),
   "days": zod.number().min(getAutomationResponseTriggerJsonDaysMin).optional(),
@@ -9717,7 +9784,16 @@ export const GetAutomationResponse = zod.object({
 })])).min(1).max(getAutomationResponseActionsJsonItemOutputTwoFilenameTemplateTwoSectionsMax)
 })]),
   "overwrite": zod.enum(['replace', 'error'])
-})]).optional()
+})]).optional(),
+  "linkBackFieldKey": zod.string().optional().describe('For create_record, the relation field of the new record linked to the triggering record.'),
+  "copyLines": zod.object({
+  "sourceFieldKey": zod.string(),
+  "targetFieldKey": zod.string(),
+  "mapping": zod.record(zod.string(), zod.string()).describe('Target position field key to source position field key.'),
+  "onlyStatusIds": zod.array(zod.number()).optional(),
+  "doneStatusId": zod.number().nullish(),
+  "requireLines": zod.boolean().optional()
+}).optional().describe('For create_record, copies the triggering record\'s positions into new positions of the created record.')
 })),
   "sortOrder": zod.number(),
   "createdAt": zod.coerce.date(),
@@ -9820,13 +9896,18 @@ export const UpdateAutomationBody = zod.object({
 }).optional(),
   "isActive": zod.boolean().optional(),
   "triggerJson": zod.object({
-  "type": zod.enum(['record_created', 'record_created_or_status_changed', 'record_updated', 'field_changed', 'status_changed', 'status_transition_requested', 'date_reached', 'page_field_changed', 'inactivity', 'status_age', 'task_due', 'activity_logged', 'task_completed']).describe('record_created_or_status_changed matches record.created or status.changed only, never record.updated. It has no from\/to status selectors; use common conditions (including __status__) to constrain the record\'s current status.'),
+  "type": zod.enum(['record_created', 'record_created_or_status_changed', 'record_updated', 'field_changed', 'status_changed', 'status_transition_requested', 'manual_button', 'date_reached', 'page_field_changed', 'inactivity', 'status_age', 'task_due', 'activity_logged', 'task_completed']).describe('record_created_or_status_changed matches record.created or status.changed only, never record.updated. It has no from\/to status selectors; use common conditions (including __status__) to constrain the record\'s current status.'),
   "schedule": zod.object({
   "frequency": zod.enum(['minute', 'hour', 'day', 'month']),
   "hour": zod.number().min(updateAutomationBodyTriggerJsonScheduleHourMin).max(updateAutomationBodyTriggerJsonScheduleHourMax),
   "day": zod.number().min(1).max(updateAutomationBodyTriggerJsonScheduleDayMax),
   "timezone": zod.string()
 }).optional(),
+  "buttonLabel": zod.object({
+  "ru": zod.string().optional(),
+  "en": zod.string().optional(),
+  "he": zod.string().optional()
+}).optional().describe('For manual_button, the button caption in a record card.'),
   "repeatHours": zod.number().min(1).nullish(),
   "maxRuns": zod.number().min(1).nullish(),
   "days": zod.number().min(updateAutomationBodyTriggerJsonDaysMin).optional(),
@@ -9980,7 +10061,16 @@ export const UpdateAutomationBody = zod.object({
 })])).min(1).max(updateAutomationBodyActionsJsonItemOutputTwoFilenameTemplateTwoSectionsMax)
 })]),
   "overwrite": zod.enum(['replace', 'error'])
-})]).optional()
+})]).optional(),
+  "linkBackFieldKey": zod.string().optional().describe('For create_record, the relation field of the new record linked to the triggering record.'),
+  "copyLines": zod.object({
+  "sourceFieldKey": zod.string(),
+  "targetFieldKey": zod.string(),
+  "mapping": zod.record(zod.string(), zod.string()).describe('Target position field key to source position field key.'),
+  "onlyStatusIds": zod.array(zod.number()).optional(),
+  "doneStatusId": zod.number().nullish(),
+  "requireLines": zod.boolean().optional()
+}).optional().describe('For create_record, copies the triggering record\'s positions into new positions of the created record.')
 })).optional(),
   "sortOrder": zod.number().optional()
 })
@@ -10075,13 +10165,18 @@ export const UpdateAutomationResponse = zod.object({
 }),
   "isActive": zod.boolean(),
   "triggerJson": zod.object({
-  "type": zod.enum(['record_created', 'record_created_or_status_changed', 'record_updated', 'field_changed', 'status_changed', 'status_transition_requested', 'date_reached', 'page_field_changed', 'inactivity', 'status_age', 'task_due', 'activity_logged', 'task_completed']).describe('record_created_or_status_changed matches record.created or status.changed only, never record.updated. It has no from\/to status selectors; use common conditions (including __status__) to constrain the record\'s current status.'),
+  "type": zod.enum(['record_created', 'record_created_or_status_changed', 'record_updated', 'field_changed', 'status_changed', 'status_transition_requested', 'manual_button', 'date_reached', 'page_field_changed', 'inactivity', 'status_age', 'task_due', 'activity_logged', 'task_completed']).describe('record_created_or_status_changed matches record.created or status.changed only, never record.updated. It has no from\/to status selectors; use common conditions (including __status__) to constrain the record\'s current status.'),
   "schedule": zod.object({
   "frequency": zod.enum(['minute', 'hour', 'day', 'month']),
   "hour": zod.number().min(updateAutomationResponseTriggerJsonScheduleHourMin).max(updateAutomationResponseTriggerJsonScheduleHourMax),
   "day": zod.number().min(1).max(updateAutomationResponseTriggerJsonScheduleDayMax),
   "timezone": zod.string()
 }).optional(),
+  "buttonLabel": zod.object({
+  "ru": zod.string().optional(),
+  "en": zod.string().optional(),
+  "he": zod.string().optional()
+}).optional().describe('For manual_button, the button caption in a record card.'),
   "repeatHours": zod.number().min(1).nullish(),
   "maxRuns": zod.number().min(1).nullish(),
   "days": zod.number().min(updateAutomationResponseTriggerJsonDaysMin).optional(),
@@ -10235,7 +10330,16 @@ export const UpdateAutomationResponse = zod.object({
 })])).min(1).max(updateAutomationResponseActionsJsonItemOutputTwoFilenameTemplateTwoSectionsMax)
 })]),
   "overwrite": zod.enum(['replace', 'error'])
-})]).optional()
+})]).optional(),
+  "linkBackFieldKey": zod.string().optional().describe('For create_record, the relation field of the new record linked to the triggering record.'),
+  "copyLines": zod.object({
+  "sourceFieldKey": zod.string(),
+  "targetFieldKey": zod.string(),
+  "mapping": zod.record(zod.string(), zod.string()).describe('Target position field key to source position field key.'),
+  "onlyStatusIds": zod.array(zod.number()).optional(),
+  "doneStatusId": zod.number().nullish(),
+  "requireLines": zod.boolean().optional()
+}).optional().describe('For create_record, copies the triggering record\'s positions into new positions of the created record.')
 })),
   "sortOrder": zod.number(),
   "createdAt": zod.coerce.date(),
@@ -10713,7 +10817,8 @@ export const CheckRecordStatusDocumentsResponse = zod.object({
   "typeId": zod.string(),
   "name": zod.string(),
   "allowSkip": zod.boolean(),
-  "count": zod.number()
+  "count": zod.number(),
+  "files": zod.array(zod.string()).optional().describe('Names of the files that satisfy this requirement.')
 }))
 })
 

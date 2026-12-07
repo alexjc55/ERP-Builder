@@ -9,11 +9,14 @@ import type { AutomationCheckSchedule } from './automationCheckSchedule';
 import type { AutomationTriggerBaseline } from './automationTriggerBaseline';
 import type { AutomationTriggerKindsItem } from './automationTriggerKindsItem';
 import type { AutomationTriggerType } from './automationTriggerType';
+import type { MultilingualText } from './multilingualText';
 
 export interface AutomationTrigger {
   /** record_created_or_status_changed matches record.created or status.changed only, never record.updated. It has no from/to status selectors; use common conditions (including __status__) to constrain the record's current status. */
   type: AutomationTriggerType;
   schedule?: AutomationCheckSchedule;
+  /** For manual_button, the button caption in a record card. */
+  buttonLabel?: MultilingualText;
   /**
      * @minimum 1
      * @nullable

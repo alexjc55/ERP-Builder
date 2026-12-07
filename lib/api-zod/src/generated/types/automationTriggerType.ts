@@ -19,6 +19,7 @@ export const AutomationTriggerType = {
   field_changed: 'field_changed',
   status_changed: 'status_changed',
   status_transition_requested: 'status_transition_requested',
+  manual_button: 'manual_button',
   date_reached: 'date_reached',
   page_field_changed: 'page_field_changed',
   inactivity: 'inactivity',

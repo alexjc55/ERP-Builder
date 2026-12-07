@@ -84,6 +84,11 @@ const monitoringOptions = {
 };
 export const automationTriggerSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("status_transition_requested") }),
+  /** Runs only when a user presses the automation's button in a record card. */
+  z.object({
+    type: z.literal("manual_button"),
+    buttonLabel: z.object({ ru: z.string().max(80).optional(), en: z.string().max(80).optional(), he: z.string().max(80).optional() }).optional(),
+  }),
   z.object({ type: z.literal("activity_logged") }),
   z.object({ type: z.literal("task_completed") }),
   z.object({
@@ -213,6 +218,23 @@ export const automationActionSchema = z.discriminatedUnion("type", [
     targetEntityId: z.number().int(),
     mapping: z.array(automationMappingSchema).default([]),
     statusId: z.number().int().nullable().optional(),
+    /** Relation field of the NEW record that is linked back to the triggering record. */
+    linkBackFieldKey: z.string().min(1).optional(),
+    /** Copy (not link) the triggering record's positions into new positions of the created record. */
+    copyLines: z.object({
+      /** Relation field of the triggering record that lists its positions. */
+      sourceFieldKey: z.string().min(1),
+      /** Relation field of the NEW record that lists its positions. */
+      targetFieldKey: z.string().min(1),
+      /** target position field → source position field. */
+      mapping: z.record(z.string(), z.string()).default({}),
+      /** Copy only positions in these statuses (empty = all). */
+      onlyStatusIds: z.array(z.number().int()).max(50).default([]),
+      /** Status set on each copied source position, so it is not copied again. */
+      doneStatusId: z.number().int().nullable().optional(),
+      /** Fail instead of creating an empty record when nothing is eligible. */
+      requireLines: z.boolean().optional(),
+    }).optional(),
   }),
   /** Update every record of `targetEntityId` matching `match` (all conditions). */
   z.object({

@@ -81,6 +81,7 @@ import { logger } from "./logger";
 import { lockAndValidateGdriveFileReferences } from "./gdrive-file-reference-lock";
 import { buildAutomationWebhookPayload } from "./automation-webhook-payload";
 import { relatedStatusTarget } from "./automation-related-status";
+import { CreateRecordActionError, needsLinkedCreate, referenceMappingKeys, runLinkedCreateRecord } from "./automation-create-record";
 
 /**
  * Stage 16 — Automations Engine (runtime).
@@ -1183,6 +1184,8 @@ async function systemSetPageValue(
 }
 
 /** Execute one automation's actions in order. Returns a per-action summary. */
+type ActionSummary = { type: string; ok: boolean; matched?: number; error?: string; diagnostic?: WebhookDiagnostic; recordIds?: number[] };
+
 async function runActions(
   actions: AutomationAction[],
   ctx: {
@@ -1200,13 +1203,14 @@ async function runActions(
     notificationKey: string;
   },
   log: Log,
-): Promise<{ type: string; ok: boolean; matched?: number; error?: string; diagnostic?: WebhookDiagnostic }[]> {
-  const summary: { type: string; ok: boolean; matched?: number; error?: string; diagnostic?: WebhookDiagnostic }[] = [];
+): Promise<ActionSummary[]> {
+  const summary: ActionSummary[] = [];
   for (const [actionIndex, action] of actions.entries()) {
     let ok = false;
     let matched: number | undefined;
     let error: string | undefined;
     let diagnostic: WebhookDiagnostic | undefined;
+    let recordIds: number[] | undefined;
     switch (action.type) {
       case "notify":
       case "create_task": {
@@ -1246,6 +1250,22 @@ async function runActions(
         break;
       }
       case "create_record": {
+        if (needsLinkedCreate(action)) {
+          try {
+            const refKeys = referenceMappingKeys(action.mapping ?? [], await loadActiveFields(ctx.entityId), await loadActiveFields(action.targetEntityId));
+            const scalar = await buildMappedValues((action.mapping ?? []).filter((m) => !refKeys.has(m.targetFieldKey)), {
+              entityId: ctx.entityId, recordId: ctx.recordId, values: ctx.values, statusId: ctx.statusId,
+              formulaOptions: ctx.formulaOptions, pageContexts: ctx.pageContexts,
+            });
+            recordIds = await runLinkedCreateRecord(action, ctx, scalar,
+              (tx, lineId, statusId, afterCommit) => systemUpdateRecord(lineId, undefined, statusId, ctx.actorUserId, log, { transaction: tx, afterCommit }), log);
+            ok = true;
+          } catch (err) {
+            error = err instanceof CreateRecordActionError || err instanceof UniqueKeyError ? err.message : String(err);
+            if (!(err instanceof CreateRecordActionError)) log.error({ err, automationId: ctx.automationId, recordId: ctx.recordId }, "Linked create_record failed");
+          }
+          break;
+        }
         const values = await buildMappedValues(action.mapping ?? [], {
           entityId: ctx.entityId,
           recordId: ctx.recordId,
@@ -1351,7 +1371,9 @@ async function runActions(
         break;
       }
     }
-    summary.push({ type: action.type, ok, ...(matched != null ? { matched } : {}), ...(error ? { error } : {}), ...(diagnostic ? { diagnostic } : {}) });
+    summary.push({ type: action.type, ok, ...(matched != null ? { matched } : {}), ...(error ? { error } : {}), ...(diagnostic ? { diagnostic } : {}), ...(recordIds ? { recordIds } : {}) });
+    // A failed linked create stops the run: later actions may depend on the new record.
+    if (!ok && recordIds === undefined && action.type === "create_record" && needsLinkedCreate(action)) return summary;
   }
   return summary;
 }
@@ -1436,6 +1458,7 @@ function triggerMatchesEvent(
 ): boolean {
   switch (trigger.type) {
     case "status_transition_requested":
+    case "manual_button":
       return false; // The synchronous transfer endpoint owns confirmation and execution.
     case "record_created":
       return kind === "record.created";
@@ -1543,7 +1566,7 @@ export async function runOne(
   triggerName: string,
   dedupeKey: string | null,
   monitor?: { taskId?: number; claim?: () => Promise<string | null>; conditionsFalse?: () => Promise<void> },
-): Promise<void> {
+): Promise<RunOutcome | void> {
   const log = logger;
   if ((automation.triggerJson as AutomationTrigger).type === "status_transition_requested") {
     throw new Error("Interactive transfers require a user confirmation through the transfer endpoint");
@@ -1645,7 +1668,7 @@ export async function runOne(
         detail: { reason: "conditions not met", ...readinessDetail },
         dedupeKey,
       }, log);
-      return;
+      return { status: "skipped", actions: [] };
     }
 
     const nextChain = new Set(chain);
@@ -1673,10 +1696,26 @@ export async function runOne(
       detail: { actions: summary, ...readinessDetail },
       dedupeKey,
     }, log);
+    return { status: allOk ? "success" : "error", actions: summary };
   } catch (err) {
     log.error({ err, automationId: automation.id, recordId }, "Automation run failed");
     await writeRun({ automationId: automation.id, entityId, recordId, status: "error", triggerName, detail: { error: String(err) }, dedupeKey }, log);
+    return { status: "error", actions: [] };
   }
+}
+
+export type RunOutcome = { status: "success" | "skipped" | "error"; actions: ActionSummary[] };
+
+/**
+ * Run a button-triggered automation for one record on behalf of the user who
+ * pressed it. The caller has already verified that the user may edit the record;
+ * the actions themselves run as the system, like every other automation.
+ */
+export async function runManualAutomation(automation: EntityAutomation, recordId: number, actorUserId: number): Promise<RunOutcome> {
+  const trigger = safeTrigger(automation.triggerJson);
+  if (!trigger || trigger.type !== "manual_button") return { status: "error", actions: [] };
+  const outcome = await runOne(automation, trigger, automation.entityId, recordId, actorUserId, "manual_button", null);
+  return outcome ?? { status: "skipped", actions: [] };
 }
 
 // ---------------------------------------------------------------------------

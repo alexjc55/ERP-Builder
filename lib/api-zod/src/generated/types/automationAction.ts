@@ -11,6 +11,7 @@ import type { AutomationActionRelationDirection } from './automationActionRelati
 import type { AutomationActionTargetFieldSource } from './automationActionTargetFieldSource';
 import type { AutomationActionType } from './automationActionType';
 import type { AutomationCondition } from './automationCondition';
+import type { AutomationCopyLines } from './automationCopyLines';
 import type { AutomationMapping } from './automationMapping';
 import type { DocumentGenerationOutput } from './documentGenerationOutput';
 import type { TransferConfig } from './transferConfig';
@@ -77,4 +78,7 @@ export interface AutomationAction {
      */
   idempotencyKey?: string;
   output?: DocumentGenerationOutput;
+  /** For create_record, the relation field of the new record linked to the triggering record. */
+  linkBackFieldKey?: string;
+  copyLines?: AutomationCopyLines;
 }

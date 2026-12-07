@@ -5051,6 +5051,8 @@ export type StatusDocumentsCheckRequirementsItem = {
   name: string;
   allowSkip: boolean;
   count: number;
+  /** Names of the files that satisfy this requirement. */
+  files?: string[];
 };
 
 export interface StatusDocumentsCheck {
@@ -5311,6 +5313,7 @@ export const AutomationTriggerType = {
   field_changed: 'field_changed',
   status_changed: 'status_changed',
   status_transition_requested: 'status_transition_requested',
+  manual_button: 'manual_button',
   date_reached: 'date_reached',
   page_field_changed: 'page_field_changed',
   inactivity: 'inactivity',
@@ -5342,6 +5345,8 @@ export interface AutomationTrigger {
   /** record_created_or_status_changed matches record.created or status.changed only, never record.updated. It has no from/to status selectors; use common conditions (including __status__) to constrain the record's current status. */
   type: AutomationTriggerType;
   schedule?: AutomationCheckSchedule;
+  /** For manual_button, the button caption in a record card. */
+  buttonLabel?: MultilingualText;
   /**
      * @minimum 1
      * @nullable
@@ -5477,6 +5482,25 @@ export const AutomationActionLanguage = {
   he: 'he',
 } as const;
 
+/**
+ * Target position field key to source position field key.
+ */
+export type AutomationCopyLinesMapping = {[key: string]: string};
+
+/**
+ * For create_record, copies the triggering record's positions into new positions of the created record.
+ */
+export interface AutomationCopyLines {
+  sourceFieldKey: string;
+  targetFieldKey: string;
+  /** Target position field key to source position field key. */
+  mapping: AutomationCopyLinesMapping;
+  onlyStatusIds?: number[];
+  /** @nullable */
+  doneStatusId?: number | null;
+  requireLines?: boolean;
+}
+
 export interface AutomationAction {
   type: AutomationActionType;
   transferConfig?: TransferConfig;
@@ -5539,6 +5563,31 @@ export interface AutomationAction {
      */
   idempotencyKey?: string;
   output?: DocumentGenerationOutput;
+  /** For create_record, the relation field of the new record linked to the triggering record. */
+  linkBackFieldKey?: string;
+  copyLines?: AutomationCopyLines;
+}
+
+export interface ManualAutomationButton {
+  id: number;
+  label: MultilingualText;
+}
+
+export type ManualAutomationRunResultStatus = typeof ManualAutomationRunResultStatus[keyof typeof ManualAutomationRunResultStatus];
+
+
+export const ManualAutomationRunResultStatus = {
+  success: 'success',
+  skipped: 'skipped',
+  error: 'error',
+} as const;
+
+export interface ManualAutomationRunResult {
+  status: ManualAutomationRunResultStatus;
+  message?: string;
+  createdRecordIds?: number[];
+  /** Current version of the record the button was pressed on. */
+  recordVersion?: number;
 }
 
 export type AutomationConditionConjunction = typeof AutomationConditionConjunction[keyof typeof AutomationConditionConjunction];
