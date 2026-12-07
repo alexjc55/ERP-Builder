@@ -116,7 +116,7 @@ export function RecordTransferDialog({
 
   const lines: TransferLine[] = data?.lines ?? [];
   const restoreOnly=lines.length>0 && lines.every(l=>l.remaining===0) && (data?.transfers.length??0)>0;
-  const restoreText=lang==="en"?"Restore transferred status":lang==="he"?"שחזור סטטוס ההעברה":"Вернуть статус «Передано в производство»";
+  const restoreText=lang==="en"?"Restore transferred status":lang==="he"?"שחזור סטטוס ההעברה":"Вернуть статус передачи";
   const restoreHint=lang==="en"?"All positions were already transferred. Only the status will be restored; no orders, items or documents will be created.":lang==="he"?"כל הפריטים כבר הועברו. רק הסטטוס ישוחזר, ללא יצירת הזמנות, פריטים או מסמכים.":"Все позиции уже переданы. Будет восстановлен только статус — без повторного создания заказов, изделий и документов.";
   const open_ = lines.filter(l => l.remaining > 0);
   const payloadLines = useMemo(() => lines

@@ -920,12 +920,12 @@
     "נותר"
   ],
   "cards.transferPartial": [
-    "Partly sent to production",
-    "הועבר לייצור חלקית"
+    "Partly transferred",
+    "הועבר חלקית"
   ],
   "cards.transferFull": [
-    "Fully sent to production",
-    "הועבר לייצור במלואו"
+    "Fully transferred",
+    "הועבר במלואו"
   ],
   "cards.transferFullyLines": [
     "Fully transferred items",

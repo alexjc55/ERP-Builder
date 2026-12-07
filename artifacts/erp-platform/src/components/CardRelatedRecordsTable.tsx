@@ -855,7 +855,7 @@ export function CardRelatedRecordsTable({
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-100 bg-amber-50/50 px-3 py-1.5 text-xs" data-testid={`text-transfer-progress-${field.fieldKey}`}>
         <span className="font-medium text-slate-700">
-          {left > 0 ? t("cards.transferPartial", "Передано в производство частично") : t("cards.transferFull", "Передано в производство полностью")}
+          {left > 0 ? t("cards.transferPartial", "Передано частично") : t("cards.transferFull", "Передано полностью")}
         </span>
         <span className="text-slate-600">{t("cards.transferFullyLines", "Полностью передано позиций")}: {fully} / {visibleLines.length}</span>
         {left > 0 && <span className="text-amber-700">{t("cards.transferLeftLines", "Осталось передать позиций")}: {left}</span>}

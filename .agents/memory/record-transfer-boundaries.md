@@ -44,3 +44,7 @@ Automatic numbering and VAT defaults need database guards as well as UI settings
 **Why:** The user could not tell from an opened card that a quote was only partly sent to production (requested 2026-12-06).
 
 **How to apply:** Progress needs only read access, re-checks each position and field boundary, and must also show in view-only cards. Never store these numbers as editable field values.
+
+The КП split into orders happens when the card moves to «Замер», not when it moves to production. Partial transfers land in «Частично передано на замер», and «Передано в производство» is an ordinary status. The user chose this. Position statuses are neutral («Передано» / «Частично передано»).
+
+**Why:** Orders must exist from the measurement stage onwards.
