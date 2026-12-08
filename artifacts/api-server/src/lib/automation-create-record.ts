@@ -88,6 +88,36 @@ async function copyReference(
   return null;
 }
 
+const NUMERIC_COPY = new Set(["number", "percent"]);
+/**
+ * "Подстановка с сохранением" for records created by an automation: a field
+ * configured to copy from the record chosen in a single-link relation field is
+ * filled from the record that the automation linked there, exactly as when a
+ * person picks it in the form. Values the automation set explicitly win.
+ */
+async function fillCopiedValues(reader: Reader, fields: EntityField[], values: Record<string, unknown>, linkedByField: Map<string, number[]>) {
+  const cache = new Map<number, Record<string, unknown>>();
+  for (const f of fields) {
+    const cfg = f.copyValueConfigJson as { relationFieldKey?: string; sourceFieldKey?: string } | null;
+    if (!cfg?.relationFieldKey || !cfg.sourceFieldKey) continue;
+    const cur = values[f.fieldKey];
+    if (cur != null && cur !== "") continue;
+    const ids = linkedByField.get(cfg.relationFieldKey);
+    if (!ids || ids.length !== 1) continue;
+    if (!cache.has(ids[0])) {
+      const [row] = await reader.select({ v: entityRecordsTable.valuesJson }).from(entityRecordsTable).where(eq(entityRecordsTable.id, ids[0]));
+      cache.set(ids[0], (row?.v as Record<string, unknown> | undefined) ?? {});
+    }
+    let raw = cache.get(ids[0])![cfg.sourceFieldKey];
+    if (raw == null || raw === "") continue;
+    if (NUMERIC_COPY.has(f.fieldType) && typeof raw === "string") {
+      const n = Number(raw.trim().replace(",", "."));
+      if (Number.isFinite(n)) raw = n;
+    }
+    values[f.fieldKey] = raw;
+  }
+}
+
 /** Mapping entries resolved here instead of by the generic scalar mapping. */
 export function referenceMappingKeys(mapping: AutomationMapping[], sourceFields: EntityField[], targetFields: EntityField[]): Set<string> {
   const out = new Set<string>();
@@ -144,15 +174,17 @@ export async function runLinkedCreateRecord(
     const refKeys = referenceMappingKeys(action.mapping ?? [], sourceFields, targetFields);
     const values: Record<string, unknown> = { ...scalarValues };
     const links: { relation: Relation; isSource: boolean; ids: number[] }[] = [];
+    const headerLinked = new Map<string, number[]>();
     for (const m of action.mapping ?? []) {
       if (!refKeys.has(m.targetFieldKey)) continue;
       const from = sourceFields.find(f => f.fieldKey === m.sourceFieldKey);
       const to = targetFields.find(f => f.fieldKey === m.targetFieldKey);
       if (!from || !to) fail(`Поле «${m.sourceFieldKey ?? m.targetFieldKey}» недоступно`);
       const copy = await copyReference(tx, ctx.entityId, ctx.recordId, from!, to!, action.targetEntityId);
-      if (copy?.links) links.push(copy.links);
+      if (copy?.links) { links.push(copy.links); headerLinked.set(to!.fieldKey, copy.links.ids); }
       else if (copy) values[to!.fieldKey] = copy.value;
     }
+    await fillCopiedValues(tx, targetFields, values, headerLinked);
     if (action.linkBackFieldKey) {
       const back = await relationOf(tx, targetFields.find(f => f.fieldKey === action.linkBackFieldKey && f.fieldType === "relation"), action.targetEntityId);
       if (!back || back.otherEntityId !== ctx.entityId) fail("Поле обратной связи должно указывать на сущность исходной записи");
@@ -209,15 +241,17 @@ export async function runLinkedCreateRecord(
         const sv = (source.valuesJson as Record<string, unknown>) ?? {};
         const lv: Record<string, unknown> = {};
         const lineLinks: typeof links = [];
+        const lineRefs = new Map<string, number[]>();
         for (const [toKey, fromKey] of Object.entries(cl.mapping ?? {})) {
           const from = lineCfg.srcFields.find(f => f.fieldKey === fromKey);
           const to = lineCfg.dstFields.find(f => f.fieldKey === toKey);
           if (!from || !to) fail(`Поле позиции «${fromKey} → ${toKey}» недоступно`);
           if (["formula", "function", "created_at", "latest_activity", "auto_number"].includes(to!.fieldType)) continue;
           const copy = await copyReference(tx, lineCfg.srcRel.otherEntityId, source.id, from!, to!, lineCfg.dstRel.otherEntityId);
-          if (copy?.links) lineLinks.push(copy.links);
+          if (copy?.links) { lineLinks.push(copy.links); lineRefs.set(toKey, copy.links.ids); }
           else lv[toKey] = copy ? copy.value : sv[fromKey];
         }
+        await fillCopiedValues(tx, lineCfg.dstFields, lv, lineRefs);
         const line = await insertValidated(tx, lineCfg.dstRel.otherEntityId, lineCfg.dstFields, lv, lineStatus, gdrive);
         // The created position belongs to the new record (dstRel is seen from the header).
         await insertLinks(tx, lineCfg.dstRel.relation, lineCfg.dstRel.isSource, header.id, [line.id]);
