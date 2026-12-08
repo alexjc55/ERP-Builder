@@ -3486,6 +3486,10 @@ export function EntityRecords({
   const [highlightedRowId, setHighlightedRowId] = useState<number | null>(null);
   const [historyFor, setHistoryFor] = useState<EntityRecord | null>(null);
   const editingVersionRef = useRef<number | undefined>(undefined);
+  // A child-row change in the card (e.g. an inline-added related row linked to
+  // this record) bumps this record's version without reporting it; re-read it
+  // so the next save does not hit a false "changed on the server" conflict.
+  const editingVersionSyncRef = useRef<Promise<void> | null>(null);
 
   // Google-Sheets-style inline editing: which cell is currently being edited.
   const [editingCell, setEditingCell] = useState<{ recordId: number; fieldKey: string | "__status__" } | null>(null);
@@ -6148,6 +6152,7 @@ export function EntityRecords({
     if (editing) {
       void (async () => {
         try {
+          if (editingVersionSyncRef.current) await editingVersionSyncRef.current;
           await updateMutation.mutateAsync({
             id: editing.id,
             data: {
@@ -10062,6 +10067,17 @@ export function EntityRecords({
                   setEditing((current) =>
                     current ? { ...current, version } : current,
                   );
+                } else if (editing) {
+                  const id = editing.id;
+                  const sync = getRecord(id).then((fresh) => {
+                    if ((editingVersionRef.current ?? 0) < fresh.version) {
+                      editingVersionRef.current = fresh.version;
+                      setEditing((current) => current && current.id === id ? { ...current, version: fresh.version } : current);
+                    }
+                  }).catch(() => {}).finally(() => {
+                    if (editingVersionSyncRef.current === sync) editingVersionSyncRef.current = null;
+                  });
+                  editingVersionSyncRef.current = sync;
                 }
                 setRefreshTick((x) => x + 1);
               }}

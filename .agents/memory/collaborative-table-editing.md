@@ -223,3 +223,5 @@ for full-form saves. A genuine same-cell change must still return 409.
 Cell-level base check also treats "cell already equals the submitted value" (and status already equals the submitted status) as no conflict.
 **Why:** production audit showed 409s were the same user re-sending an already-saved value with a stale base after rapid edits; nothing would be overwritten.
 **How to apply:** keep this idempotent exception; a different current value must still 409.
+
+**Card child rows bump the parent version.** Creating/linking a related row from inside a record card (inline «Доп. позиции» etc.) touches the parent record's version without the card being told. The edit dialog re-reads the parent version after any child change and waits for that read before saving. **Why:** otherwise the next card save fails with a false «Record changed concurrently» conflict (seen Dec 2026).
