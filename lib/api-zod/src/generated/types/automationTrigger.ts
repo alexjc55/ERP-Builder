@@ -8,6 +8,7 @@
 import type { AutomationCheckSchedule } from './automationCheckSchedule';
 import type { AutomationTriggerBaseline } from './automationTriggerBaseline';
 import type { AutomationTriggerKindsItem } from './automationTriggerKindsItem';
+import type { AutomationTriggerRunOn } from './automationTriggerRunOn';
 import type { AutomationTriggerType } from './automationTriggerType';
 import type { MultilingualText } from './multilingualText';
 
@@ -17,6 +18,8 @@ export interface AutomationTrigger {
   schedule?: AutomationCheckSchedule;
   /** For manual_button, the button caption in a record card. */
   buttonLabel?: MultilingualText;
+  /** For manual_button, card_save runs it after the record card is saved instead of showing a button. */
+  runOn?: AutomationTriggerRunOn;
   /**
      * @minimum 1
      * @nullable

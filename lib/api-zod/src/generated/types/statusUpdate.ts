@@ -20,6 +20,8 @@ export interface StatusUpdate {
   primaryTagId?: number | null;
   isDefault?: boolean;
   isFinal?: boolean;
+  /** Records in this status cannot be changed or deleted by users; system actions still can. */
+  locksRecord?: boolean;
   /** Omitted value preserves the current preference. */
   hideByDefault?: boolean;
   isArchiveTrigger?: boolean;

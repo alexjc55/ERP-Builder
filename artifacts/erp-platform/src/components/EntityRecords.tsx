@@ -4,7 +4,7 @@ import { resolveDataDirection, type DataDirection } from "@/lib/dataDirection";
 import { DataDirectionContext, DataDirectionContent } from "./DataDirectionContent";
 import { LatestActivityValue } from "./activity/LatestActivityValue";
 import { RecordLabels } from "./RecordLabels";
-import { RecordAutomationButtons } from "./RecordAutomationButtons";
+import { RecordAutomationButtons, useCardSaveAutomations } from "./RecordAutomationButtons";
 import { CellCollabTooltip } from "./CellCollabTooltip";
 import { ACTION_ICON_MASKS } from "@/lib/actionIconMasks";
 import { sameAggregateTopology } from "@/lib/aggregateSnapshot";
@@ -6135,6 +6135,7 @@ export function EntityRecords({
     return { dependent, parentValue, relatedFilterFieldKey: dep?.relatedFilterFieldKey ?? null };
   };
 
+  const runCardSaveAutomations = useCardSaveAutomations(entityId);
   const handleSubmit = ({ dialogRelationEditing, form, statusId, editing, statusDirty }: RecordDialogState) => {
     if (dialogRelationEditing) return;
     // Only send fields the user can see; hidden/view-only are preserved server-side.
@@ -6158,6 +6159,7 @@ export function EntityRecords({
           });
           // Re-check Drive file names against the FINAL saved values (best-effort).
           if (await maybeRenameDriveFiles({ recordId: editing.id, fields, values: valuesJson, uploaderEmail: user?.email, pageId: permPageId })) invalidate();
+          if (await runCardSaveAutomations(editing.id)) invalidate();
         } catch {
           // errors surfaced via mutation onError toasts
         }

@@ -16,9 +16,10 @@ export type CopyLinesDraft = {
   onlyStatusIds: string[];
   doneStatusId: string;
   requireLines: boolean;
+  sourceLinkFieldKey: string;
 };
 
-export const emptyCopyLines = (): CopyLinesDraft => ({ sourceFieldKey: "", targetFieldKey: "", mapping: [], onlyStatusIds: [], doneStatusId: "", requireLines: true });
+export const emptyCopyLines = (): CopyLinesDraft => ({ sourceFieldKey: "", targetFieldKey: "", mapping: [], onlyStatusIds: [], doneStatusId: "", requireLines: true, sourceLinkFieldKey: "" });
 
 const NONE = "__none__";
 
@@ -55,6 +56,9 @@ export function CreateRecordLinkOptions({ currentEntityId, currentFields, target
   const dstLineEntity = copyLines && dstRelId ? otherSide(dstRel, targetEntityId) : 0;
   const { data: srcLineFields = [] } = useListEntityFields(srcLineEntity, { query: { enabled: srcLineEntity > 0, queryKey: getListEntityFieldsQueryKey(srcLineEntity) } });
   const { data: dstLineFields = [] } = useListEntityFields(dstLineEntity, { query: { enabled: dstLineEntity > 0, queryKey: getListEntityFieldsQueryKey(dstLineEntity) } });
+  const { data: srcLineRelations = [] } = useListEntityRelations(srcLineEntity, { query: { enabled: srcLineEntity > 0, queryKey: getListEntityRelationsQueryKey(srcLineEntity) } });
+  const sourceLinkCandidates = srcLineFields.filter(f => f.isActive && f.fieldType === "relation"
+    && linkedEntityOf(f, [...srcLineRelations, ...dstRelations], srcLineEntity) === targetEntityId);
   const { data: srcLineStatuses = [] } = useListEntityStatuses(srcLineEntity, { query: { enabled: srcLineEntity > 0, queryKey: getListEntityStatusesQueryKey(srcLineEntity) } });
   const writable = (f: Field) => f.isActive && !["formula", "function", "lookup", "created_at", "latest_activity"].includes(f.fieldType);
   const upd = (patch: Partial<CopyLinesDraft>) => copyLines && onChange({ copyLines: { ...copyLines, ...patch } });
@@ -125,6 +129,16 @@ export function CreateRecordLinkOptions({ currentEntityId, currentFields, target
                   <SelectContent>
                     <SelectItem value={NONE}>{t("auto.keepStatus", "Не менять")}</SelectItem>
                     {srcLineStatuses.map(s => <SelectItem key={s.id} value={String(s.id)}>{ml(s.nameJson)}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-slate-500">{t("auto.sourceLink", "Связать исходную позицию с новой записью через поле")}</span>
+                <Select value={copyLines.sourceLinkFieldKey || NONE} onValueChange={v => upd({ sourceLinkFieldKey: v === NONE ? "" : v })}>
+                  <SelectTrigger className="w-52" data-testid="select-source-link"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>{t("auto.noLinkBack", "Не связывать")}</SelectItem>
+                    {sourceLinkCandidates.map(f => <SelectItem key={f.fieldKey} value={f.fieldKey}>{name(f)}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>

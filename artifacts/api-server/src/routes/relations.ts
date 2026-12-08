@@ -1,3 +1,4 @@
+import { assertRecordsUnlocked } from "../lib/record-lock";
 import { withLatestActivity } from "../lib/latest-record-activity";
 import { Router, type IRouter } from "express";
 import { guardedRelationRequiresFieldSurface } from "../lib/relation-selection-integrity";
@@ -454,6 +455,7 @@ router.post("/records/:recordId/links", requireAuth, async (req, res): Promise<v
   }
   const sourceRecordId = params.data.recordId;
   const { relationId, targetRecordId, expectedVersion } = body.data;
+  if (!(await assertRecordsUnlocked(req, res, [sourceRecordId, targetRecordId]))) return;
 
   const perms = await getPermissions(req);
 
@@ -615,6 +617,7 @@ router.delete("/links/:id", requireAuth, async (req, res): Promise<void> => {
     res.status(404).json({ error: "Link not found" });
     return;
   }
+  if (!(await assertRecordsUnlocked(req, res, [link.sourceRecordId, link.targetRecordId]))) return;
   const perms = await getPermissions(req);
   // Deleting a link clears the value of any relation field backing it. If that
   // field is lockAfterCreate, clearing is forbidden — guard both ends (the

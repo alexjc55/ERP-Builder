@@ -19,6 +19,8 @@ export const entityStatusesTable = pgTable(
     isDefault: boolean("is_default").notNull().default(false),
     isFinal: boolean("is_final").notNull().default(false),
     hideByDefault: boolean("hide_by_default").notNull().default(false),
+    /** Records in this status cannot be changed or deleted by users (system actions still can). */
+    locksRecord: boolean("locks_record").notNull().default(false),
     isArchiveTrigger: boolean("is_archive_trigger").notNull().default(false),
     archiveAfterDays: integer("archive_after_days").notNull().default(0),
     /** Documents that must exist (by document type) before a record enters this status. */

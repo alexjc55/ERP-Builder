@@ -19,6 +19,8 @@ export interface StatusInput {
   primaryTagId?: number | null;
   isDefault?: boolean;
   isFinal?: boolean;
+  /** Records in this status cannot be changed or deleted by users; system actions still can. */
+  locksRecord?: boolean;
   hideByDefault?: boolean;
   isArchiveTrigger?: boolean;
   /** @minimum 0 */

@@ -24,6 +24,8 @@ type Log = typeof logger;
 /** A configuration or data problem that must be reported to the person who pressed the button. */
 export class CreateRecordActionError extends Error {}
 const fail = (message: string): never => { throw new CreateRecordActionError(message); };
+/** Nothing is eligible for copying: the run is skipped, not failed. */
+export class NothingToCopyError extends CreateRecordActionError {}
 
 /** Whether a create_record action needs the linked/copying path (relations, back-link, positions). */
 export function needsLinkedCreate(action: CreateAction): boolean {
@@ -160,7 +162,7 @@ export async function runLinkedCreateRecord(
     // Positions to copy, decided before anything is written.
     type LinePlan = { source: typeof entityRecordsTable.$inferSelect };
     let lines: LinePlan[] = [];
-    let lineCfg: { srcRel: NonNullable<Awaited<ReturnType<typeof relationOf>>>; dstRel: NonNullable<Awaited<ReturnType<typeof relationOf>>>; srcFields: EntityField[]; dstFields: EntityField[] } | null = null;
+    let lineCfg: { srcRel: NonNullable<Awaited<ReturnType<typeof relationOf>>>; dstRel: NonNullable<Awaited<ReturnType<typeof relationOf>>>; srcFields: EntityField[]; dstFields: EntityField[]; srcLink: Awaited<ReturnType<typeof relationOf>> } | null = null;
     const cl = action.copyLines;
     if (cl) {
       const srcRel = await relationOf(tx, sourceFields.find(f => f.fieldKey === cl.sourceFieldKey && f.fieldType === "relation"), ctx.entityId);
@@ -170,13 +172,18 @@ export async function runLinkedCreateRecord(
         fail("Позиции должны быть отдельными сущностями");
       const srcFields = await loadActiveFields(srcRel!.otherEntityId, tx);
       const dstFields = await loadActiveFields(dstRel!.otherEntityId, tx);
-      lineCfg = { srcRel: srcRel!, dstRel: dstRel!, srcFields, dstFields };
+      let srcLink: Awaited<ReturnType<typeof relationOf>> = null;
+      if (cl.sourceLinkFieldKey) {
+        srcLink = await relationOf(tx, srcFields.find(f => f.fieldKey === cl.sourceLinkFieldKey && f.fieldType === "relation"), srcRel!.otherEntityId);
+        if (!srcLink || srcLink.otherEntityId !== action.targetEntityId) fail("Поле связи исходной позиции должно указывать на сущность новой записи");
+      }
+      lineCfg = { srcRel: srcRel!, dstRel: dstRel!, srcFields, dstFields, srcLink };
       const ids = await linkedIds(tx, srcRel!.relation, srcRel!.isSource, ctx.recordId);
       const rows = ids.length ? await tx.select().from(entityRecordsTable)
         .where(and(eq(entityRecordsTable.entityId, srcRel!.otherEntityId), inArray(entityRecordsTable.id, ids)))
         .orderBy(asc(entityRecordsTable.id)).for("update") : [];
       lines = rows.filter(r => !cl.onlyStatusIds?.length || (r.statusId != null && cl.onlyStatusIds.includes(r.statusId))).map(source => ({ source }));
-      if (cl.requireLines && !lines.length) fail("Нет новых позиций для переноса");
+      if (cl.requireLines && !lines.length) throw new NothingToCopyError("Нет новых позиций для переноса");
       if (cl.doneStatusId != null) {
         const [st] = await tx.select().from(entityStatusesTable).where(and(eq(entityStatusesTable.id, cl.doneStatusId), eq(entityStatusesTable.entityId, srcRel!.otherEntityId)));
         if (!st) fail("Статус перенесённой позиции не принадлежит сущности позиций");
@@ -216,6 +223,14 @@ export async function runLinkedCreateRecord(
         await insertLinks(tx, lineCfg.dstRel.relation, lineCfg.dstRel.isSource, header.id, [line.id]);
         for (const l of lineLinks) { await insertLinks(tx, l.relation, l.isSource, line.id, l.ids); lineLinked.push(...l.ids); }
         all.push(line);
+        // The source position remembers which record it went into.
+        if (lineCfg.srcLink) {
+          const s = lineCfg.srcLink;
+          const col = s.isSource ? recordLinksTable.sourceRecordId : recordLinksTable.targetRecordId;
+          await tx.delete(recordLinksTable).where(and(eq(recordLinksTable.relationId, s.relation.id), eq(col, source.id)));
+          await insertLinks(tx, s.relation, s.isSource, source.id, [header.id]);
+          lineLinked.push(source.id);
+        }
         if (cl.doneStatusId != null && source.statusId !== cl.doneStatusId) {
           if (!await updateLineStatus(tx, source.id, cl.doneStatusId, afterCommit)) fail("Не удалось отметить исходную позицию как перенесённую");
         }

@@ -1,3 +1,4 @@
+import { lockedRecordStatuses, lockedMessage } from "./record-lock";
 import { db, relationsTable, recordLinksTable, entityRecordsTable } from "@workspace/db";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { relationLinkLockViolation } from "./relation-lock";
@@ -84,6 +85,8 @@ export async function replaceSingleRelationLink(opts: {
   validate?: (tx: SelectionTx) => Promise<void>;
   authorizeReparent?: (tx: SelectionTx, change: ReparentChange) => Promise<void>;
   expectedVersion?: number;
+  /** Refuse to change links of records whose status locks them (human writes). */
+  enforceStatusLock?: boolean;
 }): Promise<ReplaceLinkResult> {
   const { relationId, entityId, baseRecordId, direction, linkedRecordId, expectedVersion } = opts;
   const selectedIds = opts.linkedRecordIds ?? (linkedRecordId == null ? [] : [linkedRecordId]);
@@ -136,6 +139,11 @@ export async function replaceSingleRelationLink(opts: {
         previousLinkedIds.every(id => selectedIds.includes(id))
       ) {
         return null;
+      }
+      if (opts.enforceStatusLock) {
+        const touched = [baseRecordId, ...previousLinkedIds.filter(id => !selectedIds.includes(id)), ...selectedIds.filter(id => !previousLinkedIds.includes(id))];
+        const lockedStatuses = await lockedRecordStatuses(touched, tx);
+        if (lockedStatuses.size) return lockedMessage([...lockedStatuses.values()][0]!);
       }
       const removed = await tx
         .delete(recordLinksTable)

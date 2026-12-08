@@ -5,9 +5,11 @@
  * Production ERP Builder API
  * OpenAPI spec version: 0.1.0
  */
+import type { ManualAutomationButtonRunOn } from './manualAutomationButtonRunOn';
 import type { MultilingualText } from './multilingualText';
 
 export interface ManualAutomationButton {
   id: number;
   label: MultilingualText;
+  runOn: ManualAutomationButtonRunOn;
 }

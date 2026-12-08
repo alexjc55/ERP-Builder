@@ -50,7 +50,7 @@ import { MultilingualInput } from "@/components/MultilingualInput";
 import { StatusDocumentRequirementsEditor } from "@/components/StatusDocumentRequirementsEditor";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus, Pencil, Trash2, Loader2, ArrowLeft, CircleDot, Star, Flag, Archive, ChevronUp, ChevronDown, AlertTriangle, EyeOff, Tags as TagsIcon } from "lucide-react";
+import { Plus, Pencil, Trash2, Loader2, ArrowLeft, CircleDot, Star, Flag, Archive, Lock, ChevronUp, ChevronDown, AlertTriangle, EyeOff, Tags as TagsIcon } from "lucide-react";
 import { useML, useT } from "@/lib/i18n";
 import { slugifyKey, uniqueKey } from "@/lib/keys";
 
@@ -91,6 +91,7 @@ export default function EntityStatusesPage() {
   const [sortOrder, setSortOrder] = useState(0);
   const [isActive, setIsActive] = useState(true);
   const [hideByDefault, setHideByDefault] = useState(false);
+  const [locksRecord, setLocksRecord] = useState(false);
   const [requiredDocuments, setRequiredDocuments] = useState<StatusDocumentRequirement[]>([]);
   const [tagIds, setTagIds] = useState<number[]>([]);
   const [showTags, setShowTags] = useState(true);
@@ -220,6 +221,7 @@ export default function EntityStatusesPage() {
     setSortOrder(statuses.length + 1);
     setIsActive(true);
     setHideByDefault(false);
+    setLocksRecord(false);
     setTagIds([]);
     setShowTags(true);
     setPrimaryTagId(null);
@@ -240,6 +242,7 @@ export default function EntityStatusesPage() {
     setSortOrder(status.sortOrder);
     setIsActive(status.isActive);
     setHideByDefault(status.hideByDefault ?? false);
+    setLocksRecord(status.locksRecord ?? false);
     setTagIds(status.tagIds);
     setShowTags(status.showTags ?? true);
     setPrimaryTagId(status.primaryTagId ?? null);
@@ -265,6 +268,7 @@ export default function EntityStatusesPage() {
       sortOrder,
       isActive,
       hideByDefault,
+      locksRecord,
       requiredDocumentsJson: requiredDocuments.filter(r => r.typeId.trim() && r.fieldKeys.length),
       tagIds: [...new Set(tagIds)],
       showTags,
@@ -443,6 +447,12 @@ export default function EntityStatusesPage() {
                             <Flag className="w-3 h-3" /> {t("statuses.final", "Финальный")}
                           </span>
                         )}
+                        {status.locksRecord && (
+                          <span className="inline-flex items-center gap-1 text-slate-500 text-xs" data-testid="status-locks-record">
+                            <Lock className="w-3 h-3 shrink-0" />
+                            {t("statuses.locksRecord", "Запрет изменения записи")}
+                          </span>
+                        )}
                         {status.hideByDefault && (
                           <span className="inline-flex items-center gap-1 text-slate-500 text-xs" data-testid="status-hidden-by-default">
                             <EyeOff className="w-3 h-3 shrink-0" />
@@ -464,7 +474,7 @@ export default function EntityStatusesPage() {
                             {ml(tag!.nameJson)}
                           </Badge>
                         ))}
-                        {!status.isDefault && !status.isFinal && !status.hideByDefault && !status.isArchiveTrigger && status.tagIds.length === 0 && <span className="text-slate-300 text-xs">—</span>}
+                        {!status.isDefault && !status.isFinal && !status.hideByDefault && !status.locksRecord && !status.isArchiveTrigger && status.tagIds.length === 0 && <span className="text-slate-300 text-xs">—</span>}
                       </div>
                     </td>
                     <td className="px-4 py-3">
@@ -610,6 +620,15 @@ export default function EntityStatusesPage() {
               </div>
               <p className="text-xs text-slate-500">
                 {t("statuses.hideByDefaultHint", "Скрывает колонку этого статуса в канбане и записи с этим статусом в таблице по умолчанию. Пользователь может включить их отображение. Это не архивирование и не ограничение доступа.")}
+              </p>
+            </div>
+            <div className="rounded-md border border-slate-200 bg-slate-50/50 p-3 space-y-2">
+              <div className="flex items-center gap-2">
+                <Checkbox id="status-locks-record" checked={locksRecord} onCheckedChange={(checked) => setLocksRecord(checked === true)} data-testid="checkbox-status-locks-record" />
+                <Label htmlFor="status-locks-record">{t("statuses.locksRecord", "Запрет изменения записи")}</Label>
+              </div>
+              <p className="text-xs text-slate-500">
+                {t("statuses.locksRecordHint", "Запись в этом статусе нельзя изменить, удалить, сменить ей статус или связи — ни в карточке, ни в таблице. Автоматизации продолжают работать. Чтобы исправить такую запись, сначала снимите эту отметку у статуса.")}
               </p>
             </div>
             <StatusDocumentRequirementsEditor entityId={entityId} value={requiredDocuments} onChange={setRequiredDocuments} />

@@ -19,4 +19,6 @@ export interface AutomationCopyLines {
   /** @nullable */
   doneStatusId?: number | null;
   requireLines?: boolean;
+  /** Relation field of each copied source position that is linked to the created record. */
+  sourceLinkFieldKey?: string;
 }

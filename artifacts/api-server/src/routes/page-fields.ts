@@ -1,3 +1,4 @@
+import { assertRecordsUnlocked } from "../lib/record-lock";
 import { validateMultipleFiles, multipleFilesConfigError } from "../lib/multiple-files";
 import { Router, type IRouter, type Request, type Response } from "express";
 import {
@@ -1656,6 +1657,7 @@ router.put("/pages/:pageId/records/:recordId/values", requireAuth, async (req, r
   // Record-level update permission on the effective entity is required
   // (honoring a mirror-page override when this page mirrors that entity).
   if (!(await assertRecord(req, res, entityId, "update", pageId))) return;
+  if (!(await assertRecordsUnlocked(req, res, [recordId]))) return;
   // Under "own" scope, the caller may only write to records they own.
   const perms = await getPermissions(req);
   const { scope, scopeFieldKeys } = await effectiveScopeFor(req, perms, entityId, pageId);
@@ -2424,6 +2426,7 @@ router.post("/pages/:pageId/records/bulk-field-values", requireAuth, async (req,
   }
   const entityId = eff.entityId;
   if (!(await assertRecord(req, res, entityId, "update", pageId))) return;
+  if (!(await assertRecordsUnlocked(req, res, recordIds))) return;
 
   const [perms, roleIds, fields, entityFields] = await Promise.all([
     getPermissions(req),
@@ -3952,6 +3955,7 @@ router.put("/pages/:pageId/related-link", requireAuth, async (req, res): Promise
       await validateVisibleSelection(tx, req, entityId, [baseRecordId]);
     },
     expectedVersion: body.data.expectedVersion,
+    enforceStatusLock: true,
   });
   if (!replaced.ok) {
     res.status(replaced.status).json({
@@ -5134,6 +5138,7 @@ router.put("/entities/:entityId/related-link", requireAuth, async (req, res): Pr
       await validateVisibleSelection(tx, req, entityId, [baseRecordId]);
     },
     expectedVersion: body.data.expectedVersion,
+    enforceStatusLock: true,
   });
   if (!replaced.ok) {
     res.status(replaced.status).json({

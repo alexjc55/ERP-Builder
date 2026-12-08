@@ -1,0 +1,1 @@
+ALTER TABLE "entity_statuses" ADD COLUMN "locks_record" boolean DEFAULT false NOT NULL;

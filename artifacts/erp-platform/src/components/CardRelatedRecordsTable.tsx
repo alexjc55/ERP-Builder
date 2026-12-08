@@ -331,7 +331,9 @@ export function CardRelatedRecordsTable({
   const canCreate = draftsReady && !!backField && canRecord(relatedEntityId as number, "create");
   const canAdd = canCreate && draftCols.length > 0 && blockingRequired.length === 0;
   const canUpdate = parentReady && canRecord(relatedEntityId as number, "update");
-  const canEditStatus = canUpdate && !!relatedEntity && transitions != null
+  /** Records in a status that locks them are read-only for everyone (server-enforced). */
+  const rowLocked = (rec: EntityRecord) => rec.statusId != null && statusById.get(rec.statusId)?.locksRecord === true;
+  const canEditStatusAll = canUpdate && !!relatedEntity && transitions != null
     && relatedEntity.statusManualEditPolicy !== "disabled_all"
     && !(relatedEntity.statusManualEditPolicy === "disabled_users" && relatedEntity.statusManualEditUserIds.includes(user?.id ?? -1));
   const statusOptions = (rec: EntityRecord) => {
@@ -347,7 +349,7 @@ export function CardRelatedRecordsTable({
     };
   };
   const commitStatus = async (rec: EntityRecord, value: string) => {
-    if (!canEditStatus || statusPending != null) return;
+    if (!canEditStatusAll || rowLocked(rec) || statusPending != null) return;
     const statusId = value === "" ? null : Number(value);
     const options = statusOptions(rec);
     if (statusId == null ? !options.allowEmpty : !options.statuses.some(s => s.id === statusId)) return;
@@ -752,6 +754,7 @@ export function CardRelatedRecordsTable({
   const writeThroughLookup = (c: Field) => c.fieldType === "lookup" && c.relationConfigJson?.writeThrough === true && !!renderLinkedFilesCell;
   const editableCell = (rec: EntityRecord, c: Field): ReactNode => {
     const display = cell(rec, c);
+    if (rowLocked(rec)) return display;
     if (writeThroughLookup(c)) {
       const linked = projected(rec, c)?.linkedRecordId ?? null;
       if (linked == null) return display;
@@ -885,7 +888,12 @@ export function CardRelatedRecordsTable({
   const statusTd = (rec: EntityRecord) => {
     const st = rec.statusId != null ? statusById.get(rec.statusId) : undefined;
     const options = statusOptions(rec);
-    const display = st ? <CompactStatus name={ml(st.nameJson)} nameJson={st.nameJson} color={st.color} displayTags={st.displayTags} ml={ml} className="text-xs font-medium" />
+    const locked = rowLocked(rec);
+    const canEditStatus = canEditStatusAll && !locked;
+    const display = st ? <span className="inline-flex items-center gap-1">
+        {st.locksRecord && <Lock className="h-3 w-3 shrink-0 text-slate-400" aria-label={t("records.lockedByStatus", "Запись в этом статусе нельзя изменять")} data-testid={`icon-related-locked-${field.fieldKey}-${rec.id}`} />}
+        <CompactStatus name={ml(st.nameJson)} nameJson={st.nameJson} color={st.color} displayTags={st.displayTags} ml={ml} className="text-xs font-medium" />
+      </span>
       : <span className="text-slate-300">—</span>;
     return (
       <td key="__status__" className={`px-3 py-2 align-top ${WRAP}`} style={colStyle(RELATED_STATUS_COLUMN)} data-testid={`status-related-${field.fieldKey}-${rec.id}`}>
@@ -976,7 +984,7 @@ export function CardRelatedRecordsTable({
                   </Fragment>))}
                   {showStatus && statusIndex >= cols.length && statusTd(rec)}
                   {showActions && <td className="px-1 py-2 align-top">
-                    {canDelete && <button type="button" disabled={deleting}
+                    {canDelete && !rowLocked(rec) && <button type="button" disabled={deleting}
                       className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                       title={t("records.delete", "Удалить")} aria-label={t("records.delete", "Удалить")}
                       data-testid={`button-delete-related-${field.fieldKey}-${rec.id}`} onClick={() => setToDelete(rec)}>

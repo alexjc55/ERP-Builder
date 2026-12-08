@@ -81,7 +81,7 @@ import { logger } from "./logger";
 import { lockAndValidateGdriveFileReferences } from "./gdrive-file-reference-lock";
 import { buildAutomationWebhookPayload } from "./automation-webhook-payload";
 import { relatedStatusTarget } from "./automation-related-status";
-import { CreateRecordActionError, needsLinkedCreate, referenceMappingKeys, runLinkedCreateRecord } from "./automation-create-record";
+import { CreateRecordActionError, NothingToCopyError, needsLinkedCreate, referenceMappingKeys, runLinkedCreateRecord } from "./automation-create-record";
 
 /**
  * Stage 16 — Automations Engine (runtime).
@@ -1184,7 +1184,7 @@ async function systemSetPageValue(
 }
 
 /** Execute one automation's actions in order. Returns a per-action summary. */
-type ActionSummary = { type: string; ok: boolean; matched?: number; error?: string; diagnostic?: WebhookDiagnostic; recordIds?: number[] };
+type ActionSummary = { type: string; ok: boolean; matched?: number; error?: string; diagnostic?: WebhookDiagnostic; recordIds?: number[]; nothingToCopy?: boolean };
 
 async function runActions(
   actions: AutomationAction[],
@@ -1211,6 +1211,7 @@ async function runActions(
     let error: string | undefined;
     let diagnostic: WebhookDiagnostic | undefined;
     let recordIds: number[] | undefined;
+    let nothingToCopy = false;
     switch (action.type) {
       case "notify":
       case "create_task": {
@@ -1262,6 +1263,7 @@ async function runActions(
             ok = true;
           } catch (err) {
             error = err instanceof CreateRecordActionError || err instanceof UniqueKeyError ? err.message : String(err);
+            if (err instanceof NothingToCopyError) nothingToCopy = true;
             if (!(err instanceof CreateRecordActionError)) log.error({ err, automationId: ctx.automationId, recordId: ctx.recordId }, "Linked create_record failed");
           }
           break;
@@ -1371,7 +1373,7 @@ async function runActions(
         break;
       }
     }
-    summary.push({ type: action.type, ok, ...(matched != null ? { matched } : {}), ...(error ? { error } : {}), ...(diagnostic ? { diagnostic } : {}), ...(recordIds ? { recordIds } : {}) });
+    summary.push({ type: action.type, ok, ...(matched != null ? { matched } : {}), ...(error ? { error } : {}), ...(diagnostic ? { diagnostic } : {}), ...(recordIds ? { recordIds } : {}), ...(nothingToCopy ? { nothingToCopy } : {}) });
     // A failed linked create stops the run: later actions may depend on the new record.
     if (!ok && recordIds === undefined && action.type === "create_record" && needsLinkedCreate(action)) return summary;
   }
@@ -1687,16 +1689,18 @@ export async function runOne(
       ),
     );
     const allOk = summary.every((s) => s.ok);
+    // Nothing eligible to copy is a normal "no-op" run, not a failure.
+    const runStatus = allOk ? "success" : summary.every((s) => s.ok || s.nothingToCopy) ? "skipped" : "error";
     await writeRun({
       automationId: automation.id,
       entityId,
       recordId,
-      status: allOk ? "success" : "error",
+      status: runStatus,
       triggerName,
       detail: { actions: summary, ...readinessDetail },
       dedupeKey,
     }, log);
-    return { status: allOk ? "success" : "error", actions: summary };
+    return { status: runStatus, actions: summary };
   } catch (err) {
     log.error({ err, automationId: automation.id, recordId }, "Automation run failed");
     await writeRun({ automationId: automation.id, entityId, recordId, status: "error", triggerName, detail: { error: String(err) }, dedupeKey }, log);

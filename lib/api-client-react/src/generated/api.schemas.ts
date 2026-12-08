@@ -4647,6 +4647,8 @@ export interface Status {
   readonly displayTags: readonly StatusDisplayTagsItem[];
   isDefault: boolean;
   isFinal: boolean;
+  /** Records in this status cannot be changed or deleted by users; system actions still can. */
+  locksRecord: boolean;
   /** Soft display preference for tables and Kanban; independent of archival and role permissions. */
   hideByDefault: boolean;
   isArchiveTrigger: boolean;
@@ -5008,6 +5010,8 @@ export interface StatusInput {
   primaryTagId?: number | null;
   isDefault?: boolean;
   isFinal?: boolean;
+  /** Records in this status cannot be changed or deleted by users; system actions still can. */
+  locksRecord?: boolean;
   hideByDefault?: boolean;
   isArchiveTrigger?: boolean;
   /** @minimum 0 */
@@ -5030,6 +5034,8 @@ export interface StatusUpdate {
   primaryTagId?: number | null;
   isDefault?: boolean;
   isFinal?: boolean;
+  /** Records in this status cannot be changed or deleted by users; system actions still can. */
+  locksRecord?: boolean;
   /** Omitted value preserves the current preference. */
   hideByDefault?: boolean;
   isArchiveTrigger?: boolean;
@@ -5323,6 +5329,17 @@ export const AutomationTriggerType = {
   task_completed: 'task_completed',
 } as const;
 
+/**
+ * For manual_button, card_save runs it after the record card is saved instead of showing a button.
+ */
+export type AutomationTriggerRunOn = typeof AutomationTriggerRunOn[keyof typeof AutomationTriggerRunOn];
+
+
+export const AutomationTriggerRunOn = {
+  button: 'button',
+  card_save: 'card_save',
+} as const;
+
 export type AutomationTriggerKindsItem = typeof AutomationTriggerKindsItem[keyof typeof AutomationTriggerKindsItem];
 
 
@@ -5347,6 +5364,8 @@ export interface AutomationTrigger {
   schedule?: AutomationCheckSchedule;
   /** For manual_button, the button caption in a record card. */
   buttonLabel?: MultilingualText;
+  /** For manual_button, card_save runs it after the record card is saved instead of showing a button. */
+  runOn?: AutomationTriggerRunOn;
   /**
      * @minimum 1
      * @nullable
@@ -5499,6 +5518,8 @@ export interface AutomationCopyLines {
   /** @nullable */
   doneStatusId?: number | null;
   requireLines?: boolean;
+  /** Relation field of each copied source position that is linked to the created record. */
+  sourceLinkFieldKey?: string;
 }
 
 export interface AutomationAction {
@@ -5568,9 +5589,18 @@ export interface AutomationAction {
   copyLines?: AutomationCopyLines;
 }
 
+export type ManualAutomationButtonRunOn = typeof ManualAutomationButtonRunOn[keyof typeof ManualAutomationButtonRunOn];
+
+
+export const ManualAutomationButtonRunOn = {
+  button: 'button',
+  card_save: 'card_save',
+} as const;
+
 export interface ManualAutomationButton {
   id: number;
   label: MultilingualText;
+  runOn: ManualAutomationButtonRunOn;
 }
 
 export type ManualAutomationRunResultStatus = typeof ManualAutomationRunResultStatus[keyof typeof ManualAutomationRunResultStatus];

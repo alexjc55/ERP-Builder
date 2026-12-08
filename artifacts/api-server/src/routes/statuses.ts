@@ -285,6 +285,7 @@ router.put("/statuses/:id", requireAuth, requireAdmin("entities"), async (req, r
   if (body.isDefault != null) updateData.isDefault = body.isDefault;
   if (body.isFinal != null) updateData.isFinal = body.isFinal;
   if (body.hideByDefault !== undefined) updateData.hideByDefault = body.hideByDefault;
+  if (body.locksRecord !== undefined) updateData.locksRecord = body.locksRecord;
   if (body.requiredDocumentsJson !== undefined) {
     const docError = await validateStatusDocumentRequirements(current.entityId, body.requiredDocumentsJson);
     if (docError) {

@@ -1,3 +1,4 @@
+import { assertRecordsUnlocked, lockedRecordStatuses } from "../lib/record-lock";
 import { validateMultipleFiles, multipleFileReferences } from "../lib/multiple-files";
 import { Router, type IRouter } from "express";
 import { withLatestActivity } from "../lib/latest-record-activity";
@@ -4653,6 +4654,7 @@ router.put("/records/:id", requireAuth, async (req, res): Promise<void> => {
     return;
   }
   if (!(await assertRecord(req, res, existing.entityId, "update", input.pageId))) return;
+  if (!(await assertRecordsUnlocked(req, res, [recordId]))) return;
 
   const perms = await getPermissions(req);
   const fields = await loadActiveFields(existing.entityId);
@@ -5143,6 +5145,7 @@ router.delete("/records/:id", requireAuth, async (req, res): Promise<void> => {
     return;
   }
   if (!(await assertRecord(req, res, existing.entityId, "delete", body.data.pageId))) return;
+  if (!(await assertRecordsUnlocked(req, res, [existing.id]))) return;
 
   const perms = await getPermissions(req);
   const fields = await loadActiveFields(existing.entityId);
@@ -5531,6 +5534,7 @@ router.post("/records/bulk-field", requireAuth, async (req, res): Promise<void> 
   }
   const recordIds = [...new Set(body.data.recordIds)].sort((a, b) => a - b);
   if (!(await assertRecord(req, res, entityId, "update", pageId))) return;
+  if (!(await assertRecordsUnlocked(req, res, recordIds))) return;
 
   const [perms, fields] = await Promise.all([getPermissions(req), loadActiveFields(entityId)]);
   const field = fields.find((candidate) => candidate.fieldKey === fieldKey);
@@ -5962,13 +5966,14 @@ router.post("/records/bulk", requireAuth, async (req, res): Promise<void> => {
     .from(entityRecordsTable)
     .where(and(eq(entityRecordsTable.entityId, entityId), inArray(entityRecordsTable.id, uniqueIds)));
   const byId = new Map(rows.map((r) => [r.id, r]));
+  const lockedIds = isDelete ? await lockedRecordStatuses(uniqueIds) : new Map<number, string>();
 
   const successIds: number[] = [];
   const failedIds: number[] = [];
   const versions: Record<string, number> = {};
   for (const id of uniqueIds) {
     const existing = byId.get(id);
-    if (!existing) {
+    if (!existing || lockedIds.has(id)) {
       failedIds.push(id);
       continue;
     }

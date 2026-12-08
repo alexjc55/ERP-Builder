@@ -23,6 +23,8 @@ export interface Status {
   readonly displayTags: readonly StatusDisplayTagsItem[];
   isDefault: boolean;
   isFinal: boolean;
+  /** Records in this status cannot be changed or deleted by users; system actions still can. */
+  locksRecord: boolean;
   /** Soft display preference for tables and Kanban; independent of archival and role permissions. */
   hideByDefault: boolean;
   isArchiveTrigger: boolean;

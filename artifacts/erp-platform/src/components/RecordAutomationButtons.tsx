@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Play, Loader2 } from "lucide-react";
-import { useListAutomationButtons, getListAutomationButtonsQueryKey, useRunAutomationButton } from "@workspace/api-client-react";
+import { useListAutomationButtons, getListAutomationButtonsQueryKey, useRunAutomationButton, listAutomationButtons, runAutomationButton } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useT, useML } from "@/lib/i18n";
@@ -17,7 +18,8 @@ export function RecordAutomationButtons({ entityId, recordId, disabled, onDone }
   const ml = useML();
   const { toast } = useToast();
   const [runningId, setRunningId] = useState<number | null>(null);
-  const { data: buttons = [] } = useListAutomationButtons(entityId, { query: { queryKey: getListAutomationButtonsQueryKey(entityId), staleTime: 60_000 } });
+  const { data: allButtons = [] } = useListAutomationButtons(entityId, { query: { queryKey: getListAutomationButtonsQueryKey(entityId), staleTime: 60_000 } });
+  const buttons = allButtons.filter(b => b.runOn !== "card_save");
   const run = useRunAutomationButton();
   const { isGuest } = useAuth();
   if (isGuest || !buttons.length) return null;
@@ -48,4 +50,40 @@ export function RecordAutomationButtons({ entityId, recordId, disabled, onDone }
       ))}
     </div>
   );
+}
+
+/**
+ * Automations configured to run when the record card is saved. Returns a runner
+ * to call after a successful save; "nothing to do" outcomes stay silent.
+ * Resolves to true when any automation changed data.
+ */
+export function useCardSaveAutomations(entityId: number) {
+  const t = useT();
+  const ml = useML();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const { isGuest } = useAuth();
+  return useCallback(async (recordId: number): Promise<boolean> => {
+    if (isGuest) return false;
+    let list;
+    try {
+      list = await queryClient.fetchQuery({ queryKey: getListAutomationButtonsQueryKey(entityId), queryFn: () => listAutomationButtons(entityId), staleTime: 60_000 });
+    } catch { return false; }
+    let changed = false;
+    for (const b of list.filter(x => x.runOn === "card_save")) {
+      try {
+        const result = await runAutomationButton(recordId, b.id);
+        if (result.status === "success") {
+          changed = true;
+          toast({ title: ml(b.label), description: t("auto.button.done", "Готово") });
+        } else if (result.status === "error") {
+          toast({ title: `${ml(b.label)}: ${t("auto.button.notDone", "Не выполнено")}`, description: result.message || t("auto.button.failed", "Автоматизация завершилась с ошибкой"), variant: "destructive" });
+        }
+      } catch (err) {
+        toast({ title: `${ml(b.label)}: ${t("auto.button.notDone", "Не выполнено")}`, description: (err as { data?: { error?: string } })?.data?.error ?? String(err), variant: "destructive" });
+      }
+    }
+    if (changed) void queryClient.invalidateQueries({ predicate: q => typeof q.queryKey[0] === "string" && ((q.queryKey[0] as string).startsWith("/api/entities/") || q.queryKey[0] === "card-related-table") });
+    return changed;
+  }, [entityId, isGuest, ml, queryClient, t, toast]);
 }

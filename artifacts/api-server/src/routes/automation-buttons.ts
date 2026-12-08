@@ -27,7 +27,7 @@ router.get("/entities/:entityId/automation-buttons", requireAuth, async (req, re
   if (!Number.isInteger(entityId)) { res.status(400).json({ error: "Invalid entity" }); return; }
   const perms = await getPermissions(req);
   if (!perms.superAdmin && !canRecord(perms, entityId, "view")) { res.json([]); return; }
-  res.json((await buttonsOf(entityId)).map(a => ({ id: a.id, label: label(a) })));
+  res.json((await buttonsOf(entityId)).map(a => ({ id: a.id, label: label(a), runOn: (a.triggerJson as { runOn?: string }).runOn === "card_save" ? "card_save" : "button" })));
 });
 
 router.post("/records/:id/automation-buttons/:automationId/run", requireAuth, async (req, res): Promise<void> => {
@@ -46,7 +46,7 @@ router.post("/records/:id/automation-buttons/:automationId/run", requireAuth, as
   const createdRecordIds = outcome.actions.flatMap(a => a.recordIds ?? []);
   const [current] = await db.select({ version: entityRecordsTable.version }).from(entityRecordsTable).where(eq(entityRecordsTable.id, recordId));
   res.json({
-    status: outcome.status,
+    status: failed?.nothingToCopy ? "skipped" : outcome.status,
     ...(outcome.status === "skipped" ? { message: "Условия автоматизации не выполнены для этой записи" } : {}),
     ...(failed?.error ? { message: failed.error } : {}),
     createdRecordIds,

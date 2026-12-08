@@ -16276,5 +16276,59 @@
     "ru": "Укажите поля позиций для копирования",
     "en": "Choose the position fields to copy",
     "he": "בחרו את שדות הפריטים להעתקה"
+  },
+  {
+    "key": "records.lockedByStatus",
+    "ru": "Запись в этом статусе нельзя изменять",
+    "en": "This record cannot be changed in its current status",
+    "he": "לא ניתן לשנות רשומה בסטטוס זה"
+  },
+  {
+    "key": "auto.runOn",
+    "ru": "Когда запускать",
+    "en": "When to run",
+    "he": "מתי להפעיל"
+  },
+  {
+    "key": "auto.runOn.button",
+    "ru": "По кнопке в карточке",
+    "en": "By a button in the card",
+    "he": "באמצעות כפתור בכרטיס"
+  },
+  {
+    "key": "auto.runOn.cardSave",
+    "ru": "Автоматически при сохранении карточки",
+    "en": "Automatically when the card is saved",
+    "he": "אוטומטית בעת שמירת הכרטיס"
+  },
+  {
+    "key": "auto.runOnLabel",
+    "ru": "Название в сообщении о результате",
+    "en": "Name in the result message",
+    "he": "שם בהודעת התוצאה"
+  },
+  {
+    "key": "auto.runOnSaveHint",
+    "ru": "Запускается после того, как пользователь с правом изменять запись сохранит её карточку. Если делать нечего (например, нет новых позиций), ничего не происходит.",
+    "en": "Runs after a user who may edit the record saves its card. If there is nothing to do (for example, no new positions), nothing happens.",
+    "he": "מופעל לאחר שמשתמש בעל הרשאת עריכה שומר את כרטיס הרשומה. אם אין מה לעשות (למשל, אין פריטים חדשים), לא קורה דבר."
+  },
+  {
+    "key": "auto.sourceLink",
+    "ru": "Связать исходную позицию с новой записью через поле",
+    "en": "Link each source position to the new record via field",
+    "he": "קשר כל פריט מקור לרשומה החדשה דרך השדה"
+  },
+  {
+    "key": "statuses.locksRecord",
+    "ru": "Запрет изменения записи",
+    "en": "Record is locked",
+    "he": "נעילת הרשומה"
+  },
+  {
+    "key": "statuses.locksRecordHint",
+    "ru": "Запись в этом статусе нельзя изменить, удалить, сменить ей статус или связи — ни в карточке, ни в таблице. Автоматизации продолжают работать. Чтобы исправить такую запись, сначала снимите эту отметку у статуса.",
+    "en": "A record in this status cannot be edited, deleted, or have its status or links changed — neither in the card nor in tables. Automations keep working. To correct such a record, first clear this option on the status.",
+    "he": "לא ניתן לערוך, למחוק או לשנות סטטוס או קישורים של רשומה בסטטוס זה — לא בכרטיס ולא בטבלה. האוטומציות ממשיכות לפעול. כדי לתקן רשומה כזו, יש לבטל תחילה את הסימון בסטטוס."
   }
 ]

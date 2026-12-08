@@ -505,6 +505,7 @@ export default function EntityAutomationsPage() {
   const [trigTo, setTrigTo] = useState<string>(ANY);
   const [trigOffset, setTrigOffset] = useState("0");
   const [trigButtonLabel, setTrigButtonLabel] = useState<MultilingualText>({ ru: "", en: "", he: "" });
+  const [trigRunOn, setTrigRunOn] = useState<"button" | "card_save">("button");
   const [trigPageId, setTrigPageId] = useState<string>("");
   const [trigPageFieldKey, setTrigPageFieldKey] = useState<string>("");
   const [conditions, setConditions] = useState<ConditionDraft[]>([]);
@@ -678,6 +679,7 @@ export default function EntityAutomationsPage() {
     setTrigTo(ANY);
     setTrigOffset("0");
     setTrigButtonLabel({ ru: "", en: "", he: "" });
+    setTrigRunOn("button");
     setTrigPageId("");
     setTrigPageFieldKey("");
     setMonitor(emptyMonitor());
@@ -703,6 +705,7 @@ export default function EntityAutomationsPage() {
     setTrigTo(trig.toStatusId == null ? ANY : String(trig.toStatusId));
     setTrigOffset(String(trig.offsetDays ?? 0));
     setTrigButtonLabel({ ru: trig.buttonLabel?.ru ?? "", en: trig.buttonLabel?.en ?? "", he: trig.buttonLabel?.he ?? "" });
+    setTrigRunOn(trig.runOn === "card_save" ? "card_save" : "button");
     setTrigPageId(trig.type === "page_field_changed" && trig.pageId != null ? String(trig.pageId) : "");
     setTrigPageFieldKey(trig.type === "page_field_changed" ? trig.fieldKey ?? "" : "");
     setMonitor(monitorFromTrigger(trig));
@@ -774,6 +777,7 @@ export default function EntityAutomationsPage() {
       onlyStatusIds: (a.copyLines.onlyStatusIds ?? []).map(String),
       doneStatusId: a.copyLines.doneStatusId == null ? "" : String(a.copyLines.doneStatusId),
       requireLines: !!a.copyLines.requireLines,
+      sourceLinkFieldKey: a.copyLines.sourceLinkFieldKey ?? "",
     } : null,
   });
 
@@ -846,6 +850,7 @@ export default function EntityAutomationsPage() {
     if (triggerType === "manual_button") {
       const label = Object.fromEntries(Object.entries(trigButtonLabel).map(([k, v]) => [k, (v ?? "").trim()]).filter(([, v]) => v));
       if (Object.keys(label).length) trigger.buttonLabel = label;
+      if (trigRunOn === "card_save") trigger.runOn = "card_save";
     }
     if (triggerType === "status_changed") {
       trigger.fromStatusId = trigFrom === ANY ? null : Number(trigFrom);
@@ -945,6 +950,7 @@ export default function EntityAutomationsPage() {
               onlyStatusIds: cl.onlyStatusIds.map(Number),
               ...(cl.doneStatusId ? { doneStatusId: Number(cl.doneStatusId) } : {}),
               requireLines: cl.requireLines,
+              ...(cl.sourceLinkFieldKey ? { sourceLinkFieldKey: cl.sourceLinkFieldKey } : {}),
             };
           }
           builtActions.push(action);
@@ -1511,8 +1517,20 @@ export default function EntityAutomationsPage() {
               </div>
               {triggerType === "manual_button" && (
                 <div className="space-y-1.5" data-testid="section-button-label">
-                  <MultilingualInput label={t("auto.buttonLabel", "Надпись на кнопке")} value={trigButtonLabel} onChange={setTrigButtonLabel} />
-                  <p className="text-[11px] text-slate-500">{t("auto.buttonHint", "Кнопка появляется в карточке записи. Запустить её может только пользователь с правом изменять запись; если надпись пустая, используется название автоматизации.")}</p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs text-slate-500">{t("auto.runOn", "Когда запускать")}</span>
+                    <Select value={trigRunOn} onValueChange={(v) => setTrigRunOn(v as "button" | "card_save")}>
+                      <SelectTrigger className="w-72" data-testid="select-run-on"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="button">{t("auto.runOn.button", "По кнопке в карточке")}</SelectItem>
+                        <SelectItem value="card_save">{t("auto.runOn.cardSave", "Автоматически при сохранении карточки")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <MultilingualInput label={trigRunOn === "card_save" ? t("auto.runOnLabel", "Название в сообщении о результате") : t("auto.buttonLabel", "Надпись на кнопке")} value={trigButtonLabel} onChange={setTrigButtonLabel} />
+                  <p className="text-[11px] text-slate-500">{trigRunOn === "card_save"
+                    ? t("auto.runOnSaveHint", "Запускается после того, как пользователь с правом изменять запись сохранит её карточку. Если делать нечего (например, нет новых позиций), ничего не происходит.")
+                    : t("auto.buttonHint", "Кнопка появляется в карточке записи. Запустить её может только пользователь с правом изменять запись; если надпись пустая, используется название автоматизации.")}</p>
                 </div>
               )}
               <ActivityTriggerHint type={triggerType} />

@@ -88,6 +88,8 @@ export const automationTriggerSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("manual_button"),
     buttonLabel: z.object({ ru: z.string().max(80).optional(), en: z.string().max(80).optional(), he: z.string().max(80).optional() }).optional(),
+    /** "card_save": runs after the user saves the record card, without a visible button. */
+    runOn: z.enum(["button", "card_save"]).optional(),
   }),
   z.object({ type: z.literal("activity_logged") }),
   z.object({ type: z.literal("task_completed") }),
@@ -234,6 +236,8 @@ export const automationActionSchema = z.discriminatedUnion("type", [
       doneStatusId: z.number().int().nullable().optional(),
       /** Fail instead of creating an empty record when nothing is eligible. */
       requireLines: z.boolean().optional(),
+      /** Relation field of each source position that is linked to the created record. */
+      sourceLinkFieldKey: z.string().min(1).optional(),
     }).optional(),
   }),
   /** Update every record of `targetEntityId` matching `match` (all conditions). */

@@ -7650,6 +7650,7 @@ export const GetPageRelatedValuesResponse = zod.object({
 })).describe('Tags shown on this status; assignments in tagIds remain unchanged.'),
   "isDefault": zod.boolean(),
   "isFinal": zod.boolean(),
+  "locksRecord": zod.boolean().describe('Records in this status cannot be changed or deleted by users; system actions still can.'),
   "hideByDefault": zod.boolean().default(getPageRelatedValuesResponseValuesItemMembersItemStatusHideByDefaultDefault).describe('Soft display preference for tables and Kanban; independent of archival and role permissions.'),
   "isArchiveTrigger": zod.boolean(),
   "archiveAfterDays": zod.number(),
@@ -7723,6 +7724,7 @@ export const GetPageRelatedCandidatesResponse = zod.object({
 })).describe('Tags shown on this status; assignments in tagIds remain unchanged.'),
   "isDefault": zod.boolean(),
   "isFinal": zod.boolean(),
+  "locksRecord": zod.boolean().describe('Records in this status cannot be changed or deleted by users; system actions still can.'),
   "hideByDefault": zod.boolean().default(getPageRelatedCandidatesResponseCandidatesItemStatusHideByDefaultDefault).describe('Soft display preference for tables and Kanban; independent of archival and role permissions.'),
   "isArchiveTrigger": zod.boolean(),
   "archiveAfterDays": zod.number(),
@@ -7803,6 +7805,7 @@ export const SetPageRelatedLinkResponse = zod.object({
 })).describe('Tags shown on this status; assignments in tagIds remain unchanged.'),
   "isDefault": zod.boolean(),
   "isFinal": zod.boolean(),
+  "locksRecord": zod.boolean().describe('Records in this status cannot be changed or deleted by users; system actions still can.'),
   "hideByDefault": zod.boolean().default(setPageRelatedLinkResponseMembersItemStatusHideByDefaultDefault).describe('Soft display preference for tables and Kanban; independent of archival and role permissions.'),
   "isArchiveTrigger": zod.boolean(),
   "archiveAfterDays": zod.number(),
@@ -8012,6 +8015,7 @@ export const GetEntityRelatedValuesResponse = zod.object({
 })).describe('Tags shown on this status; assignments in tagIds remain unchanged.'),
   "isDefault": zod.boolean(),
   "isFinal": zod.boolean(),
+  "locksRecord": zod.boolean().describe('Records in this status cannot be changed or deleted by users; system actions still can.'),
   "hideByDefault": zod.boolean().default(getEntityRelatedValuesResponseValuesItemMembersItemStatusHideByDefaultDefault).describe('Soft display preference for tables and Kanban; independent of archival and role permissions.'),
   "isArchiveTrigger": zod.boolean(),
   "archiveAfterDays": zod.number(),
@@ -8085,6 +8089,7 @@ export const GetEntityRelatedCandidatesResponse = zod.object({
 })).describe('Tags shown on this status; assignments in tagIds remain unchanged.'),
   "isDefault": zod.boolean(),
   "isFinal": zod.boolean(),
+  "locksRecord": zod.boolean().describe('Records in this status cannot be changed or deleted by users; system actions still can.'),
   "hideByDefault": zod.boolean().default(getEntityRelatedCandidatesResponseCandidatesItemStatusHideByDefaultDefault).describe('Soft display preference for tables and Kanban; independent of archival and role permissions.'),
   "isArchiveTrigger": zod.boolean(),
   "archiveAfterDays": zod.number(),
@@ -8165,6 +8170,7 @@ export const SetEntityRelatedLinkResponse = zod.object({
 })).describe('Tags shown on this status; assignments in tagIds remain unchanged.'),
   "isDefault": zod.boolean(),
   "isFinal": zod.boolean(),
+  "locksRecord": zod.boolean().describe('Records in this status cannot be changed or deleted by users; system actions still can.'),
   "hideByDefault": zod.boolean().default(setEntityRelatedLinkResponseMembersItemStatusHideByDefaultDefault).describe('Soft display preference for tables and Kanban; independent of archival and role permissions.'),
   "isArchiveTrigger": zod.boolean(),
   "archiveAfterDays": zod.number(),
@@ -8332,6 +8338,7 @@ export const ListEntityStatusesResponseItem = zod.object({
 })).describe('Tags shown on this status; assignments in tagIds remain unchanged.'),
   "isDefault": zod.boolean(),
   "isFinal": zod.boolean(),
+  "locksRecord": zod.boolean().describe('Records in this status cannot be changed or deleted by users; system actions still can.'),
   "hideByDefault": zod.boolean().default(listEntityStatusesResponseHideByDefaultDefault).describe('Soft display preference for tables and Kanban; independent of archival and role permissions.'),
   "isArchiveTrigger": zod.boolean(),
   "archiveAfterDays": zod.number(),
@@ -8386,6 +8393,7 @@ export const CreateEntityStatusBody = zod.object({
   "primaryTagId": zod.number().nullish().default(createEntityStatusBodyPrimaryTagIdDefault).describe('Must be one of the assigned tagIds when non-null.'),
   "isDefault": zod.boolean().default(createEntityStatusBodyIsDefaultDefault),
   "isFinal": zod.boolean().default(createEntityStatusBodyIsFinalDefault),
+  "locksRecord": zod.boolean().optional().describe('Records in this status cannot be changed or deleted by users; system actions still can.'),
   "hideByDefault": zod.boolean().default(createEntityStatusBodyHideByDefaultDefault),
   "isArchiveTrigger": zod.boolean().default(createEntityStatusBodyIsArchiveTriggerDefault),
   "archiveAfterDays": zod.number().min(createEntityStatusBodyArchiveAfterDaysMin).default(createEntityStatusBodyArchiveAfterDaysDefault),
@@ -8440,6 +8448,7 @@ export const GetStatusResponse = zod.object({
 })).describe('Tags shown on this status; assignments in tagIds remain unchanged.'),
   "isDefault": zod.boolean(),
   "isFinal": zod.boolean(),
+  "locksRecord": zod.boolean().describe('Records in this status cannot be changed or deleted by users; system actions still can.'),
   "hideByDefault": zod.boolean().default(getStatusResponseHideByDefaultDefault).describe('Soft display preference for tables and Kanban; independent of archival and role permissions.'),
   "isArchiveTrigger": zod.boolean(),
   "archiveAfterDays": zod.number(),
@@ -8485,6 +8494,7 @@ export const UpdateStatusBody = zod.object({
   "primaryTagId": zod.number().nullish().describe('Must be assigned; null clears the preference. Removing its assignment also clears it.'),
   "isDefault": zod.boolean().optional(),
   "isFinal": zod.boolean().optional(),
+  "locksRecord": zod.boolean().optional().describe('Records in this status cannot be changed or deleted by users; system actions still can.'),
   "hideByDefault": zod.boolean().optional().describe('Omitted value preserves the current preference.'),
   "isArchiveTrigger": zod.boolean().optional(),
   "archiveAfterDays": zod.number().min(updateStatusBodyArchiveAfterDaysMin).optional(),
@@ -8531,6 +8541,7 @@ export const UpdateStatusResponse = zod.object({
 })).describe('Tags shown on this status; assignments in tagIds remain unchanged.'),
   "isDefault": zod.boolean(),
   "isFinal": zod.boolean(),
+  "locksRecord": zod.boolean().describe('Records in this status cannot be changed or deleted by users; system actions still can.'),
   "hideByDefault": zod.boolean().default(updateStatusResponseHideByDefaultDefault).describe('Soft display preference for tables and Kanban; independent of archival and role permissions.'),
   "isArchiveTrigger": zod.boolean(),
   "archiveAfterDays": zod.number(),
@@ -9019,6 +9030,7 @@ export const ListEntityAutomationsResponseItem = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional().describe('For manual_button, the button caption in a record card.'),
+  "runOn": zod.enum(['button', 'card_save']).optional().describe('For manual_button, card_save runs it after the record card is saved instead of showing a button.'),
   "repeatHours": zod.number().min(1).nullish(),
   "maxRuns": zod.number().min(1).nullish(),
   "days": zod.number().min(listEntityAutomationsResponseTriggerJsonDaysMin).optional(),
@@ -9180,7 +9192,8 @@ export const ListEntityAutomationsResponseItem = zod.object({
   "mapping": zod.record(zod.string(), zod.string()).describe('Target position field key to source position field key.'),
   "onlyStatusIds": zod.array(zod.number()).optional(),
   "doneStatusId": zod.number().nullish(),
-  "requireLines": zod.boolean().optional()
+  "requireLines": zod.boolean().optional(),
+  "sourceLinkFieldKey": zod.string().optional().describe('Relation field of each copied source position that is linked to the created record.')
 }).optional().describe('For create_record, copies the triggering record\'s positions into new positions of the created record.')
 })),
   "sortOrder": zod.number(),
@@ -9299,6 +9312,7 @@ export const CreateEntityAutomationBody = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional().describe('For manual_button, the button caption in a record card.'),
+  "runOn": zod.enum(['button', 'card_save']).optional().describe('For manual_button, card_save runs it after the record card is saved instead of showing a button.'),
   "repeatHours": zod.number().min(1).nullish(),
   "maxRuns": zod.number().min(1).nullish(),
   "days": zod.number().min(createEntityAutomationBodyTriggerJsonDaysMin).optional(),
@@ -9460,7 +9474,8 @@ export const CreateEntityAutomationBody = zod.object({
   "mapping": zod.record(zod.string(), zod.string()).describe('Target position field key to source position field key.'),
   "onlyStatusIds": zod.array(zod.number()).optional(),
   "doneStatusId": zod.number().nullish(),
-  "requireLines": zod.boolean().optional()
+  "requireLines": zod.boolean().optional(),
+  "sourceLinkFieldKey": zod.string().optional().describe('Relation field of each copied source position that is linked to the created record.')
 }).optional().describe('For create_record, copies the triggering record\'s positions into new positions of the created record.')
 })).default(createEntityAutomationBodyActionsJsonDefault),
   "sortOrder": zod.number().optional()
@@ -9501,7 +9516,8 @@ export const ListAutomationButtonsResponseItem = zod.object({
   "ru": zod.string().optional(),
   "en": zod.string().optional(),
   "he": zod.string().optional()
-})
+}),
+  "runOn": zod.enum(['button', 'card_save'])
 })
 export const ListAutomationButtonsResponse = zod.array(ListAutomationButtonsResponseItem)
 
@@ -9631,6 +9647,7 @@ export const GetAutomationResponse = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional().describe('For manual_button, the button caption in a record card.'),
+  "runOn": zod.enum(['button', 'card_save']).optional().describe('For manual_button, card_save runs it after the record card is saved instead of showing a button.'),
   "repeatHours": zod.number().min(1).nullish(),
   "maxRuns": zod.number().min(1).nullish(),
   "days": zod.number().min(getAutomationResponseTriggerJsonDaysMin).optional(),
@@ -9792,7 +9809,8 @@ export const GetAutomationResponse = zod.object({
   "mapping": zod.record(zod.string(), zod.string()).describe('Target position field key to source position field key.'),
   "onlyStatusIds": zod.array(zod.number()).optional(),
   "doneStatusId": zod.number().nullish(),
-  "requireLines": zod.boolean().optional()
+  "requireLines": zod.boolean().optional(),
+  "sourceLinkFieldKey": zod.string().optional().describe('Relation field of each copied source position that is linked to the created record.')
 }).optional().describe('For create_record, copies the triggering record\'s positions into new positions of the created record.')
 })),
   "sortOrder": zod.number(),
@@ -9908,6 +9926,7 @@ export const UpdateAutomationBody = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional().describe('For manual_button, the button caption in a record card.'),
+  "runOn": zod.enum(['button', 'card_save']).optional().describe('For manual_button, card_save runs it after the record card is saved instead of showing a button.'),
   "repeatHours": zod.number().min(1).nullish(),
   "maxRuns": zod.number().min(1).nullish(),
   "days": zod.number().min(updateAutomationBodyTriggerJsonDaysMin).optional(),
@@ -10069,7 +10088,8 @@ export const UpdateAutomationBody = zod.object({
   "mapping": zod.record(zod.string(), zod.string()).describe('Target position field key to source position field key.'),
   "onlyStatusIds": zod.array(zod.number()).optional(),
   "doneStatusId": zod.number().nullish(),
-  "requireLines": zod.boolean().optional()
+  "requireLines": zod.boolean().optional(),
+  "sourceLinkFieldKey": zod.string().optional().describe('Relation field of each copied source position that is linked to the created record.')
 }).optional().describe('For create_record, copies the triggering record\'s positions into new positions of the created record.')
 })).optional(),
   "sortOrder": zod.number().optional()
@@ -10177,6 +10197,7 @@ export const UpdateAutomationResponse = zod.object({
   "en": zod.string().optional(),
   "he": zod.string().optional()
 }).optional().describe('For manual_button, the button caption in a record card.'),
+  "runOn": zod.enum(['button', 'card_save']).optional().describe('For manual_button, card_save runs it after the record card is saved instead of showing a button.'),
   "repeatHours": zod.number().min(1).nullish(),
   "maxRuns": zod.number().min(1).nullish(),
   "days": zod.number().min(updateAutomationResponseTriggerJsonDaysMin).optional(),
@@ -10338,7 +10359,8 @@ export const UpdateAutomationResponse = zod.object({
   "mapping": zod.record(zod.string(), zod.string()).describe('Target position field key to source position field key.'),
   "onlyStatusIds": zod.array(zod.number()).optional(),
   "doneStatusId": zod.number().nullish(),
-  "requireLines": zod.boolean().optional()
+  "requireLines": zod.boolean().optional(),
+  "sourceLinkFieldKey": zod.string().optional().describe('Relation field of each copied source position that is linked to the created record.')
 }).optional().describe('For create_record, copies the triggering record\'s positions into new positions of the created record.')
 })),
   "sortOrder": zod.number(),

@@ -10532,7 +10532,7 @@ components:
 
     Status:
       type: object
-      required: [id, entityId, statusKey, nameJson, color, tagIds, showTags, primaryTagId, displayTags, isDefault, isFinal, hideByDefault, isArchiveTrigger, archiveAfterDays, requiredDocumentsJson, sortOrder, isActive, createdAt, updatedAt]
+      required: [id, entityId, statusKey, nameJson, color, tagIds, showTags, primaryTagId, displayTags, isDefault, isFinal, hideByDefault, locksRecord, isArchiveTrigger, archiveAfterDays, requiredDocumentsJson, sortOrder, isActive, createdAt, updatedAt]
       properties:
         id:
           type: integer
@@ -10574,6 +10574,9 @@ components:
           type: boolean
         isFinal:
           type: boolean
+        locksRecord:
+          type: boolean
+          description: Records in this status cannot be changed or deleted by users; system actions still can.
         hideByDefault:
           type: boolean
           default: false
@@ -10628,6 +10631,9 @@ components:
         isFinal:
           type: boolean
           default: false
+        locksRecord:
+          type: boolean
+          description: Records in this status cannot be changed or deleted by users; system actions still can.
         hideByDefault:
           type: boolean
           default: false
@@ -10674,6 +10680,9 @@ components:
           type: boolean
         isFinal:
           type: boolean
+        locksRecord:
+          type: boolean
+          description: Records in this status cannot be changed or deleted by users; system actions still can.
         hideByDefault:
           type: boolean
           description: Omitted value preserves the current preference.
@@ -11064,6 +11073,10 @@ components:
         buttonLabel:
           $ref: "#/components/schemas/MultilingualText"
           description: For manual_button, the button caption in a record card.
+        runOn:
+          type: string
+          enum: [button, card_save]
+          description: For manual_button, card_save runs it after the record card is saved instead of showing a button.
         repeatHours: { type: ["number", "null"], minimum: 1 }
         maxRuns: { type: ["integer", "null"], minimum: 1 }
         days: { type: number, minimum: 0.01 }
@@ -11227,13 +11240,17 @@ components:
         onlyStatusIds: { type: array, items: { type: integer } }
         doneStatusId: { type: ["integer", "null"] }
         requireLines: { type: boolean }
+        sourceLinkFieldKey:
+          type: string
+          description: Relation field of each copied source position that is linked to the created record.
 
     ManualAutomationButton:
       type: object
-      required: [id, label]
+      required: [id, label, runOn]
       properties:
         id: { type: integer }
         label: { $ref: "#/components/schemas/MultilingualText" }
+        runOn: { type: string, enum: [button, card_save] }
 
     ManualAutomationRunResult:
       type: object
