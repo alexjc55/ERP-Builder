@@ -328,7 +328,9 @@ export function CardRelatedRecordsTable({
         && !isAutoNumberField(f) && !["function", "lookup", "created_at", "activity"].includes(f.fieldType)
         && !draftCols.some(c => c.fieldKey === f.fieldKey))
     : [];
-  const canCreate = draftsReady && !!backField && canRecord(relatedEntityId as number, "create");
+  // The relation field's "allow creating related records" switch also governs adding rows here.
+  const canCreate = draftsReady && !!backField && field.relationConfigJson?.allowCreate !== false
+    && canRecord(relatedEntityId as number, "create");
   const canAdd = canCreate && draftCols.length > 0 && blockingRequired.length === 0;
   const canUpdate = parentReady && canRecord(relatedEntityId as number, "update");
   /** Records in a status that locks them are read-only for everyone (server-enforced). */
