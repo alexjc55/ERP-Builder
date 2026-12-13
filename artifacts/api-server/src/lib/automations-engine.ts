@@ -293,10 +293,32 @@ async function loadPageContexts(
     .where(and(inArray(pageRecordValuesTable.pageId, unique), eq(pageRecordValuesTable.recordId, recordId)));
   const valuesByPage = new Map<number, Record<string, unknown>>();
   for (const r of rows) valuesByPage.set(r.pageId, (r.valuesJson as Record<string, unknown>) ?? {});
+  // page_ref fields store nothing on their own page: they show the same
+  // record's value of a field on another page. Resolve them here (as system)
+  // so conditions and mappings see what the user sees in the table.
+  const refFields = fields.filter((f) => f.fieldType === "page_ref");
+  const refSourcePages = [...new Set(refFields
+    .map((f) => (f.pageRefConfigJson as { sourcePageId?: number } | null)?.sourcePageId)
+    .filter((id): id is number => Number.isInteger(id) && !unique.includes(id as number)))];
+  if (refSourcePages.length) {
+    const extra = await reader
+      .select()
+      .from(pageRecordValuesTable)
+      .where(and(inArray(pageRecordValuesTable.pageId, refSourcePages), eq(pageRecordValuesTable.recordId, recordId)));
+    for (const r of extra) valuesByPage.set(r.pageId, (r.valuesJson as Record<string, unknown>) ?? {});
+  }
   for (const pid of unique) {
     const pageFields = fields.filter((f) => f.pageId === pid);
+    const values = { ...(valuesByPage.get(pid) ?? {}) };
+    for (const f of pageFields) {
+      if (f.fieldType !== "page_ref") continue;
+      const cfg = f.pageRefConfigJson as { sourcePageId?: number; sourceFieldKey?: string } | null;
+      if (!cfg?.sourcePageId || !cfg.sourceFieldKey || cfg.sourcePageId === pid) continue;
+      const src = valuesByPage.get(cfg.sourcePageId);
+      if (src && cfg.sourceFieldKey in src) values[f.fieldKey] = src[cfg.sourceFieldKey];
+    }
     out.set(pid, {
-      values: valuesByPage.get(pid) ?? {},
+      values,
       fieldByKey: new Map(pageFields.map((f) => [f.fieldKey, f])),
     });
   }
