@@ -387,3 +387,17 @@ mtime_ms = 1796123175224
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/27a63956-f936-4f65-97c7-3eed406063c8/2dd09496-adf2-4f93-bf31-8c53dbcb53ac"
 storage_version_token = "1796123207474445"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "ngPtDb-KBgj5jYF2nImG6"
+uri = "file://generated-artifacts/erp-automation-page-ref.tar.gz"
+type = "unspecified"
+title = "erp-automation-page-ref.tar.gz"
+description = "Изолированное обновление сервера: автоматизации читают поля-ссылки на другую страницу. Без CRM."
+logical_id = "9bc09549-d875-450c-96a9-91f304b86e9e"
+content_hash = "sha256:628585dba5719b38885ab247a100556e66059f50c1f94d49dfb9c749a2aa61ba"
+size = 27926
+mtime_ms = 1797164186603
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/9bc09549-d875-450c-96a9-91f304b86e9e/d8d863ef-a54e-4af9-9aea-8908ae1d94ca"
+storage_version_token = "1797164195615259"
+content_type = "application/octet-stream"
