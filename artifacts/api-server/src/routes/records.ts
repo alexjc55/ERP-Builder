@@ -3,7 +3,7 @@ import { validateMultipleFiles, multipleFileReferences } from "../lib/multiple-f
 import { Router, type IRouter } from "express";
 import { withLatestActivity } from "../lib/latest-record-activity";
 import { pageStatusChangeAllowed } from "../lib/page-status-scope";
-import { assertStatusDocuments, evaluateStatusDocuments, statusDocumentRequirements, StatusDocumentsError, type StatusDocumentState } from "../lib/status-documents";
+import { assertStatusDocuments, evaluateStatusDocuments, missingStatusFields, statusDocumentRequirements, StatusDocumentsError, type StatusDocumentState } from "../lib/status-documents";
 import { transferPoliciesTable } from "@workspace/db";
 import { createRecordRelationSelections, lockRecordRelationSelections } from "../lib/record-relation-selections";
 import { recordLinkUniqueMessage } from "../lib/record-links";
@@ -4999,7 +4999,7 @@ router.put("/records/:id", requireAuth, async (req, res): Promise<void> => {
       return;
     }
     if (err instanceof StatusDocumentsError) {
-      res.status(err.status).json({ error: err.message, code: "DOCUMENTS_REQUIRED", missing: err.missing });
+      res.status(err.status).json({ error: err.message, code: "DOCUMENTS_REQUIRED", missing: err.missing, missingFields: err.missingFields });
       return;
     }
     if (err instanceof UserReferenceBusyError) {
@@ -5480,7 +5480,9 @@ router.post("/records/:id/status-documents", requireAuth, async (req, res): Prom
   const requirements = await evaluateStatusDocuments(existing.entityId, existing.id,
     (existing.valuesJson as Record<string, unknown>) ?? {}, reqs);
   const own = reqs.flatMap(r => r.fieldKeys).find(k => fields.find(f => f.fieldKey === k)?.fieldType === "files") ?? null;
-  res.json({ statusId: body.data.statusId, uploadFieldKey: own, requirements });
+  const missingFields = await missingStatusFields(existing.entityId, body.data.statusId,
+    (existing.valuesJson as Record<string, unknown>) ?? {});
+  res.json({ statusId: body.data.statusId, uploadFieldKey: own, requirements, missingFields });
 });
 
 router.post("/records/:id/unarchive", requireAuth, async (req, res): Promise<void> => {

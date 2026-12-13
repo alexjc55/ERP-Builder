@@ -16164,6 +16164,18 @@
     "he": "לא ניתן להעביר רשומה לסטטוס זה עד שהמסמכים קיימים. ניתן להעלות מסמכים חסרים בעת ההעברה; מסמכים שסומנו כניתנים לדילוג ניתן לדלג במפורש (נרשם בהיסטוריה)."
   },
   {
+    "key": "statuses.requiredFields",
+    "ru": "Обязательные поля",
+    "en": "Required fields",
+    "he": "שדות חובה"
+  },
+  {
+    "key": "statuses.requiredFieldsHint",
+    "ru": "Запись нельзя перевести в этот статус, пока эти поля не заполнены. При переводе пользователю предложат заполнить пустые поля.",
+    "en": "A record cannot enter this status until these fields are filled. During the move the user is asked to fill the empty ones.",
+    "he": "לא ניתן להעביר רשומה לסטטוס זה עד שהשדות מולאו. בעת ההעברה המשתמש יתבקש למלא את השדות הריקים."
+  },
+  {
     "key": "auto.trig.manual_button",
     "ru": "Нажатие кнопки в карточке записи",
     "en": "Button pressed in a record card",

@@ -26,6 +26,7 @@ const migrations = [
   "migrate-crm-client-project-dependency.sql",
   "migrate-interactive-transfer-automations.sql",
   "migrate-text-field-format.sql",
+  "migrate-status-required-fields.sql",
 ];
 const body = migrations.map(name => {
   const sql = readFileSync(resolve(root, "scripts", name), "utf8")

@@ -534,6 +534,7 @@ export * from './statusDisplayTagsItem';
 export * from './statusDocumentRequirement';
 export * from './statusDocumentsCheck';
 export * from './statusDocumentsCheckInput';
+export * from './statusDocumentsCheckMissingFieldsItem';
 export * from './statusDocumentsCheckRequirementsItem';
 export * from './statusesReorderInput';
 export * from './statusesReorderInputItemsItem';

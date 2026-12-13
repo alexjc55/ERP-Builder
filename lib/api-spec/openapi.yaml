@@ -10532,7 +10532,7 @@ components:
 
     Status:
       type: object
-      required: [id, entityId, statusKey, nameJson, color, tagIds, showTags, primaryTagId, displayTags, isDefault, isFinal, hideByDefault, locksRecord, isArchiveTrigger, archiveAfterDays, requiredDocumentsJson, sortOrder, isActive, createdAt, updatedAt]
+      required: [id, entityId, statusKey, nameJson, color, tagIds, showTags, primaryTagId, displayTags, isDefault, isFinal, hideByDefault, locksRecord, isArchiveTrigger, archiveAfterDays, requiredDocumentsJson, requiredFieldKeysJson, sortOrder, isActive, createdAt, updatedAt]
       properties:
         id:
           type: integer
@@ -10590,6 +10590,12 @@ components:
           maxItems: 20
           items:
             $ref: "#/components/schemas/StatusDocumentRequirement"
+        requiredFieldKeysJson:
+          type: array
+          maxItems: 20
+          description: Fields that must be filled before a record enters this status.
+          items:
+            type: string
         sortOrder:
           type: integer
         isActive:
@@ -10649,6 +10655,12 @@ components:
           maxItems: 20
           items:
             $ref: "#/components/schemas/StatusDocumentRequirement"
+        requiredFieldKeysJson:
+          type: array
+          maxItems: 20
+          description: Fields that must be filled before a record enters this status.
+          items:
+            type: string
         sortOrder:
           type: integer
         isActive:
@@ -10696,6 +10708,12 @@ components:
           maxItems: 20
           items:
             $ref: "#/components/schemas/StatusDocumentRequirement"
+        requiredFieldKeysJson:
+          type: array
+          maxItems: 20
+          description: Fields that must be filled before a record enters this status.
+          items:
+            type: string
         sortOrder:
           type: integer
         isActive:
@@ -10735,10 +10753,21 @@ components:
 
     StatusDocumentsCheck:
       type: object
-      required: [statusId, requirements, uploadFieldKey]
+      required: [statusId, requirements, uploadFieldKey, missingFields]
       properties:
         statusId:
           type: integer
+        missingFields:
+          type: array
+          description: Required fields of the target status that are empty on the record.
+          items:
+            type: object
+            required: [fieldKey, name]
+            properties:
+              fieldKey:
+                type: string
+              name:
+                type: string
         uploadFieldKey:
           type: ["string", "null"]
           description: The record's own multi-file field where missing documents can be uploaded.

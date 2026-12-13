@@ -28,6 +28,8 @@ export const entityStatusesTable = pgTable(
       .$type<{ typeId: string; fieldKeys: string[]; allowSkip?: boolean }[]>()
       .notNull()
       .default([]),
+    /** Fields that must be filled before a record enters this status. */
+    requiredFieldKeysJson: jsonb("required_field_keys_json").$type<string[]>().notNull().default([]),
     sortOrder: integer("sort_order").notNull().default(0),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

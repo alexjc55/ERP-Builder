@@ -4655,6 +4655,11 @@ export interface Status {
   archiveAfterDays: number;
   /** @maxItems 20 */
   requiredDocumentsJson: StatusDocumentRequirement[];
+  /**
+     * Fields that must be filled before a record enters this status.
+     * @maxItems 20
+     */
+  requiredFieldKeysJson: string[];
   sortOrder: number;
   isActive: boolean;
   createdAt: string;
@@ -5018,6 +5023,11 @@ export interface StatusInput {
   archiveAfterDays?: number;
   /** @maxItems 20 */
   requiredDocumentsJson?: StatusDocumentRequirement[];
+  /**
+     * Fields that must be filled before a record enters this status.
+     * @maxItems 20
+     */
+  requiredFieldKeysJson?: string[];
   sortOrder?: number;
   isActive?: boolean;
 }
@@ -5043,6 +5053,11 @@ export interface StatusUpdate {
   archiveAfterDays?: number;
   /** @maxItems 20 */
   requiredDocumentsJson?: StatusDocumentRequirement[];
+  /**
+     * Fields that must be filled before a record enters this status.
+     * @maxItems 20
+     */
+  requiredFieldKeysJson?: string[];
   sortOrder?: number;
   isActive?: boolean;
 }
@@ -5051,6 +5066,11 @@ export interface StatusDocumentsCheckInput {
   statusId: number;
   pageId?: number;
 }
+
+export type StatusDocumentsCheckMissingFieldsItem = {
+  fieldKey: string;
+  name: string;
+};
 
 export type StatusDocumentsCheckRequirementsItem = {
   typeId: string;
@@ -5063,6 +5083,8 @@ export type StatusDocumentsCheckRequirementsItem = {
 
 export interface StatusDocumentsCheck {
   statusId: number;
+  /** Required fields of the target status that are empty on the record. */
+  missingFields: StatusDocumentsCheckMissingFieldsItem[];
   /**
      * The record's own multi-file field where missing documents can be uploaded.
      * @nullable

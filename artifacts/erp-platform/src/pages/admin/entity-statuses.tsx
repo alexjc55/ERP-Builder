@@ -48,6 +48,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { MultilingualInput } from "@/components/MultilingualInput";
 import { StatusDocumentRequirementsEditor } from "@/components/StatusDocumentRequirementsEditor";
+import { StatusRequiredFieldsEditor } from "@/components/StatusRequiredFieldsEditor";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus, Pencil, Trash2, Loader2, ArrowLeft, CircleDot, Star, Flag, Archive, Lock, ChevronUp, ChevronDown, AlertTriangle, EyeOff, Tags as TagsIcon } from "lucide-react";
@@ -93,6 +94,7 @@ export default function EntityStatusesPage() {
   const [hideByDefault, setHideByDefault] = useState(false);
   const [locksRecord, setLocksRecord] = useState(false);
   const [requiredDocuments, setRequiredDocuments] = useState<StatusDocumentRequirement[]>([]);
+  const [requiredFields, setRequiredFields] = useState<string[]>([]);
   const [tagIds, setTagIds] = useState<number[]>([]);
   const [showTags, setShowTags] = useState(true);
   const [primaryTagId, setPrimaryTagId] = useState<number | null>(null);
@@ -226,6 +228,7 @@ export default function EntityStatusesPage() {
     setShowTags(true);
     setPrimaryTagId(null);
     setRequiredDocuments([]);
+    setRequiredFields([]);
     setDialogOpen(true);
   };
 
@@ -247,6 +250,7 @@ export default function EntityStatusesPage() {
     setShowTags(status.showTags ?? true);
     setPrimaryTagId(status.primaryTagId ?? null);
     setRequiredDocuments(status.requiredDocumentsJson ?? []);
+    setRequiredFields(status.requiredFieldKeysJson ?? []);
     setDialogOpen(true);
   };
 
@@ -270,6 +274,7 @@ export default function EntityStatusesPage() {
       hideByDefault,
       locksRecord,
       requiredDocumentsJson: requiredDocuments.filter(r => r.typeId.trim() && r.fieldKeys.length),
+      requiredFieldKeysJson: requiredFields,
       tagIds: [...new Set(tagIds)],
       showTags,
       primaryTagId: primaryTagId != null && tagIds.includes(primaryTagId) ? primaryTagId : null,
@@ -631,6 +636,7 @@ export default function EntityStatusesPage() {
                 {t("statuses.locksRecordHint", "Запись в этом статусе нельзя изменить, удалить, сменить ей статус или связи — ни в карточке, ни в таблице. Автоматизации продолжают работать. Чтобы исправить такую запись, сначала снимите эту отметку у статуса.")}
               </p>
             </div>
+            <StatusRequiredFieldsEditor entityId={entityId} value={requiredFields} onChange={setRequiredFields} />
             <StatusDocumentRequirementsEditor entityId={entityId} value={requiredDocuments} onChange={setRequiredDocuments} />
             <div className="rounded-md border border-slate-200 bg-slate-50/50 p-3 space-y-3">
               <div className="flex items-center gap-2">

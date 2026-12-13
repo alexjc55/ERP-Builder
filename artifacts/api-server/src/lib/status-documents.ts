@@ -16,8 +16,50 @@ const fileName = (v: unknown) => {
   return typeof n === "string" && n ? n : "file";
 };
 
+export type StatusMissingField = { fieldKey: string; name: string };
+
 export class StatusDocumentsError extends Error {
-  constructor(readonly status: number, message: string, readonly missing: StatusDocumentState[] = []) { super(message); }
+  constructor(readonly status: number, message: string, readonly missing: StatusDocumentState[] = [],
+    readonly missingFields: StatusMissingField[] = []) { super(message); }
+}
+
+/** Field types whose value lives in the record values and can be filled by a user. */
+const NON_FILLABLE_TYPES = new Set(["relation", "lookup", "formula", "function", "created_at", "latest_activity", "auto_number", "page_ref"]);
+const emptyValue = (v: unknown) => v === undefined || v === null || (typeof v === "string" && v.trim() === "")
+  || (Array.isArray(v) && v.length === 0);
+
+export async function statusRequiredFieldKeys(statusId: number, reader: Reader = db): Promise<string[]> {
+  const [row] = await reader.select({ keys: entityStatusesTable.requiredFieldKeysJson })
+    .from(entityStatusesTable).where(eq(entityStatusesTable.id, statusId));
+  return Array.isArray(row?.keys) ? row.keys.filter((k): k is string => typeof k === "string") : [];
+}
+
+/** Validates admin input: every key is an active, user-fillable field of the entity. */
+export async function validateStatusRequiredFields(entityId: number, keys: string[]): Promise<string | null> {
+  if (!keys.length) return null;
+  const fields = await db.select().from(entityFieldsTable)
+    .where(and(eq(entityFieldsTable.entityId, entityId), eq(entityFieldsTable.isActive, true)));
+  for (const key of keys) {
+    const f = fields.find(x => x.fieldKey === key);
+    if (!f) return `Unknown field: ${key}`;
+    if (NON_FILLABLE_TYPES.has(f.fieldType)) return `Field ${key} cannot be required for a status`;
+  }
+  return null;
+}
+
+/** Required fields of the status that are empty in the given (final) values. */
+export async function missingStatusFields(
+  entityId: number, statusId: number, values: Record<string, unknown>, reader: Reader = db,
+): Promise<StatusMissingField[]> {
+  const keys = await statusRequiredFieldKeys(statusId, reader);
+  if (!keys.length) return [];
+  const fields = await reader.select().from(entityFieldsTable)
+    .where(and(eq(entityFieldsTable.entityId, entityId), inArray(entityFieldsTable.fieldKey, keys), eq(entityFieldsTable.isActive, true)));
+  return keys.flatMap(key => {
+    const f = fields.find(x => x.fieldKey === key);
+    if (!f || NON_FILLABLE_TYPES.has(f.fieldType) || !emptyValue(values[key])) return [];
+    return [{ fieldKey: key, name: (f.nameJson as Record<string, string>)?.ru || key }];
+  });
 }
 
 type FieldRow = typeof entityFieldsTable.$inferSelect;
@@ -121,6 +163,10 @@ export async function evaluateStatusDocuments(
 export async function assertStatusDocuments(
   entityId: number, recordId: number, statusId: number, values: Record<string, unknown>, skip: string[] = [], reader: Reader = db,
 ): Promise<StatusDocumentState[]> {
+  const missingFields = await missingStatusFields(entityId, statusId, values, reader);
+  if (missingFields.length) {
+    throw new StatusDocumentsError(422, `Заполните поля: ${missingFields.map(f => f.name).join(", ")}`, [], missingFields);
+  }
   const reqs = await statusDocumentRequirements(statusId, reader);
   if (!reqs.length) return [];
   const states = await evaluateStatusDocuments(entityId, recordId, values, reqs, reader);

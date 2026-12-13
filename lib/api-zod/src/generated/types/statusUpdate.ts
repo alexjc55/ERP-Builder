@@ -29,6 +29,11 @@ export interface StatusUpdate {
   archiveAfterDays?: number;
   /** @maxItems 20 */
   requiredDocumentsJson?: StatusDocumentRequirement[];
+  /**
+     * Fields that must be filled before a record enters this status.
+     * @maxItems 20
+     */
+  requiredFieldKeysJson?: string[];
   sortOrder?: number;
   isActive?: boolean;
 }

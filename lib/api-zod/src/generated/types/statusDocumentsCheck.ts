@@ -5,10 +5,13 @@
  * Production ERP Builder API
  * OpenAPI spec version: 0.1.0
  */
+import type { StatusDocumentsCheckMissingFieldsItem } from './statusDocumentsCheckMissingFieldsItem';
 import type { StatusDocumentsCheckRequirementsItem } from './statusDocumentsCheckRequirementsItem';
 
 export interface StatusDocumentsCheck {
   statusId: number;
+  /** Required fields of the target status that are empty on the record. */
+  missingFields: StatusDocumentsCheckMissingFieldsItem[];
   /**
      * The record's own multi-file field where missing documents can be uploaded.
      * @nullable

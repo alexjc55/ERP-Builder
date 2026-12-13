@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { validateStatusDocumentRequirements } from "../lib/status-documents";
+import { validateStatusDocumentRequirements, validateStatusRequiredFields } from "../lib/status-documents";
 import { db, entityStatusesTable, entitiesTable, tagsTable, statusTagsTable, type EntityStatus } from "@workspace/db";
 import { eq, asc, and, ne, inArray } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth";
@@ -118,7 +118,8 @@ router.post("/entities/:entityId/statuses", requireAuth, requireAdmin("entities"
     return;
   }
 
-  const docError = await validateStatusDocumentRequirements(entityId, parsed.data.requiredDocumentsJson ?? []);
+  const docError = await validateStatusDocumentRequirements(entityId, parsed.data.requiredDocumentsJson ?? [])
+    ?? await validateStatusRequiredFields(entityId, parsed.data.requiredFieldKeysJson ?? []);
   if (docError) {
     res.status(400).json({ error: docError });
     return;
@@ -293,6 +294,14 @@ router.put("/statuses/:id", requireAuth, requireAdmin("entities"), async (req, r
       return;
     }
     updateData.requiredDocumentsJson = body.requiredDocumentsJson;
+  }
+  if (body.requiredFieldKeysJson !== undefined) {
+    const fieldError = await validateStatusRequiredFields(current.entityId, body.requiredFieldKeysJson);
+    if (fieldError) {
+      res.status(400).json({ error: fieldError });
+      return;
+    }
+    updateData.requiredFieldKeysJson = [...new Set(body.requiredFieldKeysJson)];
   }
   if (body.isArchiveTrigger != null) updateData.isArchiveTrigger = body.isArchiveTrigger;
   if (body.archiveAfterDays != null) {

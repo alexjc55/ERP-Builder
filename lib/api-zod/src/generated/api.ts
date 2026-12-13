@@ -7598,6 +7598,8 @@ export const getPageRelatedValuesResponseValuesItemMembersItemStatusRequiredDocu
 export const getPageRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonItemAllowSkipDefault = false;
 export const getPageRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonMax = 20;
 
+export const getPageRelatedValuesResponseValuesItemMembersItemStatusRequiredFieldKeysJsonMax = 20;
+
 
 
 export const GetPageRelatedValuesResponse = zod.object({
@@ -7659,6 +7661,7 @@ export const GetPageRelatedValuesResponse = zod.object({
   "fieldKeys": zod.array(zod.string()).min(1).max(getPageRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonItemFieldKeysMax),
   "allowSkip": zod.boolean().default(getPageRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
 }).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(getPageRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonMax),
+  "requiredFieldKeysJson": zod.array(zod.string()).max(getPageRelatedValuesResponseValuesItemMembersItemStatusRequiredFieldKeysJsonMax).describe('Fields that must be filled before a record enters this status.'),
   "sortOrder": zod.number(),
   "isActive": zod.boolean(),
   "createdAt": zod.coerce.date(),
@@ -7695,6 +7698,8 @@ export const getPageRelatedCandidatesResponseCandidatesItemStatusRequiredDocumen
 
 export const getPageRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonItemAllowSkipDefault = false;
 export const getPageRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonMax = 20;
+
+export const getPageRelatedCandidatesResponseCandidatesItemStatusRequiredFieldKeysJsonMax = 20;
 
 
 
@@ -7733,6 +7738,7 @@ export const GetPageRelatedCandidatesResponse = zod.object({
   "fieldKeys": zod.array(zod.string()).min(1).max(getPageRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonItemFieldKeysMax),
   "allowSkip": zod.boolean().default(getPageRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
 }).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(getPageRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonMax),
+  "requiredFieldKeysJson": zod.array(zod.string()).max(getPageRelatedCandidatesResponseCandidatesItemStatusRequiredFieldKeysJsonMax).describe('Fields that must be filled before a record enters this status.'),
   "sortOrder": zod.number(),
   "isActive": zod.boolean(),
   "createdAt": zod.coerce.date(),
@@ -7775,6 +7781,8 @@ export const setPageRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonIte
 export const setPageRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonItemAllowSkipDefault = false;
 export const setPageRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonMax = 20;
 
+export const setPageRelatedLinkResponseMembersItemStatusRequiredFieldKeysJsonMax = 20;
+
 
 
 export const SetPageRelatedLinkResponse = zod.object({
@@ -7814,6 +7822,7 @@ export const SetPageRelatedLinkResponse = zod.object({
   "fieldKeys": zod.array(zod.string()).min(1).max(setPageRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonItemFieldKeysMax),
   "allowSkip": zod.boolean().default(setPageRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
 }).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(setPageRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonMax),
+  "requiredFieldKeysJson": zod.array(zod.string()).max(setPageRelatedLinkResponseMembersItemStatusRequiredFieldKeysJsonMax).describe('Fields that must be filled before a record enters this status.'),
   "sortOrder": zod.number(),
   "isActive": zod.boolean(),
   "createdAt": zod.coerce.date(),
@@ -7963,6 +7972,8 @@ export const getEntityRelatedValuesResponseValuesItemMembersItemStatusRequiredDo
 export const getEntityRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonItemAllowSkipDefault = false;
 export const getEntityRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonMax = 20;
 
+export const getEntityRelatedValuesResponseValuesItemMembersItemStatusRequiredFieldKeysJsonMax = 20;
+
 
 
 export const GetEntityRelatedValuesResponse = zod.object({
@@ -8024,6 +8035,7 @@ export const GetEntityRelatedValuesResponse = zod.object({
   "fieldKeys": zod.array(zod.string()).min(1).max(getEntityRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonItemFieldKeysMax),
   "allowSkip": zod.boolean().default(getEntityRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
 }).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(getEntityRelatedValuesResponseValuesItemMembersItemStatusRequiredDocumentsJsonMax),
+  "requiredFieldKeysJson": zod.array(zod.string()).max(getEntityRelatedValuesResponseValuesItemMembersItemStatusRequiredFieldKeysJsonMax).describe('Fields that must be filled before a record enters this status.'),
   "sortOrder": zod.number(),
   "isActive": zod.boolean(),
   "createdAt": zod.coerce.date(),
@@ -8060,6 +8072,8 @@ export const getEntityRelatedCandidatesResponseCandidatesItemStatusRequiredDocum
 
 export const getEntityRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonItemAllowSkipDefault = false;
 export const getEntityRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonMax = 20;
+
+export const getEntityRelatedCandidatesResponseCandidatesItemStatusRequiredFieldKeysJsonMax = 20;
 
 
 
@@ -8098,6 +8112,7 @@ export const GetEntityRelatedCandidatesResponse = zod.object({
   "fieldKeys": zod.array(zod.string()).min(1).max(getEntityRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonItemFieldKeysMax),
   "allowSkip": zod.boolean().default(getEntityRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
 }).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(getEntityRelatedCandidatesResponseCandidatesItemStatusRequiredDocumentsJsonMax),
+  "requiredFieldKeysJson": zod.array(zod.string()).max(getEntityRelatedCandidatesResponseCandidatesItemStatusRequiredFieldKeysJsonMax).describe('Fields that must be filled before a record enters this status.'),
   "sortOrder": zod.number(),
   "isActive": zod.boolean(),
   "createdAt": zod.coerce.date(),
@@ -8140,6 +8155,8 @@ export const setEntityRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonI
 export const setEntityRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonItemAllowSkipDefault = false;
 export const setEntityRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonMax = 20;
 
+export const setEntityRelatedLinkResponseMembersItemStatusRequiredFieldKeysJsonMax = 20;
+
 
 
 export const SetEntityRelatedLinkResponse = zod.object({
@@ -8179,6 +8196,7 @@ export const SetEntityRelatedLinkResponse = zod.object({
   "fieldKeys": zod.array(zod.string()).min(1).max(setEntityRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonItemFieldKeysMax),
   "allowSkip": zod.boolean().default(setEntityRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
 }).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(setEntityRelatedLinkResponseMembersItemStatusRequiredDocumentsJsonMax),
+  "requiredFieldKeysJson": zod.array(zod.string()).max(setEntityRelatedLinkResponseMembersItemStatusRequiredFieldKeysJsonMax).describe('Fields that must be filled before a record enters this status.'),
   "sortOrder": zod.number(),
   "isActive": zod.boolean(),
   "createdAt": zod.coerce.date(),
@@ -8312,6 +8330,8 @@ export const listEntityStatusesResponseRequiredDocumentsJsonItemFieldKeysMax = 5
 export const listEntityStatusesResponseRequiredDocumentsJsonItemAllowSkipDefault = false;
 export const listEntityStatusesResponseRequiredDocumentsJsonMax = 20;
 
+export const listEntityStatusesResponseRequiredFieldKeysJsonMax = 20;
+
 
 
 export const ListEntityStatusesResponseItem = zod.object({
@@ -8347,6 +8367,7 @@ export const ListEntityStatusesResponseItem = zod.object({
   "fieldKeys": zod.array(zod.string()).min(1).max(listEntityStatusesResponseRequiredDocumentsJsonItemFieldKeysMax),
   "allowSkip": zod.boolean().default(listEntityStatusesResponseRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
 }).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(listEntityStatusesResponseRequiredDocumentsJsonMax),
+  "requiredFieldKeysJson": zod.array(zod.string()).max(listEntityStatusesResponseRequiredFieldKeysJsonMax).describe('Fields that must be filled before a record enters this status.'),
   "sortOrder": zod.number(),
   "isActive": zod.boolean(),
   "createdAt": zod.coerce.date(),
@@ -8378,6 +8399,8 @@ export const createEntityStatusBodyRequiredDocumentsJsonItemFieldKeysMax = 5;
 export const createEntityStatusBodyRequiredDocumentsJsonItemAllowSkipDefault = false;
 export const createEntityStatusBodyRequiredDocumentsJsonMax = 20;
 
+export const createEntityStatusBodyRequiredFieldKeysJsonMax = 20;
+
 export const createEntityStatusBodyIsActiveDefault = true;
 
 export const CreateEntityStatusBody = zod.object({
@@ -8402,6 +8425,7 @@ export const CreateEntityStatusBody = zod.object({
   "fieldKeys": zod.array(zod.string()).min(1).max(createEntityStatusBodyRequiredDocumentsJsonItemFieldKeysMax),
   "allowSkip": zod.boolean().default(createEntityStatusBodyRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
 }).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(createEntityStatusBodyRequiredDocumentsJsonMax).optional(),
+  "requiredFieldKeysJson": zod.array(zod.string()).max(createEntityStatusBodyRequiredFieldKeysJsonMax).optional().describe('Fields that must be filled before a record enters this status.'),
   "sortOrder": zod.number().optional(),
   "isActive": zod.boolean().default(createEntityStatusBodyIsActiveDefault)
 })
@@ -8421,6 +8445,8 @@ export const getStatusResponseRequiredDocumentsJsonItemFieldKeysMax = 5;
 
 export const getStatusResponseRequiredDocumentsJsonItemAllowSkipDefault = false;
 export const getStatusResponseRequiredDocumentsJsonMax = 20;
+
+export const getStatusResponseRequiredFieldKeysJsonMax = 20;
 
 
 
@@ -8457,6 +8483,7 @@ export const GetStatusResponse = zod.object({
   "fieldKeys": zod.array(zod.string()).min(1).max(getStatusResponseRequiredDocumentsJsonItemFieldKeysMax),
   "allowSkip": zod.boolean().default(getStatusResponseRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
 }).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(getStatusResponseRequiredDocumentsJsonMax),
+  "requiredFieldKeysJson": zod.array(zod.string()).max(getStatusResponseRequiredFieldKeysJsonMax).describe('Fields that must be filled before a record enters this status.'),
   "sortOrder": zod.number(),
   "isActive": zod.boolean(),
   "createdAt": zod.coerce.date(),
@@ -8478,6 +8505,8 @@ export const updateStatusBodyRequiredDocumentsJsonItemFieldKeysMax = 5;
 
 export const updateStatusBodyRequiredDocumentsJsonItemAllowSkipDefault = false;
 export const updateStatusBodyRequiredDocumentsJsonMax = 20;
+
+export const updateStatusBodyRequiredFieldKeysJsonMax = 20;
 
 
 
@@ -8503,6 +8532,7 @@ export const UpdateStatusBody = zod.object({
   "fieldKeys": zod.array(zod.string()).min(1).max(updateStatusBodyRequiredDocumentsJsonItemFieldKeysMax),
   "allowSkip": zod.boolean().default(updateStatusBodyRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
 }).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(updateStatusBodyRequiredDocumentsJsonMax).optional(),
+  "requiredFieldKeysJson": zod.array(zod.string()).max(updateStatusBodyRequiredFieldKeysJsonMax).optional().describe('Fields that must be filled before a record enters this status.'),
   "sortOrder": zod.number().optional(),
   "isActive": zod.boolean().optional()
 })
@@ -8514,6 +8544,8 @@ export const updateStatusResponseRequiredDocumentsJsonItemFieldKeysMax = 5;
 
 export const updateStatusResponseRequiredDocumentsJsonItemAllowSkipDefault = false;
 export const updateStatusResponseRequiredDocumentsJsonMax = 20;
+
+export const updateStatusResponseRequiredFieldKeysJsonMax = 20;
 
 
 
@@ -8550,6 +8582,7 @@ export const UpdateStatusResponse = zod.object({
   "fieldKeys": zod.array(zod.string()).min(1).max(updateStatusResponseRequiredDocumentsJsonItemFieldKeysMax),
   "allowSkip": zod.boolean().default(updateStatusResponseRequiredDocumentsJsonItemAllowSkipDefault).describe('The user may explicitly continue without this document (recorded in history).')
 }).describe('A document type that must be present before a record enters the status. Satisfied by at least one entry of typeId in any of fieldKeys (a multi-file field of the entity or a lookup onto one), or by a filled single file field listed in fieldKeys.')).max(updateStatusResponseRequiredDocumentsJsonMax),
+  "requiredFieldKeysJson": zod.array(zod.string()).max(updateStatusResponseRequiredFieldKeysJsonMax).describe('Fields that must be filled before a record enters this status.'),
   "sortOrder": zod.number(),
   "isActive": zod.boolean(),
   "createdAt": zod.coerce.date(),
@@ -10834,6 +10867,10 @@ export const CheckRecordStatusDocumentsBody = zod.object({
 
 export const CheckRecordStatusDocumentsResponse = zod.object({
   "statusId": zod.number(),
+  "missingFields": zod.array(zod.object({
+  "fieldKey": zod.string(),
+  "name": zod.string()
+})).describe('Required fields of the target status that are empty on the record.'),
   "uploadFieldKey": zod.string().nullable().describe('The record\'s own multi-file field where missing documents can be uploaded.'),
   "requirements": zod.array(zod.object({
   "typeId": zod.string(),

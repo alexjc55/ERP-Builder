@@ -5499,8 +5499,16 @@ export function EntityRecords({
   const renderStatusFilesInput = (fieldKey: string, value: unknown, onChange: (v: unknown) => void, record: EntityRecord) => {
     const field = fields.find(f => f.fieldKey === fieldKey);
     if (!field) return null;
-    return <FieldInput field={field} value={value as CellValue} onChange={onChange} allFields={fields}
-      rowValues={record.valuesJson ?? {}} entityId={entityId} pageId={pageId ?? undefined} />;
+    if (isFilesField(field)) {
+      return <FieldInput field={field} value={value as CellValue} onChange={onChange} allFields={fields}
+        rowValues={record.valuesJson ?? {}} entityId={entityId} pageId={pageId ?? undefined} />;
+    }
+    // Required status fields: edit in form shape, hand the API shape back to the gate.
+    return <FieldInput field={field} value={valueToForm(field, value)} userOptions={userOptions} allFields={fields}
+      rowValues={record.valuesJson ?? {}} entityId={entityId} pageId={pageId ?? undefined}
+      onChange={raw => onChange(field.fieldType === "boolean" ? Boolean(raw)
+        : raw === "" || raw === undefined || raw === null ? null
+        : ["number", "user", "percent"].includes(field.fieldType) ? Number(raw) : raw)} />;
   };
   const transferGate = useRecordTransferGate(entityId, permPageId, () => {
     invalidate();
