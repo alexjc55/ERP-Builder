@@ -12,6 +12,8 @@ import {
 } from "@workspace/db";
 import type { ApiTypes } from "@workspace/api-zod";
 type TransferConfig = ApiTypes.TransferConfig;
+// Not a field key. The value comes exclusively from the authorized source row.
+const SOURCE_RECORD = "$source";
 import { activityAccess } from "./activity-access";
 import { canRecord, effectiveRecordPerm, effectiveStatusVisibility, getUserRoleIds, resolveFieldAccess } from "../middlewares/permissions";
 import {
@@ -104,6 +106,15 @@ export async function transferDefinition(entityId: number, config: TransferConfi
     for (const [toKey, fromKey] of Object.entries(mapping)) {
       const from = fromFields.find(f => f.fieldKey === fromKey);
       const to = toFields.find(f => f.fieldKey === toKey);
+      if (fromKey === SOURCE_RECORD) {
+        if (mapping !== config.headerMappings || to?.fieldType !== "relation" || !to.relationConfigJson?.relationId)
+          fail(422, "Исходную запись можно передать только в поле связи нового документа");
+        const [link] = await reader.select().from(relationsTable).where(eq(relationsTable.id, to.relationConfigJson.relationId));
+        if (!link || ![link.sourceEntityId, link.targetEntityId].includes(entityId)
+          || ![link.sourceEntityId, link.targetEntityId].includes(config.targetEntityId))
+          fail(422, "Выбранная связь не ведёт к исходной записи");
+        continue;
+      }
       if (to?.fieldType === "auto_number") continue;
       if (!from || !to || (from.fieldType !== to.fieldType && !(['auto_number', 'relation'].includes(from.fieldType) && ["text", "textarea"].includes(to.fieldType))) ||
           ["formula", "function", "lookup", "created_at", "latest_activity"].includes(from.fieldType)) {
@@ -169,7 +180,7 @@ export async function transferContext(req: Request, recordId: number, pageId?: n
     if (!await interactiveConditionsMatch(automation, record, definition.sourceFields, reader))
       fail(422, "Условия автоматизации передачи не выполнены для этой записи");
   }
-  await checkFieldAccess(req, access!, definition.sourceFields, [config.lineRelationFieldKey, ...Object.values(config.headerMappings),
+  await checkFieldAccess(req, access!, definition.sourceFields, [config.lineRelationFieldKey, ...Object.values(config.headerMappings).filter(k => k !== SOURCE_RECORD),
     ...Object.values(config.headerToLineMappings ?? {}), ...Object.values(config.intermediateMappings ?? {})]);
   const links = await reader.select().from(recordLinksTable).where(and(
     eq(recordLinksTable.relationId, definition.relation.id),
@@ -229,6 +240,10 @@ async function mappedInput(tx: Tx, req: Request, source: typeof entityRecordsTab
   const values: Record<string, unknown> = {};
   const selections: { fieldKey: string; linkedRecordIds: number[] }[] = [];
   for (const [to, from] of Object.entries(mapping)) {
+    if (from === SOURCE_RECORD) {
+      selections.push({ fieldKey: to, linkedRecordIds: [source.id] });
+      continue;
+    }
     const field = sourceFields.find(f => f.fieldKey === from)!;
     if (field.fieldType === "relation" && targetFields?.some(f => f.fieldKey === to && ["text","textarea"].includes(f.fieldType))) {
       values[to] = await relationLabel(tx, req, source, field);
@@ -304,9 +319,9 @@ export async function performTransfer(req: Request, recordId: number, body: {
   documentSelections?: Record<string, number>;
   fileSelections?: Record<string,string>;
   lines: { id: number; quantity: number }[];
-}) {
+}, executor: Pick<typeof db,"transaction"> = db) {
   const drive = await isGoogleDriveModuleEnabled();
-  return db.transaction(async tx => {
+  return executor.transaction(async tx => {
     // Retries with the same key are serialized before looking up the receipt.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${body.requestKey}, 0))`);
     const [prior] = await tx.select().from(recordTransfersTable).where(eq(recordTransfersTable.requestKey, body.requestKey));
@@ -337,6 +352,11 @@ export async function performTransfer(req: Request, recordId: number, body: {
     try { allocation = body.restoreStatusOnly ? {partial:false,rows:[]} : allocateQuantities(context.lines.map(l => ({ id: l.id, total: l.quantity, allocated: l.allocated })), body.lines); }
     catch (e) { fail(422, (e as Error).message); }
     if (config.wholeTransfer && allocation!.partial) fail(422, "All positions must be transferred completely at once");
+    if (config.wholeTransfer && !body.restoreStatusOnly) {
+      const [sent] = await tx.select({id: recordTransfersTable.id}).from(recordTransfersTable)
+        .where(eq(recordTransfersTable.sourceRecordId, record.id)).limit(1);
+      if (sent) fail(409, "Документ уже передан целиком");
+    }
     const targetStatusId = allocation!.partial ? config.partialStatusId! : config.transferStatusId;
     if (effectiveStatusVisibility(access.perms, record.entityId).hiddenStatusIds.includes(targetStatusId)
       || !await pageStatusChangeAllowed(record.entityId, body.pageId, targetStatusId)) fail(403, "Target status is unavailable");

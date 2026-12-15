@@ -21,7 +21,7 @@ import {
   useListEntityAutomationRuns,
   getListEntityAutomationRunsQueryKey,
   useListEntityStatuses,
-  useListEntityRelations,
+  useListEntityRelations, getListEntityRelationsQueryKey,
   getListEntityStatusesQueryKey,
   useListEntityFields,
   getListEntityFieldsQueryKey,
@@ -192,6 +192,7 @@ type ActionDraft = {
   type: AutomationActionType;
   relationId: string;
   relationDirection: "forward" | "reverse" | "";
+  blockingRelationIds?: number[];
   fieldKey: string;
   value: string;
   statusId: string;
@@ -308,6 +309,7 @@ const ACTION_TYPES: { value: AutomationActionType; labelKey: string; label: stri
   { value: "add_label", labelKey: "auto.act.add_label", label: "Добавить ярлык записи" },
   { value: "remove_label", labelKey: "auto.act.remove_label", label: "Удалить ярлык записи" },
   { value: "change_status", labelKey: "auto.act.change_status", label: "Сменить статус" },
+  { value: "archive_related_if_all", labelKey: "auto.act.archiveParent", label: "Архивировать родителя по статусу всех записей" },
   { value: "set_related_status", labelKey: "auto.act.set_related_status", label: "Сменить статус связанных записей" },
   { value: "create_record", labelKey: "auto.act.create_record", label: "Создать запись" },
   { value: "update_records_where", labelKey: "auto.act.update_records_where", label: "Обновить записи (по условию)" },
@@ -738,6 +740,7 @@ export default function EntityAutomationsPage() {
     type: a.type,
     relationId: a.relationId == null ? "" : String(a.relationId),
     relationDirection: a.relationDirection ?? "",
+    blockingRelationIds: a.blockingRelationIds,
     fieldKey: a.fieldKey ?? "",
     value: a.type === "add_label" || a.type === "remove_label" ? a.label ?? "" : a.value == null ? "" : String(a.value),
     statusId: a.statusId == null ? "" : String(a.statusId),
@@ -902,6 +905,11 @@ export default function EntityAutomationsPage() {
       } else if (a.type === "change_status") {
         if (!a.statusId) { toast({ title: t("auto.specifyStatus", "Укажите статус"), variant: "destructive" }); return; }
         builtActions.push({ type: "change_status", statusId: Number(a.statusId) });
+      } else if (a.type === "archive_related_if_all") {
+        if (!a.relationId || !a.statusId || !a.blockingRelationIds?.length) {
+          toast({title:t("auto.archiveRequired","Выберите родителя, статус и блокирующие связи"),variant:"destructive"});return;
+        }
+        builtActions.push({type:a.type,relationId:Number(a.relationId),statusId:Number(a.statusId),blockingRelationIds:a.blockingRelationIds});
       } else if (a.type === "set_related_status") {
         if (!a.relationId || !a.statusId) {
           toast({ title: t("auto.relatedStatusRequired", "Выберите связь и статус связанных записей"), variant: "destructive" });
@@ -1899,6 +1907,7 @@ function ActionCard({
   ]);
   const selectedRelation = relationOptions.find((option) => String(option.relation.id) === draft.relationId && (draft.relationDirection ? option.direction === draft.relationDirection : option.relation.sourceEntityId !== option.relation.targetEntityId));
   const relatedEntityId = selectedRelation?.targetId ?? 0;
+  const { data: parentRelations = [] } = useListEntityRelations(relatedEntityId, {query:{enabled:draft.type==="archive_related_if_all" && relatedEntityId>0,queryKey:getListEntityRelationsQueryKey(relatedEntityId)}});
   const { data: relatedStatuses = [] } = useListEntityStatuses(relatedEntityId, { query: { enabled: draft.type === "set_related_status" && relatedEntityId > 0, queryKey: getListEntityStatusesQueryKey(relatedEntityId) } });
   const targetId = draft.targetEntityId ? Number(draft.targetEntityId) : 0;
   const crossEntity = draft.type === "create_record" || draft.type === "update_records_where";
@@ -1999,6 +2008,25 @@ function ActionCard({
         </div>
       )}
 
+      {draft.type === "archive_related_if_all" && (
+        <div className="space-y-3 ps-7 text-sm">
+          <Select value={draft.relationId} onValueChange={relationId=>onChange({relationId,relationDirection:"forward",blockingRelationIds:[]})}>
+            <SelectTrigger><SelectValue placeholder={t("auto.directRelation","Прямая связь")} /></SelectTrigger>
+            <SelectContent>{directRelations.filter(r=>r.sourceEntityId===currentEntityId && r.targetEntityId!==currentEntityId && r.relationType==="many_to_one").map(r=><SelectItem key={r.id} value={String(r.id)}>{ml(r.nameJson)} → {ml(entities.find(e=>e.id===r.targetEntityId)?.nameJson)}</SelectItem>)}</SelectContent>
+          </Select>
+          <p>{t("auto.archiveAll","Архивировать, только если все записи по этой связи имеют статус:")}</p>
+          <Select value={draft.statusId} onValueChange={statusId=>onChange({statusId})}>
+            <SelectTrigger><SelectValue placeholder={t("auto.status","Статус")}>{ml(currentStatuses.find(s=>String(s.id)===draft.statusId)?.nameJson)||undefined}</SelectValue></SelectTrigger>
+            <SelectContent>{currentStatuses.map(s=><StatusDropdownOption key={s.id} status={s} ml={ml}/>)}</SelectContent>
+          </Select>
+          <p>{t("auto.archiveBlock","Не архивировать при наличии хотя бы одной записи по отмеченным связям, включая архивные:")}</p>
+          {parentRelations.filter(r=>String(r.id)!==draft.relationId).map(r=>{
+            const forward=r.sourceEntityId===relatedEntityId;
+            const ids=draft.blockingRelationIds??[];
+            return <label key={r.id} className="flex items-center gap-2"><input type="checkbox" checked={ids.includes(r.id)} onChange={e=>onChange({blockingRelationIds:e.target.checked?[...ids,r.id]:ids.filter(id=>id!==r.id)})}/>{ml(entities.find(e=>e.id===(forward?r.targetEntityId:r.sourceEntityId))?.nameJson)} · {ml(forward?r.nameJson:r.inverseNameJson)||r.relationKey}</label>;
+          })}
+        </div>
+      )}
       {draft.type === "set_related_status" && (
         <div className="flex flex-wrap items-center gap-2 pl-7">
           <Select value={selectedRelation ? `${selectedRelation.relation.id}:${selectedRelation.direction}` : ""} onValueChange={(value) => {

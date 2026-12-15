@@ -1,3 +1,4 @@
+import { archiveParentIfAll } from "./archive-related";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { deliverWebhook } from "./webhook-delivery";
 import { preparationDiagnostic, type WebhookDiagnostic } from "./webhook-diagnostics";
@@ -1265,6 +1266,19 @@ async function runActions(
       case "remove_label":
         ok = await systemUpdateRecord(ctx.recordId, undefined, undefined, ctx.actorUserId, log, { labelChange: action });
         break;
+      case "archive_related_if_all": {
+        try {
+          const row = await db.transaction(tx => archiveParentIfAll(tx, ctx.entityId, ctx.recordId, action, ctx.actorUserId));
+          matched = row ? 1 : 0;
+          if (row) await emitEvent({eventName:EVENT_RECORD_UPDATED,entityId:row.entityId,recordId:row.id,
+            payload:{actorUserId:ctx.actorUserId,changedFields:["__archived__"],version:row.version}},logger);
+          ok = true;
+        } catch (err) {
+          ok = false;
+          error = err instanceof Error ? err.message : String(err);
+        }
+        break;
+      }
       case "set_related_status": {
         const result = await systemSetRelatedStatus(ctx.entityId, ctx.recordId, action, ctx.actorUserId, log);
         ok = result.ok;
@@ -1281,7 +1295,7 @@ async function runActions(
               formulaOptions: ctx.formulaOptions, pageContexts: ctx.pageContexts,
             });
             recordIds = await runLinkedCreateRecord(action, ctx, scalar,
-              (tx, lineId, statusId, afterCommit) => systemUpdateRecord(lineId, undefined, statusId, ctx.actorUserId, log, { transaction: tx, afterCommit }), log);
+              (tx, lineId, statusId, afterCommit) => systemUpdateRecord(lineId, undefined, statusId, ctx.actorUserId, log, { transaction: tx, afterCommit }), logger);
             ok = true;
           } catch (err) {
             error = err instanceof CreateRecordActionError || err instanceof UniqueKeyError ? err.message : String(err);

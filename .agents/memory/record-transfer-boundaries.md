@@ -67,9 +67,15 @@ The КП split into orders happens when the card moves to «Замер», not wh
 
 **How to apply:** required documents for design/production live on the order stages, not on КП statuses. Order stages have no default so production-created orders stay status-less.
 
+**Shared scope:** «клиентов и проекты надо использовать общие сущности». Only orders and positions are separate. Keep the same client, project, and order number for the handoff.
+
+**Why:** repeat clients and additional orders must share history, even while earlier orders are already in production. One unsuccessful quote must not hide an active project.
+
+**How to apply:** archive only the project when all its quotes are lost and no orders or production items exist. Never archive the client by this rule.
+
 **Order card on the measurement board (Dec 2026):** the user wants the order card there to show the transferred items WITHOUT any prices, no «Стоимость и НДС» block, plus Документы, Подготовка к производству and Работа с клиентом (kept "just in case", mainly for task history). Done as a page-level card for the board, not by changing the general ERP order card.
 
-**Rule (Dec 2026, user decision):** ERP items are created ONLY when an order is sent to production, never at the Замер transfer. Each transfer step COPIES data: КП lines → «Позиции заказа» (own entity, linked to the order, prices kept but hidden in the card); order positions → ERP items via a second interactive transfer whose `targetIsSource` mode attaches created items to the order itself (no new record). User's words: «изменения в кп не должны влиять на заказ иначе утвержденные данные будут искажены».
+**Rule (Dec 2026, user decision):** ERP orders and items are created ONLY when an order is sent to production, never at the Замер transfer. Each transfer step COPIES data: КП lines → «Позиции заказа» (own entity, linked to the order, prices kept but hidden in the card); CRM order + positions → separate ERP order + items via a second interactive transfer. Never use the ERP order entity or a filtered view of it for pre-production work. User's words: «изменения в кп не должны влиять на заказ иначе утвержденные данные будут искажены».
 
 **Why:** approved order contents must not change when the КП is edited later, and ERP items must stay self-contained (production VPS has no CRM).
 

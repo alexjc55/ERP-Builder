@@ -18,6 +18,7 @@ import type { TransferConfig } from './transferConfig';
 
 export interface AutomationAction {
   type: AutomationActionType;
+  blockingRelationIds?: number[];
   transferConfig?: TransferConfig;
   /**
      * @minLength 1

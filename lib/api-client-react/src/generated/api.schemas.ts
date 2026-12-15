@@ -5468,6 +5468,7 @@ export const AutomationActionType = {
   set_field: 'set_field',
   change_status: 'change_status',
   set_related_status: 'set_related_status',
+  archive_related_if_all: 'archive_related_if_all',
   create_record: 'create_record',
   update_records_where: 'update_records_where',
   webhook: 'webhook',
@@ -5546,6 +5547,7 @@ export interface AutomationCopyLines {
 
 export interface AutomationAction {
   type: AutomationActionType;
+  blockingRelationIds?: number[];
   transferConfig?: TransferConfig;
   /**
      * @minLength 1

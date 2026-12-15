@@ -8970,6 +8970,7 @@ export const listEntityAutomationsResponseTriggerJsonScheduleDayMax = 28;
 
 export const listEntityAutomationsResponseTriggerJsonDaysMin = 0.01;
 
+
 export const listEntityAutomationsResponseActionsJsonItemTransferConfigFileMappingsAdditionalFieldKeysMax = 10;
 
 export const listEntityAutomationsResponseActionsJsonItemLabelMax = 80;
@@ -9089,7 +9090,8 @@ export const ListEntityAutomationsResponseItem = zod.object({
 })),
   "conditionConjunction": zod.enum(['and', 'or']),
   "actionsJson": zod.array(zod.object({
-  "type": zod.enum(['set_field', 'change_status', 'set_related_status', 'create_record', 'update_records_where', 'webhook', 'generate_document', 'notify', 'create_task', 'add_label', 'remove_label', 'transfer_records']),
+  "type": zod.enum(['set_field', 'change_status', 'set_related_status', 'archive_related_if_all', 'create_record', 'update_records_where', 'webhook', 'generate_document', 'notify', 'create_task', 'add_label', 'remove_label', 'transfer_records']),
+  "blockingRelationIds": zod.array(zod.number().min(1)).optional(),
   "transferConfig": zod.object({
   "enabled": zod.boolean(),
   "lineRelationFieldKey": zod.string(),
@@ -9371,7 +9373,8 @@ export const CreateEntityAutomationBody = zod.object({
 })).default(createEntityAutomationBodyConditionsJsonDefault),
   "conditionConjunction": zod.enum(['and', 'or']).default(createEntityAutomationBodyConditionConjunctionDefault),
   "actionsJson": zod.array(zod.object({
-  "type": zod.enum(['set_field', 'change_status', 'set_related_status', 'create_record', 'update_records_where', 'webhook', 'generate_document', 'notify', 'create_task', 'add_label', 'remove_label', 'transfer_records']),
+  "type": zod.enum(['set_field', 'change_status', 'set_related_status', 'archive_related_if_all', 'create_record', 'update_records_where', 'webhook', 'generate_document', 'notify', 'create_task', 'add_label', 'remove_label', 'transfer_records']),
+  "blockingRelationIds": zod.array(zod.number().min(1)).optional(),
   "transferConfig": zod.object({
   "enabled": zod.boolean(),
   "lineRelationFieldKey": zod.string(),
@@ -9587,6 +9590,7 @@ export const getAutomationResponseTriggerJsonScheduleDayMax = 28;
 
 export const getAutomationResponseTriggerJsonDaysMin = 0.01;
 
+
 export const getAutomationResponseActionsJsonItemTransferConfigFileMappingsAdditionalFieldKeysMax = 10;
 
 export const getAutomationResponseActionsJsonItemLabelMax = 80;
@@ -9706,7 +9710,8 @@ export const GetAutomationResponse = zod.object({
 })),
   "conditionConjunction": zod.enum(['and', 'or']),
   "actionsJson": zod.array(zod.object({
-  "type": zod.enum(['set_field', 'change_status', 'set_related_status', 'create_record', 'update_records_where', 'webhook', 'generate_document', 'notify', 'create_task', 'add_label', 'remove_label', 'transfer_records']),
+  "type": zod.enum(['set_field', 'change_status', 'set_related_status', 'archive_related_if_all', 'create_record', 'update_records_where', 'webhook', 'generate_document', 'notify', 'create_task', 'add_label', 'remove_label', 'transfer_records']),
+  "blockingRelationIds": zod.array(zod.number().min(1)).optional(),
   "transferConfig": zod.object({
   "enabled": zod.boolean(),
   "lineRelationFieldKey": zod.string(),
@@ -9868,6 +9873,7 @@ export const updateAutomationBodyTriggerJsonScheduleDayMax = 28;
 
 export const updateAutomationBodyTriggerJsonDaysMin = 0.01;
 
+
 export const updateAutomationBodyActionsJsonItemTransferConfigFileMappingsAdditionalFieldKeysMax = 10;
 
 export const updateAutomationBodyActionsJsonItemLabelMax = 80;
@@ -9985,7 +9991,8 @@ export const UpdateAutomationBody = zod.object({
 })).optional(),
   "conditionConjunction": zod.enum(['and', 'or']).optional(),
   "actionsJson": zod.array(zod.object({
-  "type": zod.enum(['set_field', 'change_status', 'set_related_status', 'create_record', 'update_records_where', 'webhook', 'generate_document', 'notify', 'create_task', 'add_label', 'remove_label', 'transfer_records']),
+  "type": zod.enum(['set_field', 'change_status', 'set_related_status', 'archive_related_if_all', 'create_record', 'update_records_where', 'webhook', 'generate_document', 'notify', 'create_task', 'add_label', 'remove_label', 'transfer_records']),
+  "blockingRelationIds": zod.array(zod.number().min(1)).optional(),
   "transferConfig": zod.object({
   "enabled": zod.boolean(),
   "lineRelationFieldKey": zod.string(),
@@ -10137,6 +10144,7 @@ export const updateAutomationResponseTriggerJsonScheduleDayMax = 28;
 
 export const updateAutomationResponseTriggerJsonDaysMin = 0.01;
 
+
 export const updateAutomationResponseActionsJsonItemTransferConfigFileMappingsAdditionalFieldKeysMax = 10;
 
 export const updateAutomationResponseActionsJsonItemLabelMax = 80;
@@ -10256,7 +10264,8 @@ export const UpdateAutomationResponse = zod.object({
 })),
   "conditionConjunction": zod.enum(['and', 'or']),
   "actionsJson": zod.array(zod.object({
-  "type": zod.enum(['set_field', 'change_status', 'set_related_status', 'create_record', 'update_records_where', 'webhook', 'generate_document', 'notify', 'create_task', 'add_label', 'remove_label', 'transfer_records']),
+  "type": zod.enum(['set_field', 'change_status', 'set_related_status', 'archive_related_if_all', 'create_record', 'update_records_where', 'webhook', 'generate_document', 'notify', 'create_task', 'add_label', 'remove_label', 'transfer_records']),
+  "blockingRelationIds": zod.array(zod.number().min(1)).optional(),
   "transferConfig": zod.object({
   "enabled": zod.boolean(),
   "lineRelationFieldKey": zod.string(),

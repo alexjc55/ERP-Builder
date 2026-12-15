@@ -214,6 +214,12 @@ export const automationActionSchema = z.discriminatedUnion("type", [
     statusId: z.number().int().positive(),
     relationDirection: z.enum(["forward", "reverse"]).optional(),
   }),
+  z.object({
+    type: z.literal("archive_related_if_all"),
+    relationId: z.number().int().positive(),
+    statusId: z.number().int().positive(),
+    blockingRelationIds: z.array(z.number().int().positive()).min(1).max(50),
+  }),
   /** Create a new record on `targetEntityId` (this or another entity). */
   z.object({
     type: z.literal("create_record"),

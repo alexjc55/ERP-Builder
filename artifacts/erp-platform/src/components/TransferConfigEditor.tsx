@@ -242,7 +242,11 @@ export function TransferConfigEditor({ entityId, value: draft, onChange, touched
               <span className="text-slate-400 text-xs">←</span>
               <Select value={p.source || undefined} onValueChange={v => set(key, draft[key].map((x, j) => j === i ? { ...x, source: v } : x))}>
                 <SelectTrigger className="h-8" data-testid={`select-${key}-source-${i}`}><SelectValue placeholder={s.sourceField} /></SelectTrigger>
-                <SelectContent>{fieldOpts(sourceList).map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
+                <SelectContent>
+                  {key === "headerMappings" && targetList.some(f => f.fieldKey === p.target && f.fieldType === "relation") &&
+                    <SelectItem value="$source">{lang === "en" ? "Source record" : lang === "he" ? "רשומת המקור" : "Исходная запись"}</SelectItem>}
+                  {fieldOpts(sourceList).map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+                </SelectContent>
               </Select>
               <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-slate-400 hover:text-red-600" onClick={() => set(key, draft[key].filter((_, j) => j !== i))} data-testid={`button-remove-${key}-${i}`}><X className="h-3.5 w-3.5" /></Button>
             </div>

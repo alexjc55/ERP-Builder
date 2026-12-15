@@ -46,14 +46,17 @@ router.get("/records/:id/transfer-preview", requireAuth, async (req, res) => {
   }
   // When positions stay on the source record, its business number is the label
   // the created positions show for their parent link.
-  const ownKey = context.config.targetIsSource ? context.definition.itemFields
-    .find(f => f.fieldKey === context.config.targetParentFieldKey)?.relationConfigJson?.relatedFieldKey : undefined;
+  const parentKey = context.definition.itemFields
+    .find(f => f.fieldKey === context.config.targetParentFieldKey)?.relationConfigJson?.relatedFieldKey;
+  const ownKey = context.config.targetIsSource ? parentKey : undefined;
+  const numberMapping = Object.entries(context.config.headerMappings).find(([,src]) =>
+    context.definition.sourceFields.some(f => f.fieldKey===src && f.fieldType==="auto_number"));
   const sourceNumber = await visibleNumber(context.access, ownKey ?? undefined);
   const transfers = [];
   for (const receipt of receipts) {
     const target = await activityAccess(req, context.config.targetEntityId, receipt.targetRecordId);
     if (target) transfers.push({ id: receipt.id, targetRecordId: target.record.id,
-      targetNumber: await visibleNumber(target, context.config.targetNumberFieldKey ?? ownKey ?? undefined),
+      targetNumber: await visibleNumber(target, context.config.targetNumberFieldKey ?? ownKey ?? numberMapping?.[0]),
       targetEntityId: target.entity.id, createdAt: receipt.createdAt.toISOString() });
   }
   const fileChoices=(await transferFiles(req,recordId,context.config,db,false,context.access.pageId??undefined)).map(g=>({...g,choices:g.choices.map(({key,name})=>({key,name}))}));

@@ -1,3 +1,4 @@
+import { archiveRuleTarget } from "../lib/archive-related";
 import { safeRunDetail } from "../lib/webhook-diagnostics";
 import { UpdateTransferPolicyBody } from "@workspace/api-zod";
 import { transferDefinition } from "../lib/record-transfers";
@@ -302,6 +303,9 @@ async function validateSpec(
       }
     } else if (a.type === "change_status") {
       if (!statusIds.has(a.statusId)) return "Unknown status in change_status action";
+    } else if (a.type === "archive_related_if_all") {
+      try { await db.transaction(tx => archiveRuleTarget(tx, entityId, a)); }
+      catch (error) { return error instanceof Error ? error.message : "Invalid archive action"; }
     } else if (a.type === "set_related_status") {
       const [relation] = await db.select().from(relationsTable).where(eq(relationsTable.id, a.relationId));
       if (!relation) return "Unknown relation in set_related_status action";
