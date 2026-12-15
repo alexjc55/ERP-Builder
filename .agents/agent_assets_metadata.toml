@@ -457,3 +457,17 @@ mtime_ms = 1797352222554
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/ef7a496c-a68a-409a-bb4d-228eed42cb6f/2516154e-0a2b-4ed5-bdb1-b56cbeb9d7b4"
 storage_version_token = "1797352232958536"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Jv3LRYWHDkWxgj3O-nKdF"
+uri = "file://generated-artifacts/erp-core-check-only.zip"
+type = "unspecified"
+title = "ERP Core — только проверка базы данных"
+description = "Внутри только 01-check.sql. Проверка схемы PostgreSQL без установки, изменения данных или создания CRM."
+logical_id = "64b19548-80ab-4034-b4b9-fa1fba1e10f0"
+content_hash = "sha256:8f423c0ca2a7ae29fc0cd0ba40e3c0a91d957c837f507233ebd330c03bb0cbe2"
+size = 4900
+mtime_ms = 1797367081072
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/64b19548-80ab-4034-b4b9-fa1fba1e10f0/01d08980-8160-4d17-b118-06c6efa4ecc8"
+storage_version_token = "1797367091880554"
+content_type = "application/octet-stream"
