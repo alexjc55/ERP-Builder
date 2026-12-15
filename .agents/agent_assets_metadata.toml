@@ -429,3 +429,17 @@ mtime_ms = 1797344519146
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/e806371a-eab3-46e5-9279-f5c657677db0/66e63040-2463-4750-bfd7-dcf7ed0dd84f"
 storage_version_token = "1797344536117643"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "ZZuG3zNivkcXZk6j1DVck"
+uri = "file://generated-artifacts/erp-inbound-tools.tar.gz"
+type = "unspecified"
+title = "erp-inbound-tools.tar.gz"
+description = "Обновление входящих интеграций без CRM. Включает проверку совместимости, создание резервной копии, сборку и инструкцию по откату."
+logical_id = "b649ea2f-fb95-4e40-b917-ad233b119e7b"
+content_hash = "sha256:d12e04da9d1d99c44acb40365cadd9580cc5c9608ee916252982825f56cd7990"
+size = 50392
+mtime_ms = 1797350249065
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/b649ea2f-fb95-4e40-b917-ad233b119e7b/777e0cec-736e-4d88-a8d2-cd83ea3e9b22"
+storage_version_token = "1797350266707165"
+content_type = "application/octet-stream"
