@@ -47,7 +47,13 @@ Automatic numbering and VAT defaults need database guards as well as UI settings
 
 The КП split into orders happens when the card moves to «Замер», not when it moves to production. Partial transfers land in «Частично передано на замер», and «Передано в производство» is an ordinary status. The user chose this. Position statuses are neutral («Передано» / «Частично передано»).
 
-**Why:** Orders must exist from the measurement stage onwards.
+**Why:** CRM orders must exist from the measurement stage onwards, but not ERP orders.
+
+**Rule:** «заказ до того как он передан на производство не должен быть виден вообще никак в erp».
+
+**Why:** Measurement, design and approval are CRM work, not production orders.
+
+**How to apply:** Use separate CRM orders for these stages. Create ERP orders only at production handoff; a status filter on shared ERP orders is insufficient. This is a requirement, not a statement about existing configuration.
 
 **Rule (Dec 2026):** measurement/design work happens on ORDERS, not on the КП. The «Замеры и проектирование» board shows orders by their own stages (Замер → Проектирование → Согласование → Передано в производство → Выполнено); each partial transfer = a new order card in «Замер». КП stays on a separate «Управление проектами» board (управление проектами / частично передано / передано на замер). Created orders get their stage via the transfer's configurable target status, not the target entity default.
 
