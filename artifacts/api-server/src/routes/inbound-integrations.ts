@@ -1,3 +1,4 @@
+import { createRecordRelationSelections } from "../lib/record-relation-selections";
 import { randomBytes } from "crypto";
 import { guardedRelationRequiresFieldSurface } from "../lib/relation-selection-integrity";
 import { lookup } from "dns/promises";
@@ -563,6 +564,7 @@ async function executeStep(
     await logStep(tx, deliveryId, step.key, "completed", "found", existing.id);
     return;
   }
+  let pendingLinks = step.links;
   const action = existing ? "update" : "create";
   if (step.operation === "update" && !existing) throw new Error(`Step ${step.key}: record not found`);
   if (step.operation === "create" && existing) throw new Error(`Step ${step.key}: record already exists`);
@@ -615,6 +617,19 @@ async function executeStep(
     });
     results.set(step.key, row!); await logStep(tx, deliveryId, step.key, "completed", "updated", row!.id, fileRun.warnings.get(step.key)?.join("; "));
   } else {
+    // A required relation is a field selection, not an unrestricted raw link.
+    const required = fields.filter(f => f.fieldType === 'relation' && f.isRequired);
+    const selections = required.map(field => {
+      const links = (step.links ?? []).filter(l => l.relationId === field.relationConfigJson?.relationId);
+      if (!links.length || !access.editable.has(field.fieldKey)) throw Error(`Шаг ${step.key}: нужна доступная связь ${field.fieldKey}`);
+      const linkedRecordIds = links.map(link => {
+        const id = results.get(link.toStep)?.id;
+        if (!id) throw Error(`Шаг ${step.key}: нет результата ${link.toStep}`);
+        return id;
+      });
+      return {fieldKey: field.fieldKey, linkedRecordIds};
+    });
+    pendingLinks = step.links?.filter(l => !required.some(f => f.relationConfigJson?.relationId === l.relationId));
     Object.assign(values, await resolveInboundFiles(tx, step, source, fields, values, dryRun, _uploadedFileIds, integrationEmail, fileRun));
     const validated = validateValues(fields, values, await isGoogleDriveModuleEnabled());
     if ("error" in validated) throw new Error(validated.error);
@@ -628,6 +643,11 @@ async function executeStep(
       statusId: defaultStatus?.id ?? null,
       statusChangedAt: new Date(),
     }).returning({ id: entityRecordsTable.id, version: entityRecordsTable.version, statusId: entityRecordsTable.statusId });
+    const touched = await createRecordRelationSelections(tx, req, entityId, row!.id, selections);
+    for (const target of touched) events.push({
+      eventName: EVENT_RECORD_UPDATED, entityId: target.entityId, recordId: target.id,
+      payload: {actorUserId: req.user!.userId, changedFields: [], version: target.version},
+    });
     const entries: InsertAuditLog[] = fields.flatMap((field) => {
       const value = auditStr(validated.values[field.fieldKey]);
       return value == null ? [] : [{ entityId, recordId: row!.id, fieldKey: field.fieldKey, oldValue: null, newValue: value, userId: req.user!.userId }];
@@ -642,7 +662,7 @@ async function executeStep(
     });
     results.set(step.key, row!); await logStep(tx, deliveryId, step.key, "completed", "created", row!.id, fileRun.warnings.get(step.key)?.join("; "));
   }
-  await applyStepLinks(tx, req, step, results, events);
+  await applyStepLinks(tx, req, {...step, links: pendingLinks}, results, events);
   const external = step.externalId;
   if (external) {
     const externalId = String(resolveInboundValue(external.value, source, results) ?? "").trim();
@@ -907,6 +927,7 @@ async function resolveInboundFiles(tx: Executor, step: InboundStep, source: unkn
     const base = field?.fileConfigJson as FileFieldConfig | undefined;
     const config = multi ? base?.documentTypes?.find(d => d.id === spec.typeId) : base;
     if ((!multi && field?.fieldType !== 'file') || !config?.allowedSources?.includes('gdrive')) throw Error(`${step.key}: ${spec.fieldKey} — разрешите Google Drive в настройках поля или типа документа`);
+    if (!multi && spec.typeId) throw Error(`${spec.fieldKey}: тип документа указан для одиночного поля`);
     if (!multi && spec.pick === 'all') throw Error(`${spec.fieldKey}: нельзя сохранить несколько файлов в одиночном поле`);
     const entries = inboundFileEntries(source, spec);
     if (!entries.length || entries.includes(null)) {
@@ -920,14 +941,25 @@ async function resolveInboundFiles(tx: Executor, step: InboundStep, source: unkn
   if (!await isGoogleDriveModuleEnabled()) throw Error(`Шаг ${step.key}: модуль Google Drive выключен`);
   const connection = await getConnection();
   if (!connection?.refreshTokenEnc || !connection.folderId) throw Error(`Шаг ${step.key}: Google Drive не подключён`);
+  // Reuse the same source entry for a legacy field and a document of the same record.
+  // Different array positions are distinct even when URLs and filenames coincide.
+  const stored = new Map<string, Record<string, unknown>>();
   for (const {multi,config,entries,spec} of plans) {
     if (!entries.some(Boolean)) continue;
     const folderId = config.driveFolderId ?? connection.folderId;
     const [folder] = await tx.select().from(googleDriveFoldersTable).where(eq(googleDriveFoldersTable.driveFolderId, folderId)).limit(1);
     if (!folder) throw Error(`${spec.fieldKey}: папка Google Drive недоступна`);
     const added: unknown[] = [];
-    for (const entry of entries) {
+    for (const [index,entry] of entries.entries()) {
       if (!entry) continue;
+      const template = config.nameTemplateJson?.length ? config.nameTemplateJson : folder.nameTemplateJson;
+      const key = JSON.stringify([spec.source,spec.tag,index,entry.url,entry.name,folderId,template]);
+      const cached = stored.get(key);
+      if (cached) {
+        if (multi) added.push({id: randomBytes(16).toString('hex'), typeId: spec.typeId, tags: [], versions: [], file: cached});
+        else out[spec.fieldKey] = cached;
+        continue;
+      }
       if (++run.attempts > 100) throw Error('Превышен лимит 100 файлов на доставку');
       let downloaded;
       try { downloaded = await downloadInboundFile(entry.url); }
@@ -945,10 +977,11 @@ async function resolveInboundFiles(tx: Executor, step: InboundStep, source: unkn
         uploadedFileIds.push(uploaded.fileId);
         file = { kind: 'gdrive', fileId: uploaded.fileId, name: uploaded.name, contentType: uploaded.contentType, size: uploaded.size, webViewLink: uploaded.webViewLink };
       }
+      stored.set(key,file);
       if (multi) added.push({id: randomBytes(16).toString('hex'), typeId: spec.typeId, tags: [], versions: [], file});
       else out[spec.fieldKey] = file;
     }
-    const old = previous[spec.fieldKey];
+    const old = out[spec.fieldKey] ?? previous[spec.fieldKey];
     if (added.length) out[spec.fieldKey] = [...(Array.isArray(old) ? old : []), ...added];
   }
   return out;

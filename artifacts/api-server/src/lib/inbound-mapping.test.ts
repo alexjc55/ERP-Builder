@@ -197,3 +197,13 @@ test('file options are validated before execution',()=>{
   assert.equal(ok([{...base,typeId:'docs',optional:'false'}]),false);
   assert.equal(ok({}),false);
 });
+
+test('multiple file rules share a destination only for distinct document types', () => {
+  const doc = {fieldKey:'documents', source:'files', mode:'array', urlPath:'href', pick:'all',typeId:'order'};
+  const accepts = (other: unknown) => validateInboundMapping({steps:[{
+    key:'order',target:{kind:'entity',entityId:1},operation:'create',files:[doc, other],
+  }]}).ok;
+  assert.equal(accepts({...doc,typeId:'measurement'}),true);
+  assert.equal(accepts({...doc,source:'other'}),false);
+  assert.equal(accepts({fieldKey:'documents',source:'url',mode:'direct'}),false);
+});

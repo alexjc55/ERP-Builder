@@ -151,7 +151,7 @@ export function FileRules({
                     <option
                       key={f.fieldKey}
                       value={f.fieldKey}
-                      disabled={rules.some((r, i) => i !== index && r.fieldKey === f.fieldKey)}
+                      disabled={f.fieldType !== "files" && rules.some((r, i) => i !== index && r.fieldKey === f.fieldKey)}
                     >
                       {ml(f.nameJson)} ({f.fieldKey})
                     </option>
@@ -179,7 +179,7 @@ export function FileRules({
                 >
                   <option value="">—</option>
                   {types.map((d) => (
-                    <option key={d.id} value={d.id}>
+                    <option key={d.id} value={d.id} disabled={rules.some((r,i) => i !== index && r.fieldKey === rule.fieldKey && r.typeId === d.id)}>
                       {d.name}
                     </option>
                   ))}

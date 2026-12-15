@@ -72,3 +72,7 @@ description: Durable security, execution, matching, and concurrency rules for ge
 **Rule:** The deleted-integration guard is a prefix `use` on `/inbound-integrations/:id`; it must pass through non-numeric segments (named collection routes such as sample analysis).
 **Why:** It once answered «Invalid id» to JSON analysis, making the whole setup screen unusable without a clear reason.
 **How to apply:** Any new named route under this prefix relies on the numeric-only check; show server `error` + `details` in every toast on the setup screen.
+
+**Rule:** «from CRM» должен создавать изделие как менеджер на странице «Управление проектами» (производственные изделия, не доска CRM), со всеми обязательными полями, клиентом, проектом и заказом. Для нового заказа нужны все присланные файлы, включая замер.
+**Why:** Одиночные поля нужны существующим страницам, а несколько документов одного типа нельзя терять или дублировать физически при совместном заполнении с общим полем.
+**How to apply:** Проверять связность клиента, проекта и заказа так же, как в карточке. Не перезаписывать имеющийся заказ при добавлении изделия. Не принимать ID клиента внешней системы за ID пользователя ERP без подтверждения, что нумерация общая.

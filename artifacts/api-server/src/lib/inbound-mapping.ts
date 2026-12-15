@@ -104,15 +104,20 @@ export function validateInboundMapping(input: unknown): { ok: true; mapping: Inb
     if (step.files != null && !Array.isArray(step.files)) errors.push(`${at}.files must be an array`);
     if ((step.files?.length ?? 0) > 0 && step.target?.kind !== "entity") errors.push(`${at}.files is only supported for entity targets`);
     if ((step.files?.length ?? 0) > 20) errors.push(`${at}.files has too many entries`);
-    const destinations = new Set<string>();
+    const destinations = new Map<string, Set<string>>();
     for (const [fi, file] of (Array.isArray(step.files) ? step.files : []).entries()) {
       const label = `${at}.files[${fi}]`;
       const path = (p: unknown) => typeof p === 'string' && !!p.trim() && p.length <= 500;
       if (!file || typeof file.fieldKey !== 'string' || !FIELD_KEY.test(file.fieldKey) || !path(file.source)) {
         errors.push(`${label}: выберите поле и путь JSON`); continue;
       }
-      if (destinations.has(file.fieldKey) || Object.hasOwn(step.values ?? {},file.fieldKey)) errors.push(`${label}: поле ${file.fieldKey} указано дважды`);
-      destinations.add(file.fieldKey);
+      const types = destinations.get(file.fieldKey) ?? new Set<string>();
+      const typeId = file.typeId || '';
+      if (types.has(typeId) || (types.size && (!typeId || types.has(''))) || Object.hasOwn(step.values ?? {}, file.fieldKey)) {
+        errors.push(`${label}: поле ${file.fieldKey} или тип документа указан дважды`);
+      }
+      types.add(typeId);
+      destinations.set(file.fieldKey, types);
       if ((file.mode !== undefined && !['direct','object','array'].includes(file.mode)) ||
           (file.pick !== undefined && !['first','last','all'].includes(file.pick)) ||
           [file.optional,file.skipDownloadError].some(x => x !== undefined && typeof x !== 'boolean') ||
