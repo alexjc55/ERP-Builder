@@ -485,3 +485,17 @@ mtime_ms = 1797368239324
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/f75bee2e-1643-4038-bb63-8947421d7500/0b96060b-bd4a-4f38-aaaa-2173861d8338"
 storage_version_token = "1797368248385855"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Tfwwg6rJC9MD9_QhS8XRW"
+uri = "file://generated-artifacts/from-CRM-draft-10.zip"
+type = "unspecified"
+title = "from CRM — перенос настроек в черновик № 10"
+description = "SQL для phpPgAdmin. Проверяет поля, связи и роли. Не публикует настройки."
+logical_id = "64cc89c6-54e6-464b-8edc-be75b931e77c"
+content_hash = "sha256:f584b2085e804640c4ffe8adf58b7bbb1556c0574690b1c351db9ce1f2c1e676"
+size = 3008
+mtime_ms = 1797374426059
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/64cc89c6-54e6-464b-8edc-be75b931e77c/a183be69-1e6a-4461-8949-4c80ca6b7ecb"
+storage_version_token = "1797374466937855"
+content_type = "application/octet-stream"
