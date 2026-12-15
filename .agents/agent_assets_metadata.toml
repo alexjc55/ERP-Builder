@@ -471,3 +471,17 @@ mtime_ms = 1797367081072
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/64b19548-80ab-4034-b4b9-fa1fba1e10f0/01d08980-8160-4d17-b118-06c6efa4ecc8"
 storage_version_token = "1797367091880554"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "RgCmNgil_Aetg-C102Rw4"
+uri = "file://generated-artifacts/erp-core-sql-d9e6b097.zip"
+type = "unspecified"
+title = "ERP Core — миграция базы и проверка"
+description = "Для версии d9e6b097. В архиве 02-core.sql и 03-verify.sql. Запускать только после остановки записи и подтверждения актуальной резервной копии."
+logical_id = "f75bee2e-1643-4038-bb63-8947421d7500"
+content_hash = "sha256:a005035b8caa0466295d935b4e4a2e0c9f8cda10ebccc77066c7de631b6f7183"
+size = 76848
+mtime_ms = 1797368239324
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/f75bee2e-1643-4038-bb63-8947421d7500/0b96060b-bd4a-4f38-aaaa-2173861d8338"
+storage_version_token = "1797368248385855"
+content_type = "application/octet-stream"
