@@ -401,3 +401,17 @@ mtime_ms = 1797164186603
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/9bc09549-d875-450c-96a9-91f304b86e9e/d8d863ef-a54e-4af9-9aea-8908ae1d94ca"
 storage_version_token = "1797164195615259"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "3ye7wppU3VPXkJfxofoFj"
+uri = "file://generated-artifacts/erp-inbound-analyze.tar.gz"
+type = "unspecified"
+title = "erp-inbound-analyze.tar.gz"
+description = "Исправление входящих интеграций для рабочего сервера, без CRM"
+logical_id = "4207b7d6-7858-46e7-9951-344608d7c537"
+content_hash = "sha256:204cab904ffa8779e7a8ed73aaa17c1d2d235dc77c69ad105c7871d1ea60d8ad"
+size = 37107
+mtime_ms = 1797314372651
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/4207b7d6-7858-46e7-9951-344608d7c537/24a0716a-43f5-4047-bb13-4fbbbb809a16"
+storage_version_token = "1797314391603550"
+content_type = "application/octet-stream"
