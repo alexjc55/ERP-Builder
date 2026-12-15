@@ -270,9 +270,15 @@ adminRouter.post("/inbound-integrations/:id/dry-run", requireAuth, requireAdmin(
   if (!mapping) { res.status(404).json({ error: "Mapping not found" }); return; }
   const checked = validateInboundMapping(mapping.mappingJson);
   if (!checked.ok) { res.status(400).json({ error: "Invalid mapping", details: checked.errors }); return; }
+  // Only normalized examples belong in test history, including from older clients.
+  if (!inboundEventAllowed(checked.mapping, req.body.sample)) {
+    res.status(400).json({ error: "Проверьте поле event в теле запроса и список разрешённых событий. Повторите анализ JSON." }); return;
+  }
+  const sampleText = JSON.stringify(req.body.sample, (key, value) =>
+    /^(headers|authorization|proxy-authorization|cookie|set-cookie|x-api-key)$/i.test(key) ? undefined : value);
   const [delivery] = await db.insert(inboundDeliveriesTable).values({
     integrationId, mappingVersionId, eventId: `dry-run:${randomBytes(12).toString("hex")}`,
-    payloadHash: hashInboundSecret(JSON.stringify(req.body.sample)), payloadJson: req.body.sample,
+    payloadHash: hashInboundSecret(sampleText), payloadJson: JSON.parse(sampleText),
     status: "processing", processingStartedAt: new Date(), attemptCount: 1,
   }).returning();
   await processDelivery(delivery!.id, true);

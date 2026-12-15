@@ -1,3 +1,4 @@
+import { sampleChoices, sampleStatus, type Sample } from "./sample";
 import { JsonTree } from "./JsonTree";
 import { safeGuestRole } from "./safety";
 
@@ -127,7 +128,10 @@ export default function InboundIntegrationWorkspacePage() {
   );
   const [sampleJson, setSampleJson] = useState("");
   const [analyzedPaths, setAnalyzedPaths] = useState<AnalyzedPath[]>([]);
-  const [parsedSample, setParsedSample] = useState<any>(null);
+  const [choices, setChoices] = useState<Sample[]>([]);
+  const [selection, setSelection] = useState<Sample | null>(null);
+  const [sampleError, setSampleError] = useState("");
+  const parsedSample = selection?.body;
   const [steps, setSteps] = useState<InboundStep[]>([]);
   const [allowedEventsText, setAllowedEventsText] = useState("");
   const allowedEvents = [...new Set(allowedEventsText.split("\n").map((s) => s.trim()).filter(Boolean))];
@@ -154,20 +158,9 @@ export default function InboundIntegrationWorkspacePage() {
     },
   });
 
-  const analyzeMutation = useAnalyzeInboundSample({
-    mutation: {
-      onSuccess: (res) => {
-        setAnalyzedPaths(res.paths || []);
-        try {
-          setParsedSample(JSON.parse(sampleJson));
-          toast({ title: t("inbound.analyzed", "Структура проанализирована") });
-        } catch {
-          // ignore
-        }
-      },
-      onError: (err: unknown) => toast({ title: t("inbound.analyzeError", "Ошибка анализа JSON"), description: inboundErrorText(err), variant: "destructive" })
-    }
-  });
+  const analyzeMutation = useAnalyzeInboundSample();
+  const [testing, setTesting] = useState(false);
+  const sampleBusy = analyzeMutation.isPending || testing;
 
   const saveDraftMutation = useCreateInboundMappingDraft({
     mutation: {
@@ -221,13 +214,39 @@ export default function InboundIntegrationWorkspacePage() {
     }
   }, [latestVersion]);
 
-  const handleAnalyze = () => {
-    if (!sampleJson.trim()) return;
+  const status = parsedSample && sampleStatus(parsedSample, allowedEvents);
+  const guidance = status === "missing"
+    ? t("inbound.noEvent", "Нет строкового поля event. Для теста вставьте тело запроса с названием события.")
+    : status === "blocked" ? t("inbound.notAllowed", "Событие не разрешено. Проверьте точное название в списке «Разрешённые события».") : "";
+
+  function resetSample() {
+    setSelection(null);
+    setSampleError("");
+    setAnalyzedPaths([]);
+    setDryRunResult(null);
+  }
+  async function analyze(item: Sample) {
+    resetSample();
     try {
-      const parsed = JSON.parse(sampleJson);
-      analyzeMutation.mutate({ data: parsed });
+      const result = await analyzeMutation.mutateAsync({ data: item.body });
+      setAnalyzedPaths(result.paths ?? []);
+      setSelection(item);
+      toast({ title: t("inbound.analyzed", "Структура проанализирована") });
+    } catch (err) {
+      setSampleError(inboundErrorText(err) || t("inbound.analyzeError", "Ошибка анализа JSON"));
+    }
+  }
+  const handleAnalyze = () => {
+    resetSample();
+    setChoices([]);
+    try {
+      const items = sampleChoices(sampleJson);
+      if (!items.length) return setSampleError(t("inbound.noBody", "Не найден объект JSON. Проверьте содержимое body."));
+      setChoices(items);
+      if (items.length === 1) void analyze(items[0]!);
     } catch (e) {
-      toast({ title: t("inbound.invalidJson", "Невалидный JSON"), variant: "destructive" });
+      setSampleError(e instanceof RangeError ? t("inbound.tooLarge", "Слишком большой пример. Вставьте одно тело запроса.")
+        : t("inbound.badBody", "Не удалось прочитать JSON. Проверьте скобки и кавычки в примере и внутри body."));
     }
   };
 
@@ -247,12 +266,18 @@ export default function InboundIntegrationWorkspacePage() {
       toast({ title: t("inbound.analyzeFirst", "Сначала добавьте и проанализируйте JSON"), variant: "destructive" });
       return;
     }
+    if (guidance) {
+      toast({title: guidance, variant: "destructive"});
+      return;
+    }
+    setTesting(true);
+    setDryRunResult(null);
     try {
       const draft = await saveDraftMutation.mutateAsync({ id: integrationId, data: { atomic: true, allowedEvents, steps } as any });
       await dryRunMutation.mutateAsync({ id: integrationId, data: { mappingVersionId: (draft as any).id, sample: parsedSample } as any });
     } catch (e) {
       // Error handled in mutations
-    }
+    } finally { setTesting(false); }
   };
 
   const handlePublish = async () => {
@@ -303,7 +328,7 @@ export default function InboundIntegrationWorkspacePage() {
             <Save className="w-4 h-4 me-1.5" />
             {t("inbound.saveDraft", "Сохранить черновик")}
           </Button>
-          <Button size="sm" variant="secondary" onClick={handleDryRun} disabled={dryRunMutation.isPending || saveDraftMutation.isPending}>
+          <Button size="sm" variant="secondary" onClick={handleDryRun} disabled={sampleBusy || saveDraftMutation.isPending}>
             <Play className="w-4 h-4 me-1.5" />
             {t("inbound.dryRun", "Тест (Dry Run)")}
           </Button>
@@ -381,23 +406,38 @@ export default function InboundIntegrationWorkspacePage() {
                     <FileJson className="w-4 h-4 text-blue-500" />
                     <h2 className="text-sm font-semibold text-slate-800">{t("inbound.jsonExample", "2. Пример JSON")}</h2>
                   </div>
-                  <Button variant="outline" size="sm" className="h-7 text-xs" onClick={handleAnalyze} disabled={analyzeMutation.isPending || !sampleJson.trim()}>
+                  <Button variant="outline" size="sm" className="h-7 text-xs" onClick={handleAnalyze} disabled={sampleBusy || !sampleJson.trim()}>
                     {t("inbound.analyze", "Анализ")}
                   </Button>
                 </div>
                 <div className="p-4 flex flex-col gap-4 flex-1">
                   <Textarea 
                     value={sampleJson}
-                    onChange={e => setSampleJson(e.target.value)}
+                    disabled={sampleBusy}
+                    onChange={e => { resetSample(); setChoices([]); setSampleJson(e.target.value); }}
                     className="font-mono text-xs h-32 resize-y bg-slate-50"
                     placeholder={`{\n  "customer": {\n    "email": "user@example.com"\n  }\n}`}
                   />
                   
+                  {sampleError && <p role="alert" className="text-xs text-red-700">{sampleError}</p>}
+                  {choices.length > 1 && <label className="text-xs font-medium">
+                    {t("inbound.pickBody", "Найдено несколько запросов. Выберите один для анализа и теста:")}
+                    <select className="mt-2 w-full rounded border p-2" disabled={sampleBusy}
+                      value={selection ? choices.indexOf(selection) : ""}
+                      onChange={e => void analyze(choices[Number(e.target.value)]!)}>
+                      <option disabled value="">{t("inbound.pickRequest", "Выберите запрос")}</option>
+                      {choices.map((item, i) => <option key={i} value={i}>{item.path} — {typeof item.body.event === "string" ? item.body.event : "—"}</option>)}
+                    </select>
+                  </label>}
+                  {selection && <div role="status" className={`rounded border p-3 text-xs break-all ${guidance ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-emerald-900"}`}>
+                    <div dir="ltr">{selection.path} → event: <strong>{typeof selection.body.event === "string" ? JSON.stringify(selection.body.event) : "—"}</strong></div>
+                    <p className="mt-1">{guidance || t("inbound.eventOK", "Событие разрешено в текущих настройках.")}</p>
+                  </div>}
                   {parsedSample ? (
                     <div className="flex-1 overflow-y-auto max-h-[400px] rounded border border-slate-200 bg-white">
                       <JsonTree data={parsedSample} />
                     </div>
-                  ) : (
+                  ) : choices.length || sampleError ? null : (
                     <div className="text-center text-xs text-slate-400 py-8 border border-dashed rounded-md bg-slate-50">
                       {t("inbound.pasteAndAnalyze", "Вставьте JSON и нажмите «Анализ»")}
                     </div>

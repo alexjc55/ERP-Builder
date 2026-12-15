@@ -11706,6 +11706,54 @@
     "he": "העתק נתיב"
   },
   {
+    "key": "inbound.noEvent",
+    "ru": "Нет строкового поля event. Для теста вставьте тело запроса с названием события.",
+    "en": "Missing event. Paste a request body with a string event name.",
+    "he": "חסר שם אירוע. הדביקו גוף בקשה עם שדה event כמחרוזת."
+  },
+  {
+    "key": "inbound.notAllowed",
+    "ru": "Событие не разрешено. Проверьте точное название в списке «Разрешённые события».",
+    "en": "Event not allowed. Check the exact spelling in Allowed events.",
+    "he": "האירוע אינו מורשה. בדקו את האיות ברשימת האירועים המורשים."
+  },
+  {
+    "key": "inbound.noBody",
+    "ru": "Не найден объект JSON. Проверьте содержимое body.",
+    "en": "No JSON object found. Check body.",
+    "he": "לא נמצא אובייקט JSON. בדקו את תוכן body."
+  },
+  {
+    "key": "inbound.tooLarge",
+    "ru": "Слишком большой пример. Вставьте одно тело запроса.",
+    "en": "Sample too large. Paste a single request body.",
+    "he": "הדוגמה גדולה מדי. הדביקו גוף בקשה אחד."
+  },
+  {
+    "key": "inbound.badBody",
+    "ru": "Не удалось прочитать JSON. Проверьте скобки и кавычки в примере и внутри body.",
+    "en": "Invalid JSON. Check brackets and quotes in the sample and body.",
+    "he": "JSON לא תקין. בדקו סוגריים ומירכאות בדוגמה ובגוף הבקשה."
+  },
+  {
+    "key": "inbound.pickBody",
+    "ru": "Найдено несколько запросов. Выберите один для анализа и теста:",
+    "en": "Multiple requests found. Choose one to analyze and test:",
+    "he": "נמצאו כמה בקשות. בחרו אחת לניתוח ובדיקה:"
+  },
+  {
+    "key": "inbound.pickRequest",
+    "ru": "Выберите запрос",
+    "en": "Select request",
+    "he": "בחרו בקשה"
+  },
+  {
+    "key": "inbound.eventOK",
+    "ru": "Событие разрешено в текущих настройках.",
+    "en": "Event allowed by current settings.",
+    "he": "האירוע מורשה לפי ההגדרות הנוכחיות."
+  },
+  {
     "key": "inbound.analyzed",
     "ru": "Структура проанализирована",
     "en": "Structure analyzed",
