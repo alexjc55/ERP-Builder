@@ -31,7 +31,7 @@ import {
   useListPageFields,
   useListRoles,
   getGetInboundDeliveryQueryKey,
-  getGetAdminOperationalAlertsQueryKey,
+  getGetAdminOperationalAlertsQueryKey, getListInboundIntegrationErrorsQueryKey, getGetInboundIntegrationQueryKey,
   getListEntityFieldsQueryKey,
   getListEntityRelationsQueryKey,
   getListPageFieldsQueryKey,
@@ -121,7 +121,13 @@ export default function InboundIntegrationWorkspacePage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const { data: integration, isLoading: isIntegrationLoading } = useGetInboundIntegration(integrationId);
+  const { data: integration, isLoading: isIntegrationLoading, error: loadError, refetch } = useGetInboundIntegration(integrationId, {
+    query: { queryKey: getGetInboundIntegrationQueryKey(integrationId), retry: false },
+  });
+  const missing = (loadError as {status?: number} | null)?.status === 404;
+  useEffect(() => {
+    if (missing) void queryClient.invalidateQueries({queryKey: getGetAdminOperationalAlertsQueryKey()});
+  }, [missing, queryClient]);
   const versions = integration?.versions || [];
   const deliveries = integration?.deliveries || [];
   const latestVersion = versions[0];
@@ -152,6 +158,7 @@ export default function InboundIntegrationWorkspacePage() {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: [`/api/inbound-integrations/${integrationId}`] });
         queryClient.invalidateQueries({ queryKey: getGetAdminOperationalAlertsQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getListInboundIntegrationErrorsQueryKey() });
         toast({ title: t("inbound.attentionUpdated", "Отметка внимания обновлена") });
       },
       onError: () => toast({
@@ -295,7 +302,15 @@ export default function InboundIntegrationWorkspacePage() {
   if (isIntegrationLoading) {
     return <div className="p-8 flex justify-center"><Skeleton className="h-32 w-full max-w-4xl" /></div>;
   }
-  if (!integration) return null;
+  if (!integration || missing) return (
+    <div role="alert" className="p-8 space-y-4">
+      <p>{missing ? t("inbound.removed", "Интеграция удалена или не найдена.") : t("inbound.loadFailed", "Не удалось загрузить интеграцию.")}</p>
+      <div className="flex gap-3">
+        <Button onClick={() => setLocation("/admin/inbound-integrations")}>{t("inbound.title", "Входящие интеграции")}</Button>
+        {!missing && <Button variant="outline" onClick={() => void refetch()}>{t("common.retry", "Повторить")}</Button>}
+      </div>
+    </div>
+  );
 
   const webhookUrl = `${window.location.origin}/api/webhooks/inbound/${integrationId}`;
 
@@ -623,6 +638,7 @@ function DeliveryDetailsDialog({ deliveryId, onClose }: { deliveryId: number | n
         queryClient.invalidateQueries({ queryKey: getGetInboundDeliveryQueryKey(deliveryId) });
         queryClient.invalidateQueries({ queryKey: [`/api/inbound-integrations/${updated.integrationId}`] });
         queryClient.invalidateQueries({ queryKey: getGetAdminOperationalAlertsQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getListInboundIntegrationErrorsQueryKey() });
       },
       onError: () => toast({
         title: t("inbound.attentionUpdateError", "Не удалось обновить отметку внимания"),

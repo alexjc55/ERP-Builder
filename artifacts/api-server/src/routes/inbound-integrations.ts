@@ -1,3 +1,4 @@
+import { unresolvedInboundDelivery } from "../lib/inbound-attention";
 import { createRecordRelationSelections, validateVisibleSelection } from "../lib/record-relation-selections";
 import { randomBytes } from "crypto";
 import { guardedRelationRequiresFieldSurface } from "../lib/relation-selection-integrity";
@@ -125,12 +126,7 @@ adminRouter.post("/inbound-integrations", requireAuth, requireAdmin("inboundInte
 adminRouter.get("/inbound-integrations/errors", requireAuth, requireAdmin("inboundIntegrations"), async (req, res) => {
   const limit = Math.min(100, Math.max(1, int(req.query.limit) ?? 25));
   const rows = await db.select().from(inboundDeliveriesTable)
-    .where(and(
-      eq(inboundDeliveriesTable.status, "failed"),
-      isNull(inboundDeliveriesTable.attentionDismissedAt),
-      inArray(inboundDeliveriesTable.integrationId, db.select({ id: inboundIntegrationsTable.id })
-        .from(inboundIntegrationsTable).where(isNull(inboundIntegrationsTable.deletedAt))),
-    )).orderBy(desc(inboundDeliveriesTable.receivedAt)).limit(limit);
+    .where(unresolvedInboundDelivery()).orderBy(desc(inboundDeliveriesTable.receivedAt)).limit(limit);
   res.json({ unresolved: rows.length, items: rows });
 });
 

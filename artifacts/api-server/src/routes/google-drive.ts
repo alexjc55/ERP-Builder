@@ -1,3 +1,4 @@
+import { unresolvedInboundDelivery } from "../lib/inbound-attention";
 import { multipleFileReferences } from "../lib/multiple-files";
 import { Router, type IRouter, type Request, type Response } from "express";
 import express from "express";
@@ -168,15 +169,11 @@ router.get("/admin/operational-alerts", requireAuth, async (req, res): Promise<v
     const [summary] = await db
       .select({
         failedCount: sql<number>`count(*)::int`,
-        integrationId: sql<number>`(array_agg(${inboundDeliveriesTable.integrationId} order by ${inboundDeliveriesTable.receivedAt} desc))[1]`,
-        deliveryId: sql<number>`(array_agg(${inboundDeliveriesTable.id} order by ${inboundDeliveriesTable.receivedAt} desc))[1]`,
+        integrationId: sql<number>`(array_agg(${inboundDeliveriesTable.integrationId} order by ${inboundDeliveriesTable.receivedAt} desc, ${inboundDeliveriesTable.id} desc))[1]`,
+        deliveryId: sql<number>`(array_agg(${inboundDeliveriesTable.id} order by ${inboundDeliveriesTable.receivedAt} desc, ${inboundDeliveriesTable.id} desc))[1]`,
       })
       .from(inboundDeliveriesTable)
-      .where(and(
-        eq(inboundDeliveriesTable.status, "failed"),
-        sql`${inboundDeliveriesTable.attentionDismissedAt} IS NULL`,
-        sql`${inboundDeliveriesTable.eventId} NOT LIKE 'dry-run:%'`,
-      ));
+      .where(unresolvedInboundDelivery());
     if (summary && summary.failedCount > 0) {
       alerts.inbound = {
         failedCount: summary.failedCount,

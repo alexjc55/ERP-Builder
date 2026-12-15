@@ -9,6 +9,7 @@ import {
   useRegenerateInboundIntegrationSecret,
   useListRoles,
   useListInboundIntegrationErrors,
+  getGetAdminOperationalAlertsQueryKey, getListInboundIntegrationErrorsQueryKey, getGetInboundIntegrationQueryKey,
   getInboundIntegration,
   type InboundIntegration,
   type InboundIntegrationCreated,
@@ -81,6 +82,8 @@ export default function InboundIntegrationsListPage() {
   const [issuedSecret, setIssuedSecret] = useState<string | null>(null);
 
   const invalidate = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: getGetAdminOperationalAlertsQueryKey() }),
+    queryClient.invalidateQueries({ queryKey: getListInboundIntegrationErrorsQueryKey() }),
     queryClient.invalidateQueries({ queryKey: ["/api/inbound-integrations"] }),
     queryClient.invalidateQueries({ queryKey: ["/api/users"] }),
     queryClient.invalidateQueries({ queryKey: ["/api/users/options"] }),
@@ -106,7 +109,7 @@ export default function InboundIntegrationsListPage() {
 
   const deleteMutation = useDeleteInboundIntegration({
     mutation: {
-      onSuccess: () => { toast({ title: t("inbound.deleted", "Интеграция удалена") }); setDeleting(null); invalidate(); },
+      onSuccess: (_, { id }) => { queryClient.removeQueries({queryKey:getGetInboundIntegrationQueryKey(id)}); toast({ title: t("inbound.deleted", "Интеграция удалена") }); setDeleting(null); invalidate(); },
       onError: () => { toast({ title: t("inbound.deleteError", "Не удалось удалить интеграцию"), variant: "destructive" }); setDeleting(null); },
     },
   });
