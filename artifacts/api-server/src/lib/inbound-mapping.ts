@@ -1,3 +1,16 @@
+export interface FileRule {
+  fieldKey: string;
+  source: string;
+  mode?: 'direct' | 'object' | 'array';
+  tag?: string;
+  filterPath?: string;
+  urlPath?: string;
+  namePath?: string;
+  pick?: 'first' | 'last' | 'all';
+  typeId?: string;
+  optional?: boolean;
+  skipDownloadError?: boolean;
+}
 export type InboundOperand =
   | { kind: "source"; path: string }
   | { kind: "result"; step: string; property?: "id" }
@@ -38,7 +51,7 @@ export interface InboundStep {
   matches?: InboundMatch[];
   values?: Record<string, InboundValue>;
   /** Download one tagged source file into a configured Google Drive file field. */
-  files?: { fieldKey: string; source: string; tag: string }[];
+  files?: FileRule[];
   /** When a match is found, leave it unchanged (upsert/update/page only). */
   updateOnMatch?: boolean;
   externalId?: { objectType: string; value: InboundValue };
@@ -91,12 +104,23 @@ export function validateInboundMapping(input: unknown): { ok: true; mapping: Inb
     if (step.files != null && !Array.isArray(step.files)) errors.push(`${at}.files must be an array`);
     if ((step.files?.length ?? 0) > 0 && step.target?.kind !== "entity") errors.push(`${at}.files is only supported for entity targets`);
     if ((step.files?.length ?? 0) > 20) errors.push(`${at}.files has too many entries`);
-    for (const [fi, file] of (step.files ?? []).entries()) {
-      if (!file || typeof file !== "object" || !FIELD_KEY.test(file.fieldKey) ||
-        typeof file.source !== "string" || file.source.length === 0 || file.source.length > 500 ||
-        typeof file.tag !== "string" || file.tag.length === 0 || file.tag.length > 255) {
-        errors.push(`${at}.files[${fi}] requires fieldKey, source, and exact tag`);
+    const destinations = new Set<string>();
+    for (const [fi, file] of (Array.isArray(step.files) ? step.files : []).entries()) {
+      const label = `${at}.files[${fi}]`;
+      const path = (p: unknown) => typeof p === 'string' && !!p.trim() && p.length <= 500;
+      if (!file || typeof file.fieldKey !== 'string' || !FIELD_KEY.test(file.fieldKey) || !path(file.source)) {
+        errors.push(`${label}: выберите поле и путь JSON`); continue;
       }
+      if (destinations.has(file.fieldKey) || Object.hasOwn(step.values ?? {},file.fieldKey)) errors.push(`${label}: поле ${file.fieldKey} указано дважды`);
+      destinations.add(file.fieldKey);
+      if ((file.mode !== undefined && !['direct','object','array'].includes(file.mode)) ||
+          (file.pick !== undefined && !['first','last','all'].includes(file.pick)) ||
+          [file.optional,file.skipDownloadError].some(x => x !== undefined && typeof x !== 'boolean') ||
+          [file.namePath,file.filterPath,file.typeId,file.urlPath].some(x => x !== undefined && x !== '' && !path(x))) errors.push(`${label}: неверные параметры файла`);
+      if (file.mode !== undefined && file.mode !== 'direct' && !path(file.urlPath)) errors.push(`${label}: укажите путь к ссылке`);
+      if (file.pick === 'all' && (file.mode !== 'array' || !path(file.typeId))) errors.push(`${label}: для всех файлов выберите поле нескольких документов и тип документа`);
+      if ((file.mode === undefined || (file.mode === 'array' && file.filterPath)) &&
+          (typeof file.tag !== 'string' || !file.tag.length || file.tag.length > 255)) errors.push(`${label}: укажите значение фильтра`);
     }
     if (step.updateOnMatch !== undefined && typeof step.updateOnMatch !== "boolean") errors.push(`${at}.updateOnMatch must be boolean`);
     if (step.updateOnMatch !== undefined && step.target?.kind === "user") errors.push(`${at}.updateOnMatch is only supported for entity/page targets`);
@@ -181,4 +205,34 @@ function applyTransform(transform: InboundTransform, value: unknown): unknown {
   const date = new Date(String(value));
   if (Number.isNaN(date.valueOf())) throw new Error("Transform produced an invalid date");
   return date.toISOString();
+}
+/** Legacy rules accept either a single tagged object or an array. */
+export function inboundFileEntries(source: unknown, rule: FileRule) {
+  const input = readInboundPath(source, rule.source);
+  if (input == null || input === '') return [];
+  const mode = rule.mode ?? 'array';
+  let items: unknown[] = [input];
+  if (mode === 'array') {
+    if (rule.mode && !Array.isArray(input)) throw Error(`Ожидался массив: ${rule.source}`);
+    if (Array.isArray(input)) items = input;
+    const filter = rule.mode ? rule.filterPath : 'file_tag';
+    if (filter) items = items.filter(item => {
+      const v = readInboundPath(item, filter);
+      return rule.mode ? ['boolean','string','number'].includes(typeof v) && String(v) === rule.tag : v === rule.tag;
+    });
+    if (rule.pick !== 'all') items = rule.pick === 'last' ? items.slice(-1) : items.slice(0,1);
+    if (items.length > 20) throw Error('За один раз можно получить до 20 файлов на правило');
+  }
+  return items.map(item => {
+    const url = mode === 'direct' ? item : readInboundPath(item, rule.mode ? rule.urlPath! : 'full_url');
+    const nameKey = rule.mode ? rule.namePath : 'file_name';
+    const name = nameKey ? readInboundPath(mode === 'direct' ? source : item,nameKey) : undefined;
+    if (url == null || url === '') return null;
+    if (typeof url !== 'string') throw Error(`Поле ${rule.fieldKey}: ссылка должна быть строкой`);
+    let fallback = 'file';
+    if (rule.mode) {
+      try { fallback = decodeURIComponent(new URL(url).pathname.split('/').pop() || 'file'); } catch { /* Downloader validates URLs. */ }
+    }
+    return {url, name: typeof name === 'string' && name.trim() ? name : fallback};
+  });
 }

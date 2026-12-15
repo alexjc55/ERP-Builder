@@ -1,3 +1,4 @@
+import { FileRules, type FileRule } from "./FileRules";
 import { sampleChoices, sampleStatus, type Sample } from "./sample";
 import { JsonTree } from "./JsonTree";
 import { safeGuestRole } from "./safety";
@@ -91,7 +92,7 @@ export interface InboundStep {
   operation: "find" | "create" | "update" | "upsert";
   matches?: InboundMatch[];
   values?: Record<string, InboundValue>;
-  files?: { fieldKey: string; source: string; tag: string }[];
+  files?: FileRule[];
   updateOnMatch?: boolean;
   links?: { relationId: number; toStep: string }[];
   _uiEntityId?: number;
@@ -871,24 +872,8 @@ function StepCard({ step, idx, steps, entities, roles, pages, analyzedPaths, onC
            )}
 
            {!isUserTarget && !isPageTarget && step.target?.kind === "entity" && (
-             <div className="border border-blue-100 bg-blue-50/40 rounded-md p-3 space-y-3">
-               <div>
-                 <h4 className="text-xs font-semibold text-blue-800">{t("inbound.fileMappings", "Файлы Google Drive")}</h4>
-                 <p className="text-xs text-slate-500 mt-1">{t("inbound.fileMappingsHint", "Выберите file-поле, путь к массиву файлов и точный file_tag. Папка и шаблон имени берутся только из настроек поля.")}</p>
-               </div>
-               {(step.files || []).map((file: any, fi: number) => (
-                 <div key={fi} className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-2">
-                   <Select value={file.fieldKey} onValueChange={(fieldKey) => { const files = [...(step.files || [])]; files[fi] = { ...files[fi], fieldKey }; update({ files }); }}>
-                     <SelectTrigger className="h-8 text-xs bg-white"><SelectValue placeholder={t("inbound.targetFileField", "Целевое file-поле")} /></SelectTrigger>
-                     <SelectContent>{entityFields.filter(f => f.isActive && f.fieldType === "file").map(f => <SelectItem key={f.fieldKey} value={f.fieldKey}>{ml(f.nameJson)} ({f.fieldKey})</SelectItem>)}</SelectContent>
-                   </Select>
-                   <Input value={file.source} onChange={e => { const files = [...(step.files || [])]; files[fi] = { ...files[fi], source: e.target.value }; update({ files }); }} placeholder="files" className="h-8 text-xs font-mono bg-white" />
-                   <Input value={file.tag} onChange={e => { const files = [...(step.files || [])]; files[fi] = { ...files[fi], tag: e.target.value }; update({ files }); }} placeholder="file_tag" className="h-8 text-xs font-mono bg-white" />
-                   <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-red-500" onClick={() => { const files = [...(step.files || [])]; files.splice(fi, 1); update({ files }); }}><X className="w-3.5 h-3.5" /></Button>
-                 </div>
-               ))}
-               <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => update({ files: [...(step.files || []), { fieldKey: "", source: "", tag: "" }] })}><Plus className="w-3.5 h-3.5 me-1" />{t("inbound.addFileMapping", "Добавить файл")}</Button>
-             </div>
+             <FileRules rules={step.files || []} fields={entityFields} paths={analyzedPaths}
+               stepSource={step.source} onChange={files=>update({files})} />
            )}
 
           {/* User Specific Settings */}

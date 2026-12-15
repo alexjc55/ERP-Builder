@@ -1,5 +1,185 @@
 [
   {
+    "key": "inbound.fileMappings",
+    "ru": "Файлы Google Drive",
+    "en": "Google Drive files",
+    "he": "קבצים ב-Google Drive"
+  },
+  {
+    "key": "inbound.fileHelp",
+    "ru": "Введите путь или выберите его после анализа JSON. Папка и шаблон имени задаются в поле ERP.",
+    "en": "Enter a path or choose one after analyzing JSON. Destination folders and naming templates come from ERP fields.",
+    "he": "הזינו נתיב או בחרו אותו אחרי ניתוח JSON. התיקייה ותבנית השם נקבעות בשדה ERP."
+  },
+  {
+    "key": "inbound.fileDest",
+    "ru": "Поле назначения",
+    "en": "Destination field",
+    "he": "שדה יעד"
+  },
+  {
+    "key": "inbound.fileUnavailable",
+    "ru": "Недоступно",
+    "en": "Unavailable",
+    "he": "לא זמין"
+  },
+  {
+    "key": "inbound.removeRule",
+    "ru": "Удалить правило файла",
+    "en": "Remove file rule",
+    "he": "הסרת כלל קובץ"
+  },
+  {
+    "key": "inbound.docType",
+    "ru": "Тип документа",
+    "en": "Document type",
+    "he": "סוג מסמך"
+  },
+  {
+    "key": "inbound.noFolder",
+    "ru": "Разрешите Google Drive в настройках поля или типа документа.",
+    "en": "Enable Google Drive in the field or document type settings.",
+    "he": "הפעילו Google Drive בהגדרות השדה או סוג המסמך."
+  },
+  {
+    "key": "inbound.fileMode",
+    "ru": "Источник",
+    "en": "Source",
+    "he": "מקור"
+  },
+  {
+    "key": "inbound.directUrl",
+    "ru": "Прямая ссылка",
+    "en": "Direct link",
+    "he": "קישור ישיר"
+  },
+  {
+    "key": "inbound.fileObject",
+    "ru": "Объект файла",
+    "en": "File object",
+    "he": "אובייקט קובץ"
+  },
+  {
+    "key": "inbound.fileArray",
+    "ru": "Массив файлов",
+    "en": "File array",
+    "he": "מערך קבצים"
+  },
+  {
+    "key": "inbound.fileLink",
+    "ru": "Путь к ссылке",
+    "en": "URL path",
+    "he": "נתיב הקישור"
+  },
+  {
+    "key": "inbound.arrayPath",
+    "ru": "Путь к массиву",
+    "en": "Array path",
+    "he": "נתיב למערך"
+  },
+  {
+    "key": "inbound.objectPath",
+    "ru": "Путь к объекту",
+    "en": "Object path",
+    "he": "נתיב לאובייקט"
+  },
+  {
+    "key": "inbound.relativeFile",
+    "ru": "Дальше указывайте пути внутри одного файла. Для массива ссылок используйте $ вместо имени поля ссылки.",
+    "en": "Specify paths relative to one file. For arrays of URLs use $ as the URL field.",
+    "he": "ציינו נתיבים יחסית לקובץ יחיד. למערך קישורים השתמשו ב-$ כשדה הקישור."
+  },
+  {
+    "key": "inbound.fileFilter",
+    "ru": "Поле отбора (необязательно)",
+    "en": "Filter field (optional)",
+    "he": "שדה סינון (רשות)"
+  },
+  {
+    "key": "inbound.fileEquals",
+    "ru": "Точное значение",
+    "en": "Exact value",
+    "he": "ערך מדויק"
+  },
+  {
+    "key": "inbound.urlField",
+    "ru": "Поле ссылки",
+    "en": "URL field",
+    "he": "שדה הקישור"
+  },
+  {
+    "key": "inbound.fileNamePath",
+    "ru": "Путь к имени (необязательно)",
+    "en": "File name path (optional)",
+    "he": "נתיב לשם הקובץ (רשות)"
+  },
+  {
+    "key": "inbound.filePick",
+    "ru": "Выбор по порядку в JSON",
+    "en": "Choose by JSON order",
+    "he": "בחירה לפי הסדר ב-JSON"
+  },
+  {
+    "key": "inbound.pickFirst",
+    "ru": "Первый",
+    "en": "First",
+    "he": "ראשון"
+  },
+  {
+    "key": "inbound.pickLast",
+    "ru": "Последний",
+    "en": "Last",
+    "he": "אחרון"
+  },
+  {
+    "key": "inbound.pickAll",
+    "ru": "Все (множественные файлы)",
+    "en": "All (multiple files)",
+    "he": "כולם (קבצים מרובים)"
+  },
+  {
+    "key": "inbound.fileMissing",
+    "ru": "Если файла нет",
+    "en": "If missing",
+    "he": "אם הקובץ חסר"
+  },
+  {
+    "key": "inbound.fileDownload",
+    "ru": "При ошибке скачивания",
+    "en": "On download failure",
+    "he": "בכשל הורדה"
+  },
+  {
+    "key": "inbound.fileRequired",
+    "ru": "Обязателен — остановить",
+    "en": "Required — stop",
+    "he": "חובה — עצירה"
+  },
+  {
+    "key": "inbound.stopFile",
+    "ru": "Остановить обработку",
+    "en": "Stop processing",
+    "he": "עצירת עיבוד"
+  },
+  {
+    "key": "inbound.skipFile",
+    "ru": "Пропустить с предупреждением",
+    "en": "Skip with warning",
+    "he": "דילוג עם אזהרה"
+  },
+  {
+    "key": "inbound.keepRequired",
+    "ru": "Пропуск не отменяет обязательность поля в ERP.",
+    "en": "Skipping does not override required ERP fields.",
+    "he": "דילוג אינו מבטל שדות חובה ב-ERP."
+  },
+  {
+    "key": "inbound.addFileMapping",
+    "ru": "Добавить файл",
+    "en": "Add file",
+    "he": "הוספת קובץ"
+  },
+  {
     "key": "auto.webhookRelation",
     "ru": "Связь",
     "en": "Relation",

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readInboundPath, resolveInboundValue, validateInboundMapping } from "./inbound-mapping";
+import { inboundFileEntries, readInboundPath, resolveInboundValue, validateInboundMapping } from "./inbound-mapping";
 import { isPrivilegedRole } from "../middlewares/permissions";
 import { NO_ACCESS_PERMS } from "@workspace/db";
 
@@ -170,4 +170,30 @@ test("inline user creation privilege guard recognizes every admin capability", (
     ...NO_ACCESS_PERMS,
     admin: { ...NO_ACCESS_PERMS.admin, inboundIntegrations: true },
   }), true);
+});
+test('file sources: direct URL, nested object and custom arrays', () => {
+  const url='https://example.org/order%201.pdf';
+  const fieldKey='attachment';
+  const source={link:url, title:'Order', document:{secure:{href:url}}, docs:[
+    {type:'a', href:url, title:'First'}, {type:'b',href:url}, {type:'a',href:url,title:'Last'}]};
+  assert.deepEqual(inboundFileEntries(source,{fieldKey,mode:'direct',source:'link',namePath:'title'}),[{url,name:'Order'}]);
+  assert.deepEqual(inboundFileEntries(source,{fieldKey,mode:'object',source:'document',urlPath:'secure.href'}),[{url,name:'order 1.pdf'}]);
+  const rule={fieldKey,source:'docs',mode:'array',filterPath:'type',tag:'a',urlPath:'href',namePath:'title'} as const;
+  assert.deepEqual(inboundFileEntries(source,rule),[{url,name:'First'}]);
+  assert.deepEqual(inboundFileEntries(source,{...rule,pick:'last'}),[{url,name:'Last'}]);
+  assert.deepEqual(inboundFileEntries(source,{...rule,pick:'all'}),[{url,name:'First'},{url,name:'Last'}]);
+  assert.deepEqual(inboundFileEntries(source,{...rule,tag:'other'}),[]);
+  assert.deepEqual(inboundFileEntries({urls:[url]}, {fieldKey,mode:'array',source:'urls',urlPath:'$'}),[{url,name:'order 1.pdf'}]);
+  const legacy={file_tag:'drawing',full_url:url,file_name:'Image'};
+  assert.deepEqual(inboundFileEntries({docs:[legacy,legacy]}, {fieldKey,source:'docs',tag:'drawing'}),[{url,name:'Image'}]);
+});
+
+test('file options are validated before execution',()=>{
+  const ok=(files:unknown)=>validateInboundMapping({steps:[{key:'order',target:{kind:'entity',entityId:1},operation:'create',files}]}).ok;
+  const base={fieldKey:'attachment',source:'files',mode:'array',urlPath:'url',pick:'all'};
+  assert.equal(ok([base]),false);
+  assert.equal(ok([{...base,typeId:'docs',optional:true,skipDownloadError:true}]),true);
+  assert.equal(ok([{...base,typeId:'docs',filterPath:'type'}]),false);
+  assert.equal(ok([{...base,typeId:'docs',optional:'false'}]),false);
+  assert.equal(ok({}),false);
 });

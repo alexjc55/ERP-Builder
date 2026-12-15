@@ -43,7 +43,7 @@ import { validatePageValues } from "./page-fields";
 import { lockAndValidateGdriveFileReferences } from "../lib/gdrive-file-reference-lock";
 import { getAccessToken, getConnection, isGoogleDriveModuleEnabled, uploadToFolder, getDriveFileMetadata, trashDriveFile } from "../lib/googleDrive";
 import type { FileFieldConfig, DriveNameSection } from "@workspace/db";
-import { validateInboundMapping, resolveInboundValue, readInboundPath, type InboundMatch, type InboundStep } from "../lib/inbound-mapping";
+import { inboundFileEntries, validateInboundMapping, resolveInboundValue, readInboundPath, type InboundMatch, type InboundStep } from "../lib/inbound-mapping";
 import { INBOUND_SECRET_PREFIX, classifyInboundDuplicate, hashInboundSecret, parseInboundBearer } from "../lib/inbound-auth";
 import { inboundSafetyIssues, inboundEventAllowed, inboundRoleIsPrivileged, isInboundGuestRole } from "../lib/inbound-safety";
 import {
@@ -427,6 +427,7 @@ async function processDelivery(deliveryId: number, dryRun: boolean): Promise<voi
   }
   const authReq = { user: { userId: integration.userId, roleId: integration.roleId }, body: {}, params: {}, query: {} } as unknown as Request;
   let currentStepKey: string | null = null;
+  const fileRun: FileRun = { attempts: 0, warnings: new Map() };
   const validatedStepKeys: string[] = [];
   const uploadedFileIds: string[] = [];
   let committed = false;
@@ -457,12 +458,12 @@ async function processDelivery(deliveryId: number, dryRun: boolean): Promise<voi
         const items = Array.isArray(sources) ? sources : [sources];
         processedItems += items.length;
         if (processedItems > 500) throw new Error("Delivery exceeds the limit of 500 step executions");
-        for (const source of items) await executeStep(tx, authReq, integration.id, deliveryId, step, source, results, events, dryRun, uploadedFileIds, backingUser?.email);
+        for (const source of items) await executeStep(tx, authReq, integration.id, deliveryId, step, source, results, events, dryRun, uploadedFileIds, backingUser?.email, fileRun);
         validatedStepKeys.push(step.key);
       }
       if (dryRun) throw new DryRunRollback();
       await tx.update(inboundDeliveriesTable).set({
-        status: "completed",
+        status: fileRun.warnings.size ? "completed_with_warnings" : "completed",
         completedAt: new Date(),
         errorCode: null,
         errorMessage: null,
@@ -493,7 +494,7 @@ async function processDelivery(deliveryId: number, dryRun: boolean): Promise<voi
           stepKey,
           status: "completed",
           action: "validated",
-          message: "Dry run passed; changes rolled back",
+          message: fileRun.warnings.get(stepKey)?.join("; ") || "Dry run passed; changes rolled back",
         })));
       }
       await db.update(inboundDeliveriesTable).set({ status: "completed_with_warnings", completedAt: new Date(), errorCode: "dry_run", errorMessage: "Validated successfully; changes rolled back" }).where(eq(inboundDeliveriesTable.id, deliveryId));
@@ -505,7 +506,7 @@ async function processDelivery(deliveryId: number, dryRun: boolean): Promise<voi
         stepKey,
         status: "completed",
         action: "validated",
-        message: "Dry run step passed before a later step failed",
+        message: fileRun.warnings.get(stepKey)?.join("; ") || "Dry run step passed before a later step failed",
       })));
     }
     if (currentStepKey) {
@@ -535,6 +536,7 @@ async function executeStep(
   dryRun = false,
   _uploadedFileIds: string[] = [],
   integrationEmail?: string,
+  fileRun: FileRun = { attempts: 0, warnings: new Map() },
 ): Promise<void> {
   if (step.target.kind === "user") {
     await executeUserStep(tx, req, integrationId, deliveryId, step, source, results, events);
@@ -583,7 +585,7 @@ async function executeStep(
     const scope = await effectiveScopeFor(req, perms, entityId, step.target.pageId);
     if (scope.scope === "own" && !(await isRecordOwned(entityId, existing, scope.scopeFieldKeys, req.user!.userId, fields, tx))) throw new Error(`Step ${step.key}: record is outside row scope`);
     const previous = (existing.valuesJson as Record<string, unknown>) ?? {};
-    Object.assign(values, await resolveInboundFiles(tx, step, source, fields, { ...previous, ...values }, dryRun, _uploadedFileIds, integrationEmail));
+    Object.assign(values, await resolveInboundFiles(tx, step, source, fields, { ...previous, ...values }, dryRun, _uploadedFileIds, integrationEmail, fileRun, previous));
     const merged = { ...previous, ...values };
     const validated = validateValues(fields, merged, await isGoogleDriveModuleEnabled(), previous);
     if ("error" in validated) throw new Error(validated.error);
@@ -611,9 +613,9 @@ async function executeStep(
       recordId: row!.id,
       payload: { actorUserId: req.user!.userId, changedFields: changes.map((change) => change.fieldKey), version: row!.version },
     });
-    results.set(step.key, row!); await logStep(tx, deliveryId, step.key, "completed", "updated", row!.id);
+    results.set(step.key, row!); await logStep(tx, deliveryId, step.key, "completed", "updated", row!.id, fileRun.warnings.get(step.key)?.join("; "));
   } else {
-    Object.assign(values, await resolveInboundFiles(tx, step, source, fields, values, dryRun, _uploadedFileIds, integrationEmail));
+    Object.assign(values, await resolveInboundFiles(tx, step, source, fields, values, dryRun, _uploadedFileIds, integrationEmail, fileRun));
     const validated = validateValues(fields, values, await isGoogleDriveModuleEnabled());
     if ("error" in validated) throw new Error(validated.error);
     const err = await validateFinal(tx, entityId, fields, validated.values);
@@ -638,7 +640,7 @@ async function executeStep(
       recordId: row!.id,
       payload: { actorUserId: req.user!.userId, statusId: row!.statusId, version: row!.version },
     });
-    results.set(step.key, row!); await logStep(tx, deliveryId, step.key, "completed", "created", row!.id);
+    results.set(step.key, row!); await logStep(tx, deliveryId, step.key, "completed", "created", row!.id, fileRun.warnings.get(step.key)?.join("; "));
   }
   await applyStepLinks(tx, req, step, results, events);
   const external = step.externalId;
@@ -891,35 +893,63 @@ export function selectInboundTaggedFile(source: unknown, tag: string): Record<st
   return candidates.find((candidate) => candidate && typeof candidate === "object" && (candidate as Record<string, unknown>).file_tag === tag) as Record<string, unknown> | undefined;
 }
 
-async function resolveInboundFiles(tx: Executor, step: InboundStep, source: unknown, fields: typeof entityFieldsTable.$inferSelect[], values: Record<string, unknown>, dryRun: boolean, uploadedFileIds: string[], integrationEmail?: string): Promise<Record<string, unknown>> {
-  if (!step.files?.length) return {};
-  const enabled = await isGoogleDriveModuleEnabled();
-  if (!enabled) throw new Error(`Step ${step.key}: Google Drive module is disabled`);
-  const connection = await getConnection();
-  if (!connection?.refreshTokenEnc || !connection.folderId) throw new Error(`Step ${step.key}: Google Drive is not connected`);
+type FileRun = { attempts: number; warnings: Map<string, string[]> };
+async function resolveInboundFiles(tx: Executor, step: InboundStep, source: unknown, fields: typeof entityFieldsTable.$inferSelect[], values: Record<string, unknown>, dryRun: boolean, uploadedFileIds: string[], integrationEmail: string | undefined, run: FileRun, previous: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
-  for (const spec of step.files) {
-    if (spec.fieldKey in values || spec.fieldKey in out) throw new Error(`Step ${step.key}: file field ${spec.fieldKey} is mapped more than once`);
-    const field = fields.find((candidate) => candidate.fieldKey === spec.fieldKey);
-    const config = field?.fileConfigJson as FileFieldConfig | undefined;
-    if (!field || field.fieldType !== "file" || !config?.allowedSources?.includes("gdrive")) throw new Error(`Step ${step.key}: file field ${spec.fieldKey} must allow Google Drive`);
-    const selected = readInboundPath(source, spec.source);
-    const entry = selectInboundTaggedFile(selected, spec.tag);
-    if (!entry) throw new Error(`Step ${step.key}: no file with tag ${spec.tag}`);
-    const downloaded = await downloadInboundFile(entry.full_url);
-    const original = safeInboundName(entry.file_name);
-    if (dryRun) {
-      out[spec.fieldKey] = { kind: "gdrive", fileId: `dry-run-${randomBytes(8).toString("hex")}`, name: original, contentType: downloaded.contentType, size: downloaded.data.length };
-      continue;
+  const warn = (msg: string) => {
+    const messages = run.warnings.get(step.key) ?? [];
+    if (!messages.includes(msg)) messages.push(msg);
+    run.warnings.set(step.key, messages);
+  };
+  const plans = (step.files ?? []).map(spec => {
+    const field = fields.find(f => f.fieldKey === spec.fieldKey);
+    const multi = field?.fieldType === 'files';
+    const base = field?.fileConfigJson as FileFieldConfig | undefined;
+    const config = multi ? base?.documentTypes?.find(d => d.id === spec.typeId) : base;
+    if ((!multi && field?.fieldType !== 'file') || !config?.allowedSources?.includes('gdrive')) throw Error(`${step.key}: ${spec.fieldKey} — разрешите Google Drive в настройках поля или типа документа`);
+    if (!multi && spec.pick === 'all') throw Error(`${spec.fieldKey}: нельзя сохранить несколько файлов в одиночном поле`);
+    const entries = inboundFileEntries(source, spec);
+    if (!entries.length || entries.includes(null)) {
+      const reason = `${spec.fieldKey}: файл не найден (${spec.source}${spec.tag ? ', '+spec.tag : ''})`;
+      if (!spec.optional) throw Error(reason);
+      warn(reason);
     }
-    let folderId = config.driveFolderId ?? connection.folderId;
+    return {multi,config,entries,spec};
+  });
+  if (!plans.some(plan => plan.entries.some(Boolean))) return out;
+  if (!await isGoogleDriveModuleEnabled()) throw Error(`Шаг ${step.key}: модуль Google Drive выключен`);
+  const connection = await getConnection();
+  if (!connection?.refreshTokenEnc || !connection.folderId) throw Error(`Шаг ${step.key}: Google Drive не подключён`);
+  for (const {multi,config,entries,spec} of plans) {
+    if (!entries.some(Boolean)) continue;
+    const folderId = config.driveFolderId ?? connection.folderId;
     const [folder] = await tx.select().from(googleDriveFoldersTable).where(eq(googleDriveFoldersTable.driveFolderId, folderId)).limit(1);
-    if (!folder) throw new Error(`Step ${step.key}: target Drive folder is not managed`);
-    folderId = folder.driveFolderId;
-    const token = await getAccessToken(connection);
-    const uploaded = await uploadToFolder(token, folderId, inboundDriveName(original, config.nameTemplateJson?.length ? config.nameTemplateJson : folder.nameTemplateJson, values, integrationEmail), downloaded.contentType, downloaded.data);
-    uploadedFileIds.push(uploaded.fileId);
-    out[spec.fieldKey] = { kind: "gdrive", fileId: uploaded.fileId, name: uploaded.name, contentType: uploaded.contentType, size: uploaded.size, webViewLink: uploaded.webViewLink };
+    if (!folder) throw Error(`${spec.fieldKey}: папка Google Drive недоступна`);
+    const added: unknown[] = [];
+    for (const entry of entries) {
+      if (!entry) continue;
+      if (++run.attempts > 100) throw Error('Превышен лимит 100 файлов на доставку');
+      let downloaded;
+      try { downloaded = await downloadInboundFile(entry.url); }
+      catch (error) {
+        if (!spec.skipDownloadError) throw Error(`Шаг ${step.key}, ${spec.fieldKey}: не удалось скачать файл (${error instanceof Error && error.message.startsWith("Inbound file") ? error.message : "проверьте ссылку и доступ к файлу"})`);
+        warn(`${spec.fieldKey}: пропущен файл из-за ошибки скачивания`); continue;
+      }
+      const original = safeInboundName(entry.name);
+      let file;
+      if (dryRun) {
+        file = { kind: 'gdrive', fileId: `dry-run-${randomBytes(8).toString('hex')}`, name: original, contentType: downloaded.contentType, size: downloaded.data.length };
+      } else {
+        const token = await getAccessToken(connection);
+        const uploaded = await uploadToFolder(token, folderId, inboundDriveName(original, config.nameTemplateJson?.length ? config.nameTemplateJson : folder.nameTemplateJson, values, integrationEmail), downloaded.contentType, downloaded.data);
+        uploadedFileIds.push(uploaded.fileId);
+        file = { kind: 'gdrive', fileId: uploaded.fileId, name: uploaded.name, contentType: uploaded.contentType, size: uploaded.size, webViewLink: uploaded.webViewLink };
+      }
+      if (multi) added.push({id: randomBytes(16).toString('hex'), typeId: spec.typeId, tags: [], versions: [], file});
+      else out[spec.fieldKey] = file;
+    }
+    const old = previous[spec.fieldKey];
+    if (added.length) out[spec.fieldKey] = [...(Array.isArray(old) ? old : []), ...added];
   }
   return out;
 }
@@ -1093,8 +1123,8 @@ export function isSystemIdAtOrAboveMatchMaximum(id: number, maxValueExclusive: n
   return maxValueExclusive != null && Number.isFinite(id) && id >= maxValueExclusive;
 }
 
-async function logStep(tx: Executor, deliveryId: number, stepKey: string, status: string, action: string, targetId: number) {
-  await tx.insert(inboundDeliveryStepLogsTable).values({ deliveryId, stepKey, status, action, targetId });
+async function logStep(tx: Executor, deliveryId: number, stepKey: string, status: string, action: string, targetId: number, message?: string) {
+  await tx.insert(inboundDeliveryStepLogsTable).values({ deliveryId, stepKey, status, action, targetId, message });
 }
 async function failDelivery(id: number, code: string, message: string) {
   await db.update(inboundDeliveriesTable).set({ status: "failed", errorCode: code, errorMessage: message.slice(0, 1000), completedAt: new Date() }).where(eq(inboundDeliveriesTable.id, id));
