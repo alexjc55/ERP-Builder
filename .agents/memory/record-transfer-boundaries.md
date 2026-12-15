@@ -55,6 +55,12 @@ The КП split into orders happens when the card moves to «Замер», not wh
 
 **How to apply:** Use separate CRM orders for these stages. Create ERP orders only at production handoff; a status filter on shared ERP orders is insufficient. This is a requirement, not a statement about existing configuration.
 
+**Rule:** «клиентов и проекты надо использовать общие сущности». Only orders and their positions separate CRM from production, not the client/project directory.
+
+**Why:** Returning customers can start new projects; supplementary orders reuse the same project even when its first order is in production. The owner wants a future unified client/project history.
+
+**How to apply:** Reuse the same client and project identifiers across quotes, CRM orders and ERP orders. Archive unrealized projects via automation, not by duplicating the directory. A lost supplemental quote alone does not imply that the whole project was unrealized.
+
 **Rule (Dec 2026):** measurement/design work happens on ORDERS, not on the КП. The «Замеры и проектирование» board shows orders by their own stages (Замер → Проектирование → Согласование → Передано в производство → Выполнено); each partial transfer = a new order card in «Замер». КП stays on a separate «Управление проектами» board (управление проектами / частично передано / передано на замер). Created orders get their stage via the transfer's configurable target status, not the target entity default.
 
 **Why:** with a КП-based board, a partial transfer left the «Замер» column empty — the measurer had nothing to work with (user chose the order board).
