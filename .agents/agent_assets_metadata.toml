@@ -415,3 +415,17 @@ mtime_ms = 1797314372651
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/4207b7d6-7858-46e7-9951-344608d7c537/24a0716a-43f5-4047-bb13-4fbbbb809a16"
 storage_version_token = "1797314391603550"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "4kPd1mOe5zm9DIbwLJZAD"
+uri = "file://generated-artifacts/export-inbound.zip"
+type = "unspecified"
+title = "SQL для выгрузки входящих интеграций"
+description = "В архиве export-inbound.sql. Один запрос SELECT для PostgreSQL."
+logical_id = "e806371a-eab3-46e5-9279-f5c657677db0"
+content_hash = "sha256:8bcc4bb27fcbe6c542131e2eaa30a1ccc947cd331425c3687077221b391a5cf4"
+size = 770
+mtime_ms = 1797344519146
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/e806371a-eab3-46e5-9279-f5c657677db0/66e63040-2463-4750-bfd7-dcf7ed0dd84f"
+storage_version_token = "1797344536117643"
+content_type = "application/octet-stream"
