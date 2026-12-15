@@ -136,6 +136,8 @@ adminRouter.get("/inbound-integrations/errors", requireAuth, requireAdmin("inbou
 // Keep retained evidence in the database, but do not expose deleted configurations
 // through the normal workspace or allow writes to resurrect them.
 adminRouter.use("/inbound-integrations/:id", requireAuth, requireAdmin("inboundIntegrations"), async (req, res, next) => {
+  // Named collection routes (e.g. analyze-sample) share this prefix; they are not integrations.
+  if (!/^\d+$/.test(String(req.params.id))) { next(); return; }
   const id = int(req.params.id);
   if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
   const [row] = await db.select({ deletedAt: inboundIntegrationsTable.deletedAt })

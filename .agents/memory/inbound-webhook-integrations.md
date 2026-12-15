@@ -69,3 +69,6 @@ description: Durable security, execution, matching, and concurrency rules for ge
 **How to apply:** Preserve configured-but-unverified upload readiness, sanitize provider errors, and never silently omit failed files or automatically replay deliveries as part of health recovery.
 
 **How to apply:** Run system-ID and profile-field matches first. Enter the guarded creation path only for a create/upsert operation with no match.
+**Rule:** The deleted-integration guard is a prefix `use` on `/inbound-integrations/:id`; it must pass through non-numeric segments (named collection routes such as sample analysis).
+**Why:** It once answered «Invalid id» to JSON analysis, making the whole setup screen unusable without a clear reason.
+**How to apply:** Any new named route under this prefix relies on the numeric-only check; show server `error` + `details` in every toast on the setup screen.

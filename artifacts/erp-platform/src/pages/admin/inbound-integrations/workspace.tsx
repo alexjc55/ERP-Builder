@@ -1,5 +1,16 @@
 import { JsonTree } from "./JsonTree";
 import { safeGuestRole } from "./safety";
+
+/** Server reason for a failed request: message plus per-rule details, so the admin sees what to fix. */
+function inboundErrorText(err: unknown): string | undefined {
+  const data = (err as { data?: { error?: unknown; details?: unknown } } | null)?.data;
+  const parts: string[] = [];
+  if (data && typeof data.error === "string") parts.push(data.error);
+  if (data && Array.isArray(data.details)) parts.push(...data.details.filter((d): d is string => typeof d === "string"));
+  if (parts.length) return parts.join("\n");
+  const msg = (err as { message?: unknown } | null)?.message;
+  return typeof msg === "string" ? msg : undefined;
+}
 import { useState, useEffect, useMemo, useRef, useId } from "react";
 import { useParams, useLocation } from "wouter";
 import {
@@ -154,7 +165,7 @@ export default function InboundIntegrationWorkspacePage() {
           // ignore
         }
       },
-      onError: () => toast({ title: t("inbound.analyzeError", "Ошибка анализа JSON"), variant: "destructive" })
+      onError: (err: unknown) => toast({ title: t("inbound.analyzeError", "Ошибка анализа JSON"), description: inboundErrorText(err), variant: "destructive" })
     }
   });
 
@@ -164,7 +175,7 @@ export default function InboundIntegrationWorkspacePage() {
         queryClient.invalidateQueries({ queryKey: [`/api/inbound-integrations/${integrationId}`] });
         return res; // Pass back to chain
       },
-      onError: (err: any) => toast({ title: t("inbound.draftError", "Ошибка сохранения"), description: err?.response?.data?.details?.join("\n"), variant: "destructive" })
+      onError: (err: any) => toast({ title: t("inbound.draftError", "Ошибка сохранения"), description: inboundErrorText(err), variant: "destructive" })
     }
   });
 
@@ -174,7 +185,7 @@ export default function InboundIntegrationWorkspacePage() {
         queryClient.invalidateQueries({ queryKey: [`/api/inbound-integrations/${integrationId}`] });
         toast({ title: t("inbound.published", "Маппинг опубликован") });
       },
-      onError: (err: any) => toast({ title: t("inbound.publishError", "Ошибка публикации"), description: err?.message, variant: "destructive" })
+      onError: (err: any) => toast({ title: t("inbound.publishError", "Ошибка публикации"), description: inboundErrorText(err), variant: "destructive" })
     }
   });
 
@@ -191,7 +202,7 @@ export default function InboundIntegrationWorkspacePage() {
       },
       onError: (err: any) => {
         setDryRunResult(null);
-        toast({ title: t("inbound.dryRunError", "Тест завершился с ошибкой"), variant: "destructive" });
+        toast({ title: t("inbound.dryRunError", "Тест завершился с ошибкой"), description: inboundErrorText(err), variant: "destructive" });
       }
     }
   });
@@ -321,19 +332,21 @@ export default function InboundIntegrationWorkspacePage() {
                 <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-2 bg-slate-50/50">
                   <Webhook className="w-4 h-4 text-purple-500" />
                   <h2 className="text-sm font-semibold text-slate-800">{t("inbound.connection", "1. Подключение")}</h2>
+                </div>
+                <div className="p-4 space-y-4">
                   {!!integration.securityIssues?.length && (
                     <div className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
                       <strong>{t("inbound.securityBlocked", "Выполнение заблокировано до исправления настроек")}</strong>
                       <ul className="list-disc ps-4">{integration.securityIssues.map((issue, i) => <li key={i}>{issue}</li>)}</ul>
                     </div>
                   )}
+                  <div className="space-y-1.5">
                   <Label htmlFor="inbound-allowed-events">{t("inbound.allowedEvents", "Разрешённые события — по одному на строку")}</Label>
                   <Textarea id="inbound-allowed-events" value={allowedEventsText}
                     onChange={(event) => setAllowedEventsText(event.target.value)}
                     placeholder="transferred_to_production" />
                   <p className="text-xs text-slate-500">{t("inbound.eventSafetyHint", "Проверяется точное значение поля event в JSON. Пустое или неизвестное событие отклоняется до запуска шагов. Сохраните правила публикацией сценария.")}</p>
-                </div>
-                <div className="p-4 space-y-4">
+                  </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs text-slate-500">{t("inbound.webhookUrl", "Webhook URL")}</Label>
                     <div className="flex gap-2">
