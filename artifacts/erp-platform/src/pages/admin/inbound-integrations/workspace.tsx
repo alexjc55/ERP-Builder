@@ -95,6 +95,7 @@ export interface InboundStep {
   values?: Record<string, InboundValue>;
   files?: FileRule[];
   updateOnMatch?: boolean;
+  skipDuplicate?: { fieldKey: string; relationId: number };
   links?: { relationId: number; toStep: string }[];
   _uiEntityId?: number;
 }
@@ -786,7 +787,7 @@ function StepCard({ step, idx, steps, entities, roles, pages, analyzedPaths, onC
             
             <div className="space-y-1.5">
               <Label className="text-xs text-slate-500">{t("inbound.operation", "Операция")}</Label>
-              <Select value={step.operation} onValueChange={v => update({ operation: v })}>
+              <Select value={step.operation} onValueChange={v => update({ operation: v, skipDuplicate: undefined })}>
                 <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="upsert">{t("inbound.operationUpsert", "Найти или создать (Upsert)")}</SelectItem>
@@ -1120,6 +1121,27 @@ function StepCard({ step, idx, steps, entities, roles, pages, analyzedPaths, onC
                   <Plus className="w-3 h-3 me-1" /> {t("inbound.linkToStep", "Привязать к шагу")}
                 </Button>
               </div>
+            </div>
+          )}
+
+          {step.operation === "create" && step.target.kind === "entity" && (!!step.links?.length || step.skipDuplicate) && (
+            <div className="space-y-2 rounded border p-3 text-xs">
+              <label className="flex items-center gap-2 font-medium">
+                <Checkbox checked={!!step.skipDuplicate} onCheckedChange={v => update({skipDuplicate: v === true ? {fieldKey:"",relationId:0} : undefined})}/>
+                {t("inbound.skipDuplicate", "Пропускать без изменений при совпадении связи и итогового значения поля")}
+              </label>
+              {step.skipDuplicate && <div className="grid gap-2 sm:grid-cols-2">
+                <select className="h-8 min-w-0 rounded border bg-white" aria-label={t("inbound.relation","Связь (Relation)")} value={step.skipDuplicate.relationId}
+                  onChange={e=>update({skipDuplicate:{...step.skipDuplicate,relationId:Number(e.target.value)}})}>
+                  <option value={0}>{t("inbound.relation","Связь (Relation)")}</option>
+                  {step.links?.map((link:any,i:number)=><option key={i} value={link.relationId}>{ml(relations.find(r=>r.id===link.relationId)?.nameJson ?? {})} → {link.toStep}</option>)}
+                </select>
+                <select className="h-8 min-w-0 rounded border bg-white" aria-label={t("inbound.matchText","Текстовое поле")} value={step.skipDuplicate.fieldKey}
+                  onChange={e=>update({skipDuplicate:{...step.skipDuplicate,fieldKey:e.target.value}})}>
+                  <option value="">{t("inbound.matchText","Текстовое поле")}</option>
+                  {entityFields.filter(f=>f.fieldType==='text' && step.values?.[f.fieldKey]).map(f=><option key={f.fieldKey} value={f.fieldKey}>{ml(f.nameJson)} ({f.fieldKey})</option>)}
+                </select>
+              </div>}
             </div>
           )}
 

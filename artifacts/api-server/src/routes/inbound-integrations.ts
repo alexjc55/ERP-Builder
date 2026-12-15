@@ -1,4 +1,4 @@
-import { createRecordRelationSelections } from "../lib/record-relation-selections";
+import { createRecordRelationSelections, validateVisibleSelection } from "../lib/record-relation-selections";
 import { randomBytes } from "crypto";
 import { guardedRelationRequiresFieldSurface } from "../lib/relation-selection-integrity";
 import { lookup } from "dns/promises";
@@ -495,7 +495,7 @@ async function processDelivery(deliveryId: number, dryRun: boolean): Promise<voi
           stepKey,
           status: "completed",
           action: "validated",
-          message: fileRun.warnings.get(stepKey)?.join("; ") || "Dry run passed; changes rolled back",
+          message: [...(fileRun.warnings.get(stepKey) ?? []), ...(fileRun.skipped?.has(stepKey) ? [`Пропущено дублей: ${fileRun.skipped.get(stepKey)}`] : [])].join("; ") || "Dry run passed; changes rolled back",
         })));
       }
       await db.update(inboundDeliveriesTable).set({ status: "completed_with_warnings", completedAt: new Date(), errorCode: "dry_run", errorMessage: "Validated successfully; changes rolled back" }).where(eq(inboundDeliveriesTable.id, deliveryId));
@@ -507,7 +507,7 @@ async function processDelivery(deliveryId: number, dryRun: boolean): Promise<voi
         stepKey,
         status: "completed",
         action: "validated",
-        message: fileRun.warnings.get(stepKey)?.join("; ") || "Dry run step passed before a later step failed",
+        message: [...(fileRun.warnings.get(stepKey) ?? []), ...(fileRun.skipped?.has(stepKey) ? [`Пропущено дублей: ${fileRun.skipped.get(stepKey)}`] : [])].join("; ") || "Dry run step passed before a later step failed",
       })));
     }
     if (currentStepKey) {
@@ -556,6 +556,36 @@ async function executeStep(
   // Check all declared destinations before touching an untrusted URL.
   for (const key of [...Object.keys(values), ...(step.files ?? []).map((file) => file.fieldKey)]) {
     if (!access.editable.has(key)) throw new Error(`Step ${step.key}: field ${key} is not editable`);
+  }
+  // The mapping's entity/relation locks serialize deliveries. Query within the
+  // transaction so earlier products in this same array are also visible.
+  if (step.operation === 'create' && step.skipDuplicate) {
+    const {fieldKey, relationId} = step.skipDuplicate;
+    const link = step.links?.find(l => l.relationId === relationId);
+    const parentId = link && results.get(link.toStep)?.id;
+    const relationField = fields.find(f => f.fieldType === 'relation' && f.relationConfigJson?.relationId === relationId && access.editable.has(f.fieldKey));
+    const name = values[fieldKey];
+    if (!parentId || !relationField || (!perms.superAdmin && (!rp?.create || !rp.view))) throw Error(`Шаг ${step.key}: нет доступа к проверке дублей`);
+    if (typeof name !== 'string' || !name.trim()) throw Error(`Шаг ${step.key}: заполните ${fieldKey}`);
+    const [relation] = await tx.select().from(relationsTable).where(eq(relationsTable.id,relationId));
+    if (!relation || relation.sourceEntityId === relation.targetEntityId || ![relation.sourceEntityId,relation.targetEntityId].includes(entityId)) throw Error('Некорректная связь для проверки дублей');
+    const forward = relation.sourceEntityId === entityId;
+    await validateVisibleSelection(tx, req, forward ? relation.targetEntityId : relation.sourceEntityId, [parentId]);
+    const [duplicate] = await tx.select({id:entityRecordsTable.id}).from(entityRecordsTable)
+      .innerJoin(recordLinksTable, eq(entityRecordsTable.id, forward ? recordLinksTable.sourceRecordId : recordLinksTable.targetRecordId))
+      .where(and(eq(recordLinksTable.relationId,relationId),
+        eq(forward ? recordLinksTable.targetRecordId : recordLinksTable.sourceRecordId,parentId),
+        eq(entityRecordsTable.entityId,entityId),
+        sql`${entityRecordsTable.valuesJson} ->> ${fieldKey} = ${name}`))
+      .orderBy(entityRecordsTable.id).limit(1);
+    if (duplicate) {
+      await validateVisibleSelection(tx,req,entityId,[duplicate.id]);
+      results.delete(step.key);
+      fileRun.skipped ??= new Map();
+      fileRun.skipped.set(step.key,(fileRun.skipped.get(step.key) ?? 0) + 1);
+      await logStep(tx,deliveryId,step.key,'completed','skipped',duplicate.id,'Совпадение по связи и полю. Запись пропущена без изменений.');
+      return;
+    }
   }
   let existing = await findMatch(tx, integrationId, step, source, results, access.hidden);
   if (step.operation === "find") {
@@ -913,7 +943,7 @@ export function selectInboundTaggedFile(source: unknown, tag: string): Record<st
   return candidates.find((candidate) => candidate && typeof candidate === "object" && (candidate as Record<string, unknown>).file_tag === tag) as Record<string, unknown> | undefined;
 }
 
-type FileRun = { attempts: number; warnings: Map<string, string[]> };
+type FileRun = { skipped?: Map<string,number>; attempts: number; warnings: Map<string, string[]> };
 async function resolveInboundFiles(tx: Executor, step: InboundStep, source: unknown, fields: typeof entityFieldsTable.$inferSelect[], values: Record<string, unknown>, dryRun: boolean, uploadedFileIds: string[], integrationEmail: string | undefined, run: FileRun, previous: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
   const warn = (msg: string) => {

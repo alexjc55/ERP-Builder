@@ -215,3 +215,15 @@ test('optional parenthesis uses the current item, never replacing an absent name
   for (const location of [undefined, null, '  ']) assert.equal(format({product_name:'A',location}),'A');
   assert.equal(format({location:'запад'}),undefined);
 });
+
+test('duplicate skip requires a mapped value and a specific linked parent on create', () => {
+  const accepts=(operation:string,relationId:number,fieldKey:string)=>validateInboundMapping({steps:[
+    {key:'parent',operation:'find',target:{kind:'entity',entityId:1}},
+    {key:'child',operation,target:{kind:'entity',entityId:2},links:[{relationId:7,toStep:'parent'}],
+      values:{name:{operand:{kind:'source',path:'name'}}},skipDuplicate:{relationId,fieldKey}}
+  ]}).ok;
+  assert.ok(accepts('create',7,'name'));
+  assert.ok(!accepts('update',7,'name'));
+  assert.ok(!accepts('create',8,'name'));
+  assert.ok(!accepts('create',7,'unknown'));
+});

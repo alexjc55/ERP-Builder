@@ -55,6 +55,7 @@ export interface InboundStep {
   files?: FileRule[];
   /** When a match is found, leave it unchanged (upsert/update/page only). */
   updateOnMatch?: boolean;
+  skipDuplicate?: { fieldKey: string; relationId: number };
   externalId?: { objectType: string; value: InboundValue };
   /** Fixed relation metadata; target records can only be prior step results. */
   links?: { relationId: number; toStep: string }[];
@@ -130,6 +131,15 @@ export function validateInboundMapping(input: unknown): { ok: true; mapping: Inb
     }
     if (step.updateOnMatch !== undefined && typeof step.updateOnMatch !== "boolean") errors.push(`${at}.updateOnMatch must be boolean`);
     if (step.updateOnMatch !== undefined && step.target?.kind === "user") errors.push(`${at}.updateOnMatch is only supported for entity/page targets`);
+    if (step.skipDuplicate !== undefined) {
+      const rule = step.skipDuplicate;
+      if (!rule || step.operation !== 'create' || step.target?.kind !== 'entity' ||
+          typeof rule.fieldKey !== 'string' || !FIELD_KEY.test(rule.fieldKey) ||
+          !Object.hasOwn(step.values ?? {}, rule.fieldKey) || !Number.isInteger(rule.relationId) ||
+          !Array.isArray(step.links) || step.links.filter(l => l.relationId === rule.relationId).length !== 1) {
+        errors.push(`${at}: для пропуска дублей выберите заполняемое поле и одну связь с предыдущим шагом`);
+      }
+    }
     for (const link of step.links ?? []) {
       if (!Number.isInteger(link.relationId) || link.relationId <= 0 || !seen.has(link.toStep)) errors.push(`${at}.links must reference an earlier step and fixed relation`);
     }

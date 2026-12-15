@@ -1,5 +1,17 @@
 [
   {
+    "key": "inbound.skipDuplicate",
+    "ru": "Пропускать без изменений при совпадении связи и итогового значения поля",
+    "en": "Skip without changes when the link and final field value match",
+    "he": "דילוג ללא שינוי אם הקישור והערך הסופי של השדה זהים"
+  },
+  {
+    "key": "inbound.matchText",
+    "ru": "Текстовое поле",
+    "en": "Text field",
+    "he": "שדה טקסט"
+  },
+  {
     "key": "inbound.parenthesisPath",
     "ru": "Добавить в скобках, если заполнено (путь JSON)",
     "en": "Append in parentheses if present (JSON path)",
