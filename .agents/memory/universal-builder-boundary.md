@@ -85,4 +85,4 @@ Stored-value copies are initial-value assistance, not an enforced formula or imm
 
 **Why:** The external ERP's existing names, pages and workflow rules are authoritative; importing development CRM metadata could override them.
 
-**How to apply:** Keep the complete development bundle separate. Never use it to upgrade the core alone. Do not create pages, entities or activate specific workflow rules during a core release. Prepare local business configuration only when requested.
+**How to apply:** The owner confirmed the GitHub-based core-only rollout works on the external ERP. Treat this as an already migrated core, not the pre-CRM baseline. Verify schema and apply only deltas; do not replay the initial core or cumulative CRM migration. Do not create pages, entities or activate specific workflow rules during a core release. Prepare local business configuration only when requested.
