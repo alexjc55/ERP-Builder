@@ -78,3 +78,11 @@ Stored-value copies are initial-value assistance, not an enforced formula or imm
 **Why:** Users explicitly need to negotiate and edit values per quote, so regular imports/API writes may supply independent scalar values. A server re-copy on every save would destroy those edits.
 
 **How to apply:** Trigger copies only on an explicit source selection; persist link replacement and chosen scalar values in one transaction. Never infer a copy merely because a record was read, saved, or its catalogue item changed.
+
+## External rollout boundary
+
+«Обновим слой 1»: release general constructor code and schema separately from CRM configuration. «Скорее всего на удаленном сервере надо будет собирать срм на месте исходя из подходящих названий и существующих настроек».
+
+**Why:** The external ERP's existing names, pages and workflow rules are authoritative; importing development CRM metadata could override them.
+
+**How to apply:** Keep the complete development bundle separate. Never use it to upgrade the core alone. Do not create pages, entities or activate specific workflow rules during a core release. Prepare local business configuration only when requested.
