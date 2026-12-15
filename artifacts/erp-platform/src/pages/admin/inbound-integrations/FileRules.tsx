@@ -6,7 +6,10 @@ export interface FileRule {
   filterPath?: string;
   urlPath?: string;
   namePath?: string;
-  pick?: "first" | "last" | "all";
+  pick?: "first" | "last" | "all" | "newest" | "oldest";
+  datePath?: string;
+  dateFormat?: "auto" | "iso" | "seconds" | "milliseconds";
+  invalidDate?: "error" | "skip";
   typeId?: string;
   optional?: boolean;
   skipDownloadError?: boolean;
@@ -204,6 +207,7 @@ export function FileRules({
                       filterPath: undefined,
                       tag: undefined,
                       pick: "first",
+                      datePath: undefined, dateFormat: undefined, invalidDate: undefined,
                       urlPath: undefined,
                       namePath: undefined,
                     })
@@ -271,19 +275,53 @@ export function FileRules({
               />
               {array && (
                 <label className="space-y-1">
-                  <span>{t("inbound.filePick", "Выбор по порядку в JSON")}</span>
+                  <span>{t("inbound.filePick", "Правило выбора файла")}</span>
                   <select
                     className={control}
                     value={rule.pick || "first"}
-                    onChange={(e) => patch({ pick: e.target.value as FileRule["pick"] })}
+                    onChange={(e) => {
+                      const pick = e.target.value as FileRule["pick"];
+                      const dated = pick === "newest" || pick === "oldest";
+                      patch({ pick, datePath: dated ? rule.datePath : undefined,
+                        dateFormat: dated ? rule.dateFormat ?? "auto" : undefined,
+                        invalidDate: dated ? rule.invalidDate ?? "error" : undefined });
+                    }}
                   >
                     <option value="first">{t("inbound.pickFirst", "Первый")}</option>
                     <option value="last">{t("inbound.pickLast", "Последний")}</option>
+                    <option value="newest">{t("inbound.pickNewest", "Самый новый по дате")}</option>
+                    <option value="oldest">{t("inbound.pickOldest", "Самый старый по дате")}</option>
                     <option disabled={!multi} value="all">
                       {t("inbound.pickAll", "Все (множественные файлы)")}
                     </option>
                   </select>
                 </label>
+              )}
+              {array && (rule.pick === "newest" || rule.pick === "oldest") && (
+                <>
+                  <PathInput label={t("inbound.datePath", "Путь к дате в объекте файла")}
+                    value={rule.datePath} placeholder="metadata.created"
+                    paths={nested.filter(p => p.type === "string" || p.type === "number").map(p => p.path)}
+                    onChange={(datePath) => patch({ datePath })} />
+                  <label className="space-y-1">
+                    <span>{t("inbound.dateFormat", "Формат даты")}</span>
+                    <select className={control} value={rule.dateFormat ?? "auto"}
+                      onChange={e => patch({dateFormat: e.target.value as FileRule["dateFormat"]})}>
+                      <option value="auto">{t("inbound.dateAuto", "Автоматическое определение")}</option>
+                      <option value="iso">ISO 8601 / YYYY-MM-DD HH:mm:ss</option>
+                      <option value="seconds">Unix (s)</option>
+                      <option value="milliseconds">Unix (ms)</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <span>{t("inbound.invalidDate", "Если дата отсутствует или неверна")}</span>
+                    <select className={control} value={rule.invalidDate ?? "error"}
+                      onChange={e => patch({invalidDate:e.target.value as FileRule["invalidDate"]})}>
+                      <option value="error">{t("inbound.stopFile", "Остановить обработку")}</option>
+                      <option value="skip">{t("inbound.skipUndated", "Исключить файл из выбора")}</option>
+                    </select>
+                  </label>
+                </>
               )}
             </div>
             <div className="grid gap-3 border-t pt-2 sm:grid-cols-2">

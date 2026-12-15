@@ -1,3 +1,4 @@
+import { fileTimestamp, type FileDateFormat } from "./inbound-file-date";
 export interface FileRule {
   fieldKey: string;
   source: string;
@@ -6,7 +7,10 @@ export interface FileRule {
   filterPath?: string;
   urlPath?: string;
   namePath?: string;
-  pick?: 'first' | 'last' | 'all';
+  pick?: 'first' | 'last' | 'all' | 'newest' | 'oldest';
+  datePath?: string;
+  dateFormat?: FileDateFormat;
+  invalidDate?: 'error' | 'skip';
   typeId?: string;
   optional?: boolean;
   skipDownloadError?: boolean;
@@ -121,10 +125,15 @@ export function validateInboundMapping(input: unknown): { ok: true; mapping: Inb
       types.add(typeId);
       destinations.set(file.fieldKey, types);
       if ((file.mode !== undefined && !['direct','object','array'].includes(file.mode)) ||
-          (file.pick !== undefined && !['first','last','all'].includes(file.pick)) ||
+          (file.pick !== undefined && !['first','last','all','newest','oldest'].includes(file.pick)) ||
           [file.optional,file.skipDownloadError].some(x => x !== undefined && typeof x !== 'boolean') ||
           [file.namePath,file.filterPath,file.typeId,file.urlPath].some(x => x !== undefined && x !== '' && !path(x))) errors.push(`${label}: неверные параметры файла`);
       if (file.mode !== undefined && file.mode !== 'direct' && !path(file.urlPath)) errors.push(`${label}: укажите путь к ссылке`);
+      if (file.pick === 'newest' || file.pick === 'oldest') {
+        if (file.mode !== 'array' || !path(file.datePath)) errors.push(`${label}: укажите путь к дате в объекте массива файлов`);
+        if (file.dateFormat !== undefined && !['auto','iso','seconds','milliseconds'].includes(file.dateFormat)) errors.push(`${label}: неизвестный формат даты`);
+        if (file.invalidDate !== undefined && !['error','skip'].includes(file.invalidDate)) errors.push(`${label}: укажите действие при ошибке даты`);
+      }
       if (file.pick === 'all' && (file.mode !== 'array' || !path(file.typeId))) errors.push(`${label}: для всех файлов выберите поле нескольких документов и тип документа`);
       if ((file.mode === undefined || (file.mode === 'array' && file.filterPath)) &&
           (typeof file.tag !== 'string' || !file.tag.length || file.tag.length > 255)) errors.push(`${label}: укажите значение фильтра`);
@@ -231,7 +240,8 @@ function applyTransform(transform: InboundTransform, value: unknown): unknown {
   return date.toISOString();
 }
 /** Legacy rules accept either a single tagged object or an array. */
-export function inboundFileEntries(source: unknown, rule: FileRule) {
+export function inboundFileEntries(source: unknown, rule: FileRule, report?: (message: string) => void) {
+  let selection: {count:number; date:string; skipped:number} | undefined;
   const input = readInboundPath(source, rule.source);
   if (input == null || input === '') return [];
   const mode = rule.mode ?? 'array';
@@ -244,7 +254,24 @@ export function inboundFileEntries(source: unknown, rule: FileRule) {
       const v = readInboundPath(item, filter);
       return rule.mode ? ['boolean','string','number'].includes(typeof v) && String(v) === rule.tag : v === rule.tag;
     });
-    if (rule.pick !== 'all') items = rule.pick === 'last' ? items.slice(-1) : items.slice(0,1);
+    if (rule.pick === 'newest' || rule.pick === 'oldest') {
+      if (!rule.datePath?.trim()) throw Error(`${rule.fieldKey}: укажите путь к дате`);
+      let best: {item:unknown; time:bigint; date:string} | undefined;
+      let skipped=0;
+      for (const [index,item] of items.entries()) {
+        const raw=readInboundPath(item,rule.datePath.trim());
+        const time=fileTimestamp(raw,rule.dateFormat);
+        if (time===null) {
+          if(rule.invalidDate==='skip') { skipped++; continue; }
+          throw Error(`${rule.fieldKey}: у файла № ${index+1} после фильтрации отсутствует или неверна дата (${rule.datePath})`);
+        }
+        // Strict comparison keeps the first candidate for exact ties.
+        if (!best || (rule.pick==='newest' ? time>best.time : time<best.time)) best={item,time,date:String(raw).trim()};
+      }
+      if (best) selection={count:items.length,date:best.date,skipped};
+      else report?.(`${rule.fieldKey}: найдено ${items.length}, нет файлов с корректной датой`);
+      items=best?[best.item]:[];
+    } else if (rule.pick !== 'all') items = rule.pick === 'last' ? items.slice(-1) : items.slice(0,1);
     if (items.length > 20) throw Error('За один раз можно получить до 20 файлов на правило');
   }
   return items.map(item => {
@@ -257,6 +284,11 @@ export function inboundFileEntries(source: unknown, rule: FileRule) {
     if (rule.mode) {
       try { fallback = decodeURIComponent(new URL(url).pathname.split('/').pop() || 'file'); } catch { /* Downloader validates URLs. */ }
     }
-    return {url, name: typeof name === 'string' && name.trim() ? name : fallback};
+    const selectedName = typeof name === 'string' && name.trim() ? name : fallback;
+    if (selection && report) {
+      const label=selectedName.split(/[?#]/)[0].split(/[\\/]/).pop()?.replace(/[\r\n]/g,' ').slice(0,160) || 'file';
+      report(`${rule.fieldKey}: найдено ${selection.count}, ${rule.pick==='newest'?'самый новый':'самый старый'} — ${label} (${rule.datePath}: ${selection.date})${selection.skipped?`, пропущено без даты: ${selection.skipped}`:''}`);
+    }
+    return {url, name:selectedName};
   });
 }

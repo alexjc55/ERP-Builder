@@ -227,3 +227,24 @@ test('duplicate skip requires a mapped value and a specific linked parent on cre
   assert.ok(!accepts('create',8,'name'));
   assert.ok(!accepts('create',7,'unknown'));
 });
+
+test('date selection filters first, preserves microseconds, accounts for offsets and explains the choice', () => {
+  const rule = { fieldKey:'drawing', source:'docs', mode:'array',filterPath:'tag',tag:'a',urlPath:'url',pick:'newest',datePath:'meta.date' } as const;
+  const file = (date: unknown,name:string) => ({tag:'a',url:`https://example.org/${name}.pdf`,meta:{date}});
+  const docs = [file('2026-11-01 13:31:13.959627','older'), file('2026-11-01T15:31:13.959628+02:00','newer'),{tag:'b'}];
+  const lines:string[]=[];
+  assert.equal(inboundFileEntries({docs},rule,m=>lines.push(m))[0]?.name,'newer.pdf');
+  assert.match(lines[0], /найдено 2.*newer.pdf.*959628/);
+  assert.equal(inboundFileEntries({docs:[...docs].reverse()},rule)[0]?.name,'newer.pdf');
+  assert.equal(inboundFileEntries({docs},{...rule,pick:'oldest'})[0]?.name,'older.pdf');
+  assert.equal(inboundFileEntries({docs:[file(1700000000,'a'),file(1700000000001,'b')]},rule)[0]?.name,'b.pdf');
+  assert.equal(inboundFileEntries({docs:[file('2026-01-01','a'),file('2026-01-01','b')]},rule)[0]?.name,'a.pdf');
+  for (const date of [undefined, '2026-02-30','bad']) {
+    const input={docs:[file(date,'bad'),...docs]};
+    assert.throws(()=>inboundFileEntries(input,rule),/meta.date/);
+    assert.equal(inboundFileEntries(input,{...rule,invalidDate:'skip'})[0]?.name,'newer.pdf');
+  }
+  const valid=(options:object)=>validateInboundMapping({steps:[{key:'order',target:{kind:'entity',entityId:1},operation:'create',files:[{...rule,...options}]}]}).ok;
+  assert.ok(valid({}));
+  for (const options of [{datePath:''},{mode:'object'},{dateFormat:'unknown'},{invalidDate:'first'}]) assert.equal(valid(options),false);
+});

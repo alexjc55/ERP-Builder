@@ -133,9 +133,51 @@
   },
   {
     "key": "inbound.filePick",
-    "ru": "Выбор по порядку в JSON",
-    "en": "Choose by JSON order",
-    "he": "בחירה לפי הסדר ב-JSON"
+    "ru": "Правило выбора файла",
+    "en": "File selection rule",
+    "he": "כלל בחירת קובץ"
+  },
+  {
+    "key": "inbound.pickNewest",
+    "ru": "Самый новый по дате",
+    "en": "Newest by date",
+    "he": "החדש ביותר לפי תאריך"
+  },
+  {
+    "key": "inbound.pickOldest",
+    "ru": "Самый старый по дате",
+    "en": "Oldest by date",
+    "he": "הישן ביותר לפי תאריך"
+  },
+  {
+    "key": "inbound.datePath",
+    "ru": "Путь к дате в объекте файла",
+    "en": "Date path within each file",
+    "he": "נתיב לתאריך בתוך כל קובץ"
+  },
+  {
+    "key": "inbound.dateFormat",
+    "ru": "Формат даты",
+    "en": "Date format",
+    "he": "פורמט תאריך"
+  },
+  {
+    "key": "inbound.dateAuto",
+    "ru": "Автоматическое определение",
+    "en": "Detect automatically",
+    "he": "זיהוי אוטומטי"
+  },
+  {
+    "key": "inbound.invalidDate",
+    "ru": "Если дата отсутствует или неверна",
+    "en": "Missing or invalid date",
+    "he": "תאריך חסר או לא תקין"
+  },
+  {
+    "key": "inbound.skipUndated",
+    "ru": "Исключить файл из выбора",
+    "en": "Exclude this file",
+    "he": "לא לכלול את הקובץ בבחירה"
   },
   {
     "key": "inbound.pickFirst",

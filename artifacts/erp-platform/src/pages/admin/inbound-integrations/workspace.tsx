@@ -491,7 +491,7 @@ export default function InboundIntegrationWorkspacePage() {
                           <div key={step.id} className="flex items-center gap-2 rounded bg-white/60 px-2 py-1.5">
                             {step.status === "completed" ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <AlertTriangle className="h-3.5 w-3.5 text-red-600" />}
                             <span className="font-mono">{step.stepKey}</span>
-                            <span className="text-slate-500">{step.message ?? step.action ?? step.status}</span>
+                            <span className="min-w-0 whitespace-pre-wrap break-words text-slate-500">{step.message ?? step.action ?? step.status}</span>
                           </div>
                         ))}
                       </div>
@@ -691,7 +691,7 @@ function DeliveryDetailsDialog({ deliveryId, onClose }: { deliveryId: number | n
                     <div key={step.id} className="mb-2 last:mb-0">
                       <span className={step.status === "completed" ? "text-emerald-300" : "text-red-300"}>{step.status}</span>
                       {" · "}{step.stepKey}{step.action ? ` · ${step.action}` : ""}{step.targetId ? ` · #${step.targetId}` : ""}
-                      {step.message ? <div className="text-slate-400">{step.message}</div> : null}
+                      {step.message ? <div className="whitespace-pre-wrap break-words text-slate-400">{step.message}</div> : null}
                     </div>
                   )) : t("inbound.noLogs", "Нет логов")}
                 </div>

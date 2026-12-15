@@ -491,7 +491,7 @@ async function processDelivery(deliveryId: number, dryRun: boolean): Promise<voi
           stepKey,
           status: "completed",
           action: "validated",
-          message: [...(fileRun.warnings.get(stepKey) ?? []), ...(fileRun.skipped?.has(stepKey) ? [`Пропущено дублей: ${fileRun.skipped.get(stepKey)}`] : [])].join("; ") || "Dry run passed; changes rolled back",
+          message: [...(fileRun.selections?.get(stepKey) ?? []), ...(fileRun.warnings.get(stepKey) ?? []), ...(fileRun.skipped?.has(stepKey) ? [`Пропущено дублей: ${fileRun.skipped.get(stepKey)}`] : [])].join("\n") || "Dry run passed; changes rolled back",
         })));
       }
       await db.update(inboundDeliveriesTable).set({ status: "completed_with_warnings", completedAt: new Date(), errorCode: "dry_run", errorMessage: "Validated successfully; changes rolled back" }).where(eq(inboundDeliveriesTable.id, deliveryId));
@@ -503,7 +503,7 @@ async function processDelivery(deliveryId: number, dryRun: boolean): Promise<voi
         stepKey,
         status: "completed",
         action: "validated",
-        message: [...(fileRun.warnings.get(stepKey) ?? []), ...(fileRun.skipped?.has(stepKey) ? [`Пропущено дублей: ${fileRun.skipped.get(stepKey)}`] : [])].join("; ") || "Dry run step passed before a later step failed",
+        message: [...(fileRun.selections?.get(stepKey) ?? []), ...(fileRun.warnings.get(stepKey) ?? []), ...(fileRun.skipped?.has(stepKey) ? [`Пропущено дублей: ${fileRun.skipped.get(stepKey)}`] : [])].join("\n") || "Dry run step passed before a later step failed",
       })));
     }
     if (currentStepKey) {
@@ -511,7 +511,7 @@ async function processDelivery(deliveryId: number, dryRun: boolean): Promise<voi
         deliveryId,
         stepKey: currentStepKey,
         status: "failed",
-        message: errorMessage(err),
+        message: [errorMessage(err), ...(fileRun.selections?.get(currentStepKey) ?? [])].join("\n"),
       });
     }
     await failDelivery(deliveryId, "processing_failed", errorMessage(err));
@@ -939,7 +939,7 @@ export function selectInboundTaggedFile(source: unknown, tag: string): Record<st
   return candidates.find((candidate) => candidate && typeof candidate === "object" && (candidate as Record<string, unknown>).file_tag === tag) as Record<string, unknown> | undefined;
 }
 
-type FileRun = { skipped?: Map<string,number>; attempts: number; warnings: Map<string, string[]> };
+type FileRun = { selections?: Map<string,string[]>; skipped?: Map<string,number>; attempts: number; warnings: Map<string, string[]> };
 async function resolveInboundFiles(tx: Executor, step: InboundStep, source: unknown, fields: typeof entityFieldsTable.$inferSelect[], values: Record<string, unknown>, dryRun: boolean, uploadedFileIds: string[], integrationEmail: string | undefined, run: FileRun, previous: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
   const warn = (msg: string) => {
@@ -955,7 +955,12 @@ async function resolveInboundFiles(tx: Executor, step: InboundStep, source: unkn
     if ((!multi && field?.fieldType !== 'file') || !config?.allowedSources?.includes('gdrive')) throw Error(`${step.key}: ${spec.fieldKey} — разрешите Google Drive в настройках поля или типа документа`);
     if (!multi && spec.typeId) throw Error(`${spec.fieldKey}: тип документа указан для одиночного поля`);
     if (!multi && spec.pick === 'all') throw Error(`${spec.fieldKey}: нельзя сохранить несколько файлов в одиночном поле`);
-    const entries = inboundFileEntries(source, spec);
+    const entries = inboundFileEntries(source, spec, dryRun ? message => {
+      run.selections ??= new Map();
+      const lines = run.selections.get(step.key) ?? [];
+      if (lines.length < 100) lines.push(message);
+      run.selections.set(step.key, lines);
+    } : undefined);
     if (!entries.length || entries.includes(null)) {
       const reason = `${spec.fieldKey}: файл не найден (${spec.source}${spec.tag ? ', '+spec.tag : ''})`;
       if (!spec.optional) throw Error(reason);
