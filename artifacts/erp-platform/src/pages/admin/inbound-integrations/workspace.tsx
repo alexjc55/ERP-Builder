@@ -69,6 +69,7 @@ export type InboundTransform =
 
 export interface InboundValue {
   operand: InboundOperand;
+  parenthesisPath?: string;
   transforms?: InboundTransform[];
 }
 
@@ -1235,7 +1236,7 @@ function OperandSelector({
     <div className="flex flex-col gap-2 w-full">
       <div className="flex gap-2 w-full">
         <Select value={kind} onValueChange={v => {
-          onChange({ ...value, operand: { kind: v as any, path: "", value: "", step: "" } });
+          onChange({ ...value, parenthesisPath: undefined, operand: { kind: v as any, path: "", value: "", step: "" } });
         }}>
           <SelectTrigger className="h-8 text-xs w-[120px] shrink-0 bg-white"><SelectValue /></SelectTrigger>
           <SelectContent>
@@ -1284,7 +1285,7 @@ function OperandSelector({
         
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="ghost" size="icon" className={`h-8 w-8 shrink-0 ${value.transforms?.length ? 'text-blue-600 bg-blue-50' : 'text-slate-400'}`}>
+            <Button variant="ghost" size="icon" className={`h-8 w-8 shrink-0 ${value.transforms?.length || value.parenthesisPath ? 'text-blue-600 bg-blue-50' : 'text-slate-400'}`}>
               <Settings2 className="w-4 h-4" />
             </Button>
           </PopoverTrigger>
@@ -1319,9 +1320,18 @@ function OperandSelector({
                 );
               })}
             </div>
+            {kind === "source" && <label className="mt-3 block border-t pt-2 text-xs">
+              {t("inbound.parenthesisPath", "Добавить в скобках, если заполнено (путь JSON)")}
+              <Input className="mt-1 h-8 font-mono text-xs" dir="ltr" list={`paths-${id}`} maxLength={500}
+                value={value.parenthesisPath ?? ""} placeholder="location"
+                onChange={e => onChange({ ...value, parenthesisPath: e.target.value || undefined })} />
+            </label>}
           </PopoverContent>
         </Popover>
       </div>
+      {value.parenthesisPath && <span className="break-all text-xs text-slate-500" dir="ltr">
+        {value.operand.path} ({value.parenthesisPath})
+      </span>}
     </div>
   );
 }

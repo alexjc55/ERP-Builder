@@ -22,6 +22,7 @@ export type InboundTransform =
 
 export interface InboundValue {
   operand: InboundOperand;
+  parenthesisPath?: string;
   transforms?: InboundTransform[];
   default?: unknown;
   concat?: { values: InboundOperand[]; separator?: string };
@@ -153,6 +154,9 @@ export function validateInboundMapping(input: unknown): { ok: true; mapping: Inb
 function validateValue(value: InboundValue, at: string, seen: Set<string>, errors: string[]): void {
   if (!value || typeof value !== "object" || !value.operand) { errors.push(`${at} must contain an operand`); return; }
   const operand = value.operand;
+  if (value.parenthesisPath !== undefined && (operand.kind !== "source" || typeof value.parenthesisPath !== "string" || !value.parenthesisPath.trim() || value.parenthesisPath.length > 500)) {
+    errors.push(`${at}: неверный путь к значению в скобках`);
+  }
   if (!["source", "result", "static"].includes(operand.kind)) errors.push(`${at}.operand.kind is invalid`);
   if (operand.kind === "source" && (typeof operand.path !== "string" || operand.path.length > 500)) errors.push(`${at}.operand.path is invalid`);
   if (operand.kind === "result" && !seen.has(operand.step)) errors.push(`${at} references a later/unknown step`);
@@ -180,6 +184,11 @@ export function resolveInboundValue(spec: InboundValue, source: unknown, results
   } else value = resolveOperand(spec.operand, source, results);
   if ((value == null || value === "") && "default" in spec) value = spec.default;
   for (const transform of spec.transforms ?? []) value = applyTransform(transform, value);
+  if (spec.parenthesisPath && typeof value === "string" && value.trim()) {
+    const extra = readInboundPath(source, spec.parenthesisPath);
+    const suffix = typeof extra === "string" || typeof extra === "number" ? String(extra).trim() : "";
+    if (suffix) return `${value.trimEnd()} (${suffix})`;
+  }
   return value;
 }
 

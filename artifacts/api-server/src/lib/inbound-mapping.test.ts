@@ -207,3 +207,11 @@ test('multiple file rules share a destination only for distinct document types',
   assert.equal(accepts({...doc,source:'other'}),false);
   assert.equal(accepts({fieldKey:'documents',source:'url',mode:'direct'}),false);
 });
+
+test('optional parenthesis uses the current item, never replacing an absent name', () => {
+  const format = (row: unknown) => resolveInboundValue({operand:{kind:'source',path:'product_name'},parenthesisPath:'location'},row,new Map());
+  assert.equal(format({product_name:'מחיצות ',location:' запад '}),'מחיצות (запад)');
+  assert.equal(format({product_name:'A',location:'восток'}),'A (восток)');
+  for (const location of [undefined, null, '  ']) assert.equal(format({product_name:'A',location}),'A');
+  assert.equal(format({location:'запад'}),undefined);
+});

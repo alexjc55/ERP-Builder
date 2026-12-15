@@ -1,5 +1,11 @@
 [
   {
+    "key": "inbound.parenthesisPath",
+    "ru": "Добавить в скобках, если заполнено (путь JSON)",
+    "en": "Append in parentheses if present (JSON path)",
+    "he": "הוספה בסוגריים אם קיים ערך (נתיב JSON)"
+  },
+  {
     "key": "inbound.fileMappings",
     "ru": "Файлы Google Drive",
     "en": "Google Drive files",
