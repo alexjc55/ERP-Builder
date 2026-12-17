@@ -1,5 +1,65 @@
 [
   {
+    "key": "inbound.lines",
+    "ru": "Текст по строкам",
+    "en": "Text by line",
+    "he": "טקסט לפי שורות"
+  },
+  {
+    "key": "inbound.switchPath",
+    "ru": "JSON-путь для выбора варианта",
+    "en": "JSON path to select variant",
+    "he": "נתיב JSON לבחירת אפשרות"
+  },
+  {
+    "key": "inbound.whenEquals",
+    "ru": "Если значение равно",
+    "en": "When equal to",
+    "he": "כאשר הערך שווה ל"
+  },
+  {
+    "key": "inbound.removeVariant",
+    "ru": "Удалить вариант",
+    "en": "Remove variant",
+    "he": "הסרת אפשרות"
+  },
+  {
+    "key": "inbound.removeLine",
+    "ru": "Удалить строку",
+    "en": "Remove line",
+    "he": "הסרת שורה"
+  },
+  {
+    "key": "inbound.filterLine",
+    "ru": "Взять значение из массива по условию",
+    "en": "Find a value in a filtered array",
+    "he": "בחירת ערך ממערך לפי תנאי"
+  },
+  {
+    "key": "inbound.matchPath",
+    "ru": "Поле фильтра",
+    "en": "Filter field",
+    "he": "שדה לסינון"
+  },
+  {
+    "key": "inbound.takePath",
+    "ru": "Взять поле",
+    "en": "Value field",
+    "he": "שדה ערך"
+  },
+  {
+    "key": "inbound.addLine",
+    "ru": "Добавить строку",
+    "en": "Add line",
+    "he": "הוספת שורה"
+  },
+  {
+    "key": "inbound.addVariant",
+    "ru": "Добавить вариант",
+    "en": "Add variant",
+    "he": "הוספת אפשרות"
+  },
+  {
     "key": "inbound.skipDuplicate",
     "ru": "Пропускать без изменений при совпадении связи и итогового значения поля",
     "en": "Skip without changes when the link and final field value match",

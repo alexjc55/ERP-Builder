@@ -1,3 +1,4 @@
+import { LinesEditor, emptyVariant, type LinesOperand } from "./LinesEditor";
 import { FileRules, type FileRule } from "./FileRules";
 import { sampleChoices, sampleStatus, type Sample } from "./sample";
 import { JsonTree } from "./JsonTree";
@@ -59,6 +60,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 export type InboundOperand =
+  | LinesOperand
   | { kind: "source"; path: string }
   | { kind: "result"; step: string; property?: "id" }
   | { kind: "static"; value: unknown };
@@ -1200,6 +1202,7 @@ function StepCard({ step, idx, steps, entities, roles, pages, analyzedPaths, onC
                      <div className="flex items-center text-xs text-slate-400 h-8 px-1">←</div>
                      <div className="flex-1">
                        <OperandSelector 
+                         allowLines
                          value={val} 
                          onChange={v => {
                            const newV = { ...step.values };
@@ -1244,8 +1247,9 @@ function OperandSelector({
   onChange, 
   priorSteps,
   analyzedPaths = [],
-  stepSource = ""
-}: { 
+  stepSource = "", allowLines = false
+}: {
+  allowLines?: boolean;
   value: any, 
   onChange: (v: any) => void, 
   priorSteps: any[],
@@ -1274,10 +1278,12 @@ function OperandSelector({
     <div className="flex flex-col gap-2 w-full">
       <div className="flex gap-2 w-full">
         <Select value={kind} onValueChange={v => {
+          if (v === "lines") return onChange({operand:{kind:"lines",switchPath:"",variants:[emptyVariant()]}});
           onChange({ ...value, parenthesisPath: undefined, operand: { kind: v as any, path: "", value: "", step: "" } });
         }}>
           <SelectTrigger className="h-8 text-xs w-[120px] shrink-0 bg-white"><SelectValue /></SelectTrigger>
           <SelectContent>
+            {(allowLines || kind === "lines") && <SelectItem value="lines">{t("inbound.lines", "Текст по строкам")}</SelectItem>}
             <SelectItem value="source">{t("inbound.jsonPath", "JSON путь")}</SelectItem>
             <SelectItem value="static">{t("inbound.staticValue", "Статика")}</SelectItem>
             <SelectItem value="result">{t("inbound.stepId", "ID шага")}</SelectItem>
@@ -1367,6 +1373,7 @@ function OperandSelector({
           </PopoverContent>
         </Popover>
       </div>
+      {kind === "lines" && <LinesEditor rule={value.operand} change={operand=>onChange({...value,operand})} paths={suggestedPaths.map(p=>p.displayPath)} />}
       {value.parenthesisPath && <span className="break-all text-xs text-slate-500" dir="ltr">
         {value.operand.path} ({value.parenthesisPath})
       </span>}

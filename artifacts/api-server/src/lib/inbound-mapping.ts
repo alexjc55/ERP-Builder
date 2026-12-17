@@ -15,7 +15,13 @@ export interface FileRule {
   optional?: boolean;
   skipDownloadError?: boolean;
 }
+export interface LinesOperand {
+  kind: 'lines';
+  switchPath: string;
+  variants: { equals: string; lines: { path: string; filter?: { path: string; equals: string; valuePath: string } }[] }[];
+}
 export type InboundOperand =
+  | LinesOperand
   | { kind: "source"; path: string }
   | { kind: "result"; step: string; property?: "id" }
   | { kind: "static"; value: unknown };
@@ -176,7 +182,18 @@ function validateValue(value: InboundValue, at: string, seen: Set<string>, error
   if (value.parenthesisPath !== undefined && (operand.kind !== "source" || typeof value.parenthesisPath !== "string" || !value.parenthesisPath.trim() || value.parenthesisPath.length > 500)) {
     errors.push(`${at}: неверный путь к значению в скобках`);
   }
-  if (!["source", "result", "static"].includes(operand.kind)) errors.push(`${at}.operand.kind is invalid`);
+  if (operand.kind === 'lines') {
+    const path = (v: unknown) => typeof v === 'string' && !!v.trim() && v.length <= 500;
+    const variants = operand.variants;
+    if (!path(operand.switchPath) || !Array.isArray(variants) || !variants.length || variants.length > 10 ||
+        variants.some(v => !path(v?.equals) || !Array.isArray(v.lines) || !v.lines.length || v.lines.length > 20 ||
+          v.lines.some(l => !path(l?.path) || (l.filter !== undefined &&
+            (!path(l.filter?.path) || !path(l.filter?.equals) || !path(l.filter?.valuePath))))) ||
+        new Set(variants.map(v => v.equals.trim())).size !== variants.length) {
+      errors.push(`${at}: заполните путь условия, уникальные варианты и пути строк`);
+    }
+  }
+  if (!["source", "result", "static", "lines"].includes(operand.kind)) errors.push(`${at}.operand.kind is invalid`);
   if (operand.kind === "source" && (typeof operand.path !== "string" || operand.path.length > 500)) errors.push(`${at}.operand.path is invalid`);
   if (operand.kind === "result" && !seen.has(operand.step)) errors.push(`${at} references a later/unknown step`);
   for (const transform of value.transforms ?? []) if (!ALLOWED_TRANSFORMS.has(transform)) errors.push(`${at} contains an unsafe transform`);
@@ -212,6 +229,25 @@ export function resolveInboundValue(spec: InboundValue, source: unknown, results
 }
 
 function resolveOperand(operand: InboundOperand, source: unknown, results: Map<string, { id: number }>): unknown {
+  if (operand.kind === 'lines') {
+    const discriminator = readInboundPath(source, operand.switchPath.trim());
+    const variant = operand.variants.find(v => v.equals.trim() === String(discriminator ?? '').trim());
+    if (!variant) return undefined;
+    const lines = variant.lines.map(line => {
+      let raw = readInboundPath(source, line.path.trim());
+      const filter = line.filter;
+      if (filter) {
+        if (raw == null) return '';
+        if (!Array.isArray(raw)) throw Error(`Ожидался массив: ${line.path}`);
+        const match = raw.find(item => readInboundPath(item, filter.path.trim()) === filter.equals.trim());
+        raw = readInboundPath(match, filter.valuePath.trim());
+      }
+      if (raw == null) return '';
+      if (typeof raw !== 'string' && typeof raw !== 'number') throw Error(`Ожидался текст или число: ${line.path}`);
+      return String(raw).trim().replace(/[\r\n]+/g, ' ');
+    });
+    return lines.join('\n').trimEnd() || undefined;
+  }
   if (operand.kind === "source") return readInboundPath(source, operand.path);
   if (operand.kind === "result") return results.get(operand.step)?.id;
   return operand.value;

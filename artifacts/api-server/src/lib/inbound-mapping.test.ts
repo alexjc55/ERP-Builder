@@ -248,3 +248,20 @@ test('date selection filters first, preserves microseconds, accounts for offsets
   assert.ok(valid({}));
   for (const options of [{datePath:''},{mode:'object'},{dateFormat:'unknown'},{invalidDate:'first'}]) assert.equal(valid(options),false);
 });
+
+test('conditional lines select the correct document and preserve numbering and tag order', () => {
+  const variant = (equals:string,path:string,files:string) => ({equals,lines:[{path},...['unsigned','signed'].map(tag=>({path:files,filter:{path:'tag',equals:tag,valuePath:'data.url'}}))]});
+  const operand = {kind:'lines' as const,switchPath:'type',variants:[variant('a','num','files'),variant('b','order.num','order.files')]};
+  const resolve=(input:unknown)=>resolveInboundValue({operand},input,new Map());
+  const files=[{tag:'signed',data:{url:'https://example.org/s'}},{tag:'unsigned',data:{url:'https://example.org/u'}}];
+  const input={num:'001',files,order:{num:'002',files:[...files].reverse()}};
+  assert.equal(resolve({...input,type:'a'}),'001\nhttps://example.org/u\nhttps://example.org/s');
+  assert.equal(resolve({...input,type:'b'}),'002\nhttps://example.org/u\nhttps://example.org/s');
+  assert.equal(resolve({...input,type:'a',files:files.slice(0,1)}),'001\n\nhttps://example.org/s');
+  assert.equal(resolve({type:'a',order:input.order}),undefined);
+  assert.equal(resolve({...input,type:'unknown'}),undefined);
+  const valid=(op:unknown)=>validateInboundMapping({steps:[{key:'order',operation:'create',target:{kind:'entity',entityId:1},values:{comment:{operand:op}}}]}).ok;
+  assert(valid(operand));
+  assert(!valid({...operand,variants:[operand.variants[0],operand.variants[0]]}));
+  assert(!valid({...operand,variants:[variant('a','num','')]}));
+});
