@@ -1,3 +1,4 @@
+import { isDateType, dateInputNow, PAGE_CURRENT_DATE } from "@workspace/formula";
 import { useServerColumnWidths } from "@/lib/columnWidthPrefs";
 import { memo, useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, useId, useContext, createContext, Fragment, cloneElement, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { resolveDataDirection, type DataDirection } from "@/lib/dataDirection";
@@ -1047,21 +1048,13 @@ function emptyForField(field: Field): CellValue {
   return "";
 }
 
-/** Local "now" formatted for a native date / datetime-local input. */
-function nowForInput(kind: "date" | "datetime"): string {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, "0");
-  const day = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-  return kind === "date" ? day : `${day}T${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-
-/**
- * Initial value for a new-record form cell. Date/datetime fields with
- * `defaultToToday` prefill the current local date/time; everything else is empty.
- */
-function initialForField(field: Field): CellValue {
-  if (field.defaultToToday && (field.fieldType === "date" || field.fieldType === "datetime")) {
-    return nowForInput(field.fieldType);
+/** Only seed new records, never substitute today's date while reading existing rows. */
+function initialForField(field: Field, timeZone = DEFAULT_FORMULA_TIME_ZONE, pageLocal = false): CellValue {
+  if (isDateType(field.fieldType)) {
+    if (pageLocal ? field.defaultValue === PAGE_CURRENT_DATE : field.defaultToToday) {
+      return dateInputNow(field.fieldType, timeZone);
+    }
+    if (field.defaultValue) return field.defaultValue;
   }
   return emptyForField(field);
 }
@@ -6058,7 +6051,7 @@ export function EntityRecords({
   const openCreate = () => {
     editingVersionRef.current = undefined;
     const initial: FormState = {};
-    for (const f of fields) initial[f.fieldKey] = initialForField(f);
+    for (const f of fields) initial[f.fieldKey] = initialForField(f, appSettings?.timeZone ?? DEFAULT_FORMULA_TIME_ZONE);
     // Preselect the default status — but if it is hidden from this role's picker,
     // leave it unset so the server assigns the (hidden) default itself instead of
     // rejecting an explicit forbidden statusId.
@@ -6586,7 +6579,9 @@ export function EntityRecords({
     for (const pf of requiredPageFields) {
       if (!isPageValueEmpty(merged[pf.fieldKey])) continue;
       if (pf.defaultValue == null || pf.defaultValue === "") continue;
-      const dv = cellValueForPayload(pf as unknown as Field, pf.defaultValue as CellValue);
+      const raw = isDateType(pf.fieldType) && pf.defaultValue === PAGE_CURRENT_DATE
+        ? dateInputNow(pf.fieldType, formulaOptions.timeZone ?? DEFAULT_FORMULA_TIME_ZONE) : pf.defaultValue;
+      const dv = cellValueForPayload(pf as unknown as Field, raw as CellValue);
       if (!isPageValueEmpty(dv)) merged[pf.fieldKey] = dv;
     }
     // Required page fields must not be left empty. If, after this single-cell edit,
@@ -6755,7 +6750,7 @@ export function EntityRecords({
   const startAddRow = () => {
     if (hasWritablePageValueFields && !guardPageLocalWrite(() => {})) return;
     const initial: FormState = {};
-    for (const f of fields) initial[f.fieldKey] = initialForField(f);
+    for (const f of fields) initial[f.fieldKey] = initialForField(f, appSettings?.timeZone ?? DEFAULT_FORMULA_TIME_ZONE);
     setNewRow(initial);
     const pageInitial: FormState = {};
     for (const pf of pageFields) {
@@ -6763,7 +6758,7 @@ export function EntityRecords({
       const inputField = pf.fieldType === "page_ref"
         ? pageRefAsField(pf)
         : { ...pf, permissionsJson: {}, entityId: 0 } as unknown as Field;
-      pageInitial[pf.fieldKey] = initialForField(inputField);
+      if (!pageFieldReadOnly(pf)) pageInitial[pf.fieldKey] = initialForField(inputField, appSettings?.timeZone ?? DEFAULT_FORMULA_TIME_ZONE, pf.fieldType !== "page_ref");
     }
     setNewPageRow(pageInitial);
     setNewRowProjectedValues(new Map());
@@ -12440,6 +12435,7 @@ function QuickCreateRelatedRecordDialog({
         )),
   );
   const selectableStatuses = relStatuses.filter((s: Status) => !hiddenStatusIds.has(s.id));
+  const { data: quickSettings } = useGetSettings();
   const defaultStatusObj = relStatuses.find((s: Status) => s.isDefault);
   const defaultStatusHidden = defaultStatusObj != null && hiddenStatusIds.has(defaultStatusObj.id);
 
@@ -12451,7 +12447,7 @@ function QuickCreateRelatedRecordDialog({
     // record id in the form so dependent children can resolve their parent; the
     // link itself is committed with create (relations never live in valuesJson).
     const initial: FormState = {};
-    for (const f of relFields) initial[f.fieldKey] = initialForField(f);
+    for (const f of relFields) initial[f.fieldKey] = initialForField(f, quickSettings?.timeZone ?? DEFAULT_FORMULA_TIME_ZONE);
     if (lockedFieldKey && lockedField && lockedValue != null) {
       initial[lockedFieldKey] = lockedIsRelation
         ? Number.isFinite(Number(lockedValue))

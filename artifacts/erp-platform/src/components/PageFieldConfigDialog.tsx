@@ -1,3 +1,5 @@
+import { isDateType, PAGE_CURRENT_DATE } from "@workspace/formula";
+import { DateDefaultControl } from "./DateDefaultControl";
 import { FormulaTotalModeSelect, type FormulaTotalMode } from "./FormulaTotalModeSelect";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -228,6 +230,7 @@ export function PageFieldConfigDialog({
   const [fieldType, setFieldType] = useState<FieldType>("text");
   const [isRequired, setIsRequired] = useState(false);
   const [isFilterable, setIsFilterable] = useState(false);
+  const [defaultToToday, setDefaultToToday] = useState(false);
   const [defaultValue, setDefaultValue] = useState("");
   const [options, setOptions] = useState<SelectOption[]>([]);
   // Record counts per saved option, so deleting a used option is refused right
@@ -300,7 +303,9 @@ export function PageFieldConfigDialog({
       setFieldType(field.fieldType);
       setIsRequired(field.isRequired);
       setIsFilterable(field.isFilterable ?? false);
-      setDefaultValue(field.defaultValue ?? "");
+      const today = isDateType(field.fieldType) && field.defaultValue === PAGE_CURRENT_DATE;
+      setDefaultToToday(today);
+      setDefaultValue(today ? "" : field.defaultValue ?? "");
       setOptions(normalizeSelectOptions(field.optionsJson));
       setSortOrder(field.sortOrder);
       setIsActive(field.isActive);
@@ -361,6 +366,7 @@ export function PageFieldConfigDialog({
       setFieldType("text");
       setIsRequired(false);
       setIsFilterable(false);
+      setDefaultToToday(false);
       setDefaultValue("");
       setOptions([]);
       setSortOrder(nextSortOrder);
@@ -589,7 +595,7 @@ export function PageFieldConfigDialog({
       fieldType,
       isRequired,
       isFilterable: canFilter ? isFilterable : false,
-      defaultValue: defaultValue.trim() ? defaultValue.trim() : null,
+      defaultValue: isDateType(fieldType) && defaultToToday ? PAGE_CURRENT_DATE : defaultValue.trim() || null,
       optionsJson: options,
       sortOrder,
       isActive,
@@ -725,7 +731,13 @@ export function PageFieldConfigDialog({
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>{t("fields.fieldType", "Тип поля")}</Label>
-                <Select value={fieldType} onValueChange={(v) => setFieldType(v as FieldType)}>
+                <Select value={fieldType} onValueChange={(v) => {
+                  if (v !== fieldType && (isDateType(v) || isDateType(fieldType))) {
+                    setDefaultValue("");
+                    setDefaultToToday(false);
+                  }
+                  setFieldType(v as FieldType);
+                }}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {FIELD_TYPES.map((ft) => (
@@ -1128,10 +1140,9 @@ export function PageFieldConfigDialog({
                   </Select>
                 ) : fieldType === "number" || fieldType === "percent" ? (
                   <Input type="number" value={defaultValue} onChange={(e) => setDefaultValue(e.target.value)} placeholder="—" />
-                ) : fieldType === "date" ? (
-                  <Input type="date" value={defaultValue} onChange={(e) => setDefaultValue(e.target.value)} />
-                ) : fieldType === "datetime" ? (
-                  <Input type="datetime-local" value={defaultValue} onChange={(e) => setDefaultValue(e.target.value)} />
+                ) : isDateType(fieldType) ? (
+                  <DateDefaultControl kind={fieldType} value={defaultValue} today={defaultToToday}
+                    onValue={setDefaultValue} onToday={setDefaultToToday} />
                 ) : (
                   <Input value={defaultValue} onChange={(e) => setDefaultValue(e.target.value)} placeholder="—" />
                 )}

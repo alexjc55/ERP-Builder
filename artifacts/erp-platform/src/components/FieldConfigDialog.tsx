@@ -1,3 +1,5 @@
+import { isDateType } from "@workspace/formula";
+import { DateDefaultControl } from "./DateDefaultControl";
 import { useEffect, useMemo, useState } from "react";
 import { FormulaTotalModeSelect, type FormulaTotalMode } from "./FormulaTotalModeSelect";
 import {
@@ -772,7 +774,13 @@ export function FieldConfigDialog({
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>{t("fields.fieldType", "Тип поля")}</Label>
-                <Select value={fieldType} onValueChange={(v) => setFieldType(v as FieldType)}>
+                <Select value={fieldType} onValueChange={(v) => {
+                  if (v !== fieldType && (isDateType(v) || isDateType(fieldType))) {
+                    setDefaultValue("");
+                    setDefaultToToday(false);
+                  }
+                  setFieldType(v as FieldType);
+                }}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {FIELD_TYPES.filter(
@@ -1231,20 +1239,12 @@ export function FieldConfigDialog({
             {fieldType !== "function" && fieldType !== "relation" && fieldType !== "lookup" && !isAutoNumber && !vatSourceActive && (
               <div className="space-y-1.5">
                 <Label>{t("fields.defaultValue", "Значение по умолчанию")}</Label>
-                <Input
-                  value={defaultValue}
-                  onChange={(e) => setDefaultValue(e.target.value)}
-                  placeholder="—"
-                  disabled={(fieldType === "date" || fieldType === "datetime") && defaultToToday}
-                />
-              </div>
-            )}
-            {(fieldType === "date" || fieldType === "datetime") && (
-              <div className="flex items-center gap-2">
-                <Switch checked={defaultToToday} onCheckedChange={setDefaultToToday} id="fcd-today" />
-                <Label htmlFor="fcd-today">
-                  {t("fields.defaultToToday", "По умолчанию — текущая дата")}
-                </Label>
+                {isDateType(fieldType) ? (
+                  <DateDefaultControl kind={fieldType} value={defaultValue} today={defaultToToday}
+                    onValue={setDefaultValue} onToday={setDefaultToToday} />
+                ) : (
+                  <Input value={defaultValue} onChange={(e) => setDefaultValue(e.target.value)} placeholder="—" />
+                )}
               </div>
             )}
             <div className="grid grid-cols-2 gap-x-4 gap-y-3">

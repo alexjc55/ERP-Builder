@@ -1,3 +1,5 @@
+import { DEFAULT_FORMULA_TIME_ZONE, PAGE_CURRENT_DATE, dateInputNow, isDateType } from "@workspace/formula";
+import { loadFormulaOptions } from "./formula-runtime";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, pagesTable, pageFieldsTable, pageRecordValuesTable } from "@workspace/db";
 import type { Logger } from "pino";
@@ -39,7 +41,7 @@ function coerceDefault(fieldType: string, raw: string): unknown | undefined {
  * Best-effort by design: a failure must never roll back or block the record
  * creation itself — it only logs.
  */
-export async function applyPageFieldDefaults(entityId: number, recordId: number, log: Logger): Promise<void> {
+export async function applyPageFieldDefaults(entityId: number, recordId: number, log: Logger, datesOnly = false): Promise<void> {
   try {
     const pages = await db
       .select({ id: pagesTable.id })
@@ -54,9 +56,16 @@ export async function applyPageFieldDefaults(entityId: number, recordId: number,
 
     // pageId -> { fieldKey: defaultValue } of applicable defaults
     const defaultsByPage = new Map<number, Record<string, unknown>>();
+    const now = new Date();
+    let timeZone: string | undefined;
     for (const pf of pfs) {
+      if (datesOnly && !isDateType(pf.fieldType)) continue;
       if (!DEFAULTABLE_TYPES.has(pf.fieldType)) continue;
-      const raw = (pf.defaultValue ?? "").trim();
+      let raw = (pf.defaultValue ?? "").trim();
+      if (isDateType(pf.fieldType) && raw === PAGE_CURRENT_DATE) {
+        timeZone ??= (await loadFormulaOptions()).timeZone ?? DEFAULT_FORMULA_TIME_ZONE;
+        raw = dateInputNow(pf.fieldType, timeZone, now);
+      }
       if (!raw) continue;
       const v = coerceDefault(pf.fieldType, raw);
       if (v === undefined) continue;

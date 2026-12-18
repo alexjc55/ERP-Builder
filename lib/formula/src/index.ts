@@ -771,3 +771,5 @@ export function formatFormulaFieldResult(
     ? formatFormulaValue(values[fieldKey], decimals)
     : formatFormulaResult(expression, values, decimals, options);
 }
+
+export { PAGE_CURRENT_DATE, dateInputNow, isDateType } from "./dateDefault";

@@ -1,3 +1,5 @@
+import { applyPageFieldDefaults } from "../lib/page-field-defaults";
+import { logger } from "../lib/logger";
 import { unresolvedInboundDelivery } from "../lib/inbound-attention";
 import { createRecordRelationSelections, validateVisibleSelection } from "../lib/record-relation-selections";
 import { randomBytes } from "crypto";
@@ -468,6 +470,12 @@ async function processDelivery(deliveryId: number, dryRun: boolean): Promise<voi
       return events;
     });
     committed = true;
+    // Never seed dry runs, matched records or updates. Preserve explicit page mappings.
+    for (const event of committedEvents) {
+      if (event.eventName === EVENT_RECORD_CREATED && event.entityId && event.recordId) {
+        await applyPageFieldDefaults(event.entityId, event.recordId, logger, true);
+      }
+    }
     if (committedEvents.length > 0) await emitEvent(committedEvents);
   } catch (err) {
     // Drive is outside the database transaction. Best-effort trash keeps failed

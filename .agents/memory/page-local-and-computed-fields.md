@@ -240,3 +240,7 @@ an unrelated archived row was included in the same response. Bounding display
 reads without preserving aggregate scope would instead produce plausible wrong
 totals. Reusing the first persisted version for absence lets a stale empty read
 overwrite the first real write without producing a conflict.
+
+**Date settings parity:** Keep date and date-time default controls identical for entity and page-local fields.
+**Why:** The owner specifically objected to two different ways of selecting today's date depending on where the field lives.
+**How to apply:** Keep one shared editor for both surfaces; never require users to enter a token by hand.
