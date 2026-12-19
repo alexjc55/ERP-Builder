@@ -1,3 +1,5 @@
+import { driveConnectionVersion } from './drive-disconnect';
+import { recordDriveHealth } from './drive-monitor';
 import { OAuth2Client } from "google-auth-library";
 import { eq } from "drizzle-orm";
 import {
@@ -42,7 +44,10 @@ export interface DriveClientCreds {
   clientSecret: string;
 }
 
+const providerReasons = ['invalid_grant', 'invalid_client', 'unauthorized_client', 'admin_policy_enforced', 'invalid_scope'] as const;
 export type DriveHealthReason =
+  | typeof providerReasons[number]
+  | 'decryption_failed'
   | "oauth_refresh_rejected"
   | "credentials_not_configured"
   | "token_not_configured"
@@ -76,12 +81,7 @@ export function classifyDriveFailure(
     healthState?: unknown;
     healthReason?: unknown;
   };
-  if (
-    (value?.healthState === "reauth_required" || value?.healthState === "transient_error") &&
-    typeof value.healthReason === "string"
-  ) {
-    return { state: value.healthState, reason: value.healthReason as DriveHealthReason };
-  }
+  if (err instanceof DriveHealthOperationError) return { state: err.healthState, reason: err.healthReason };
   const providerError =
     value?.response?.data && typeof value.response.data === "object"
       ? (value.response.data as { error?: unknown }).error
@@ -91,40 +91,26 @@ export function classifyDriveFailure(
     .join(" ")
     .toLowerCase();
   const status = Number(value?.status ?? value?.response?.status);
-  if (text.includes("invalid_grant") || text.includes("client credentials are not configured") || text.includes("is not connected")) {
+  const subtype = (value?.response?.data as {error_subtype?: unknown} | undefined)?.error_subtype;
+  if (subtype === 'admin_policy_enforced') return { state: 'reauth_required', reason: subtype };
+  for (const reason of providerReasons) {
+    if (providerError === reason || value?.code === reason || text.startsWith(reason)) {
+      return {state: 'reauth_required', reason};
+    }
+  }
+  if (text.includes("client credentials are not configured") || text.includes("is not connected")) {
     return { state: "reauth_required", reason: "oauth_refresh_rejected" };
   }
   if (operation === "refresh" && (status === 400 || status === 401)) {
     return { state: "reauth_required", reason: "oauth_refresh_rejected" };
   }
-  if (status === 401) return { state: "reauth_required", reason: "provider_auth_rejected" };
+  if (status === 401) return { state: operation === "upload" ? "transient_error" : "reauth_required", reason: "provider_auth_rejected" };
   if (status === 429) return { state: "transient_error", reason: "provider_rate_limited" };
   if (status >= 500) return { state: "transient_error", reason: "provider_unavailable" };
   if (Number.isFinite(status) && status >= 400) {
     return { state: "transient_error", reason: "provider_request_rejected" };
   }
   return { state: "transient_error", reason: "network_error" };
-}
-
-/** Health writes are best-effort and must never replace the original Drive outcome. */
-export async function recordDriveHealth(
-  state: GoogleDriveHealthState,
-  reason: DriveHealthReason | null,
-): Promise<void> {
-  const now = new Date();
-  try {
-    await db
-      .update(googleDriveConnectionTable)
-      .set({
-        healthState: state,
-        healthReason: reason,
-        healthLastCheckedAt: now,
-        ...(state === "healthy" ? { healthLastSuccessAt: now } : {}),
-      })
-      .where(eq(googleDriveConnectionTable.id, DRIVE_CONNECTION_ID));
-  } catch {
-    // Observability must not alter the provider operation's success/failure.
-  }
 }
 
 /** True if the platform ships built-in OAuth client credentials via env. */
@@ -167,6 +153,7 @@ export function resolveCreds(conn: GoogleDriveConnection | undefined): DriveClie
 
 export function makeOAuthClient(creds: DriveClientCreds, redirectUri: string = driveRedirectUri()): OAuth2Client {
   return new OAuth2Client({
+    transporterOptions: { timeout: 15000, retry: false },
     clientId: creds.clientId,
     clientSecret: creds.clientSecret,
     redirectUri,
@@ -209,52 +196,85 @@ export async function exchangeCode(
     const ticket = await client.verifyIdToken({ idToken: tokens.id_token, audience: creds.clientId });
     email = ticket.getPayload()?.email ?? undefined;
   }
+  // drive.file alone does not guarantee an OpenID token. Use Drive's own identity
+  // before checking a retained account; never substitute a different account.
+  if (!email) {
+    const about = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', {
+      headers: { Authorization: `Bearer ${tokens.access_token}` }, signal: AbortSignal.timeout(15000),
+    });
+    if (!about.ok) throw new Error('Cannot verify Google Drive account');
+    email = (await about.json() as {user?: {emailAddress?: string}}).user?.emailAddress;
+  }
   return { refreshToken: tokens.refresh_token, accessToken: tokens.access_token, email };
 }
 
-/** Obtain a fresh access token from the stored refresh token. */
-export async function getAccessToken(conn: GoogleDriveConnection): Promise<string> {
-  const creds = resolveCreds(conn);
-  if (!creds) {
-    await recordDriveHealth("reauth_required", "credentials_not_configured");
-    throw new DriveHealthOperationError("reauth_required", "credentials_not_configured");
-  }
-  if (!conn.refreshTokenEnc) {
-    await recordDriveHealth("reauth_required", "token_not_configured");
-    throw new DriveHealthOperationError("reauth_required", "token_not_configured");
-  }
+type CachedAccess = { version: string; token: string; expires: number };
+let cached: CachedAccess | undefined;
+const pending = new Map<string, Promise<string>>();
+
+async function freshAccess(conn: GoogleDriveConnection, version: string): Promise<string> {
+  let creds: DriveClientCreds | null;
+  let refresh: string;
+  if (!conn.refreshTokenEnc) throw new DriveHealthOperationError('reauth_required', 'token_not_configured');
   try {
-    const client = makeOAuthClient(creds);
-    client.setCredentials({ refresh_token: decryptSecret(conn.refreshTokenEnc) });
-    const { token } = await client.getAccessToken();
-    if (!token) throw new Error("Failed to refresh Google Drive access token");
-    await recordDriveHealth("healthy", null);
+    creds = resolveCreds(conn);
+    refresh = decryptSecret(conn.refreshTokenEnc);
+  } catch {
+    throw new DriveHealthOperationError('reauth_required', 'decryption_failed');
+  }
+  if (!creds) throw new DriveHealthOperationError('reauth_required', 'credentials_not_configured');
+  const client = makeOAuthClient(creds);
+  client.setCredentials({refresh_token: refresh});
+  const {token} = await client.getAccessToken();
+  if (!token) throw new Error('Missing Drive access token');
+  cached = {version, token, expires: client.credentials.expiry_date ?? 0};
+  return token;
+}
+
+/** Only reuse an unexpired token for the same authorization. Manual and scheduled checks force renewal. */
+export function getAccessToken(conn: GoogleDriveConnection, force = false): Promise<string> {
+  const version = driveConnectionVersion(conn);
+  const running = pending.get(version);
+  if (running) return running;
+  if (!force && cached?.version === version && cached.expires > Date.now() + 120000) {
+    return Promise.resolve(cached.token);
+  }
+  if (cached?.version === version) cached = undefined;
+  const task = freshAccess(conn, version).then(async token => {
+    if (!force) await recordDriveHealth(version, 'refresh', 'healthy', null);
     return token;
+  }, async err => {
+    const health = classifyDriveFailure(err, 'refresh');
+    if (!force) await recordDriveHealth(version, 'refresh', health.state, health.reason);
+    throw new DriveHealthOperationError(health.state, health.reason);
+  }).finally(() => pending.delete(version));
+  pending.set(version, task);
+  return task;
+}
+
+export async function checkDriveConnection(conn: GoogleDriveConnection, source: 'manual' | 'automatic' = 'manual'): Promise<void> {
+  const version = driveConnectionVersion(conn);
+  try {
+    const token = await getAccessToken(conn, true);
+    const response = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', {
+      headers: {Authorization: `Bearer ${token}`}, signal: AbortSignal.timeout(15000),
+    });
+    await response.body?.cancel();
+    if (!response.ok) throw {status: response.status};
+    await recordDriveHealth(version, source, 'healthy', null);
   } catch (err) {
-    const health = classifyDriveFailure(err, "refresh");
-    await recordDriveHealth(health.state, health.reason);
+    const health = classifyDriveFailure(err, 'check');
+    if (cached?.version === version) cached = undefined;
+    await recordDriveHealth(version, source, health.state, health.reason);
     throw new DriveHealthOperationError(health.state, health.reason);
   }
 }
 
-/** Perform a real provider round-trip for the admin "check connection" action. */
-export async function checkDriveConnection(conn: GoogleDriveConnection): Promise<void> {
-  try {
-    const accessToken = await getAccessToken(conn);
-    const response = await fetch("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)", {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
-    if (!response.ok) {
-      const error = new Error("Drive connection check failed") as Error & { status: number };
-      error.status = response.status;
-      throw error;
-    }
-    await recordDriveHealth("healthy", null);
-  } catch (err) {
-    const health = classifyDriveFailure(err, "check");
-    await recordDriveHealth(health.state, health.reason);
-    throw err;
-  }
+async function uploadHealth(token: string, state: GoogleDriveHealthState, reason: DriveHealthReason | null) {
+  if (cached?.token !== token) return;
+  const version = cached.version;
+  if (reason === 'provider_auth_rejected') cached = undefined;
+  await recordDriveHealth(version, 'upload', state, reason);
 }
 
 /** Ensure the managed upload folder exists, returning its id. */
@@ -386,7 +406,7 @@ export async function uploadToFolder(
     }
   } catch (err) {
     const health = classifyDriveFailure(err, "upload");
-    await recordDriveHealth(health.state, health.reason);
+    await uploadHealth(accessToken, health.state, health.reason);
     throw new DriveHealthOperationError(health.state, health.reason);
   }
   let file: {
@@ -405,10 +425,10 @@ export async function uploadToFolder(
     }
   } catch (err) {
     const health = classifyDriveFailure(err, "upload");
-    await recordDriveHealth(health.state, health.reason);
+    await uploadHealth(accessToken, health.state, health.reason);
     throw new DriveHealthOperationError(health.state, health.reason);
   }
-  await recordDriveHealth("healthy", null);
+  await uploadHealth(accessToken, "healthy", null);
   return {
     fileId: file.id,
     name: file.name,

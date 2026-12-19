@@ -6346,6 +6346,12 @@ components:
         reason:
           type: string
           enum:
+            - invalid_grant
+            - invalid_client
+            - unauthorized_client
+            - admin_policy_enforced
+            - decryption_failed
+            - invalid_scope
             - oauth_refresh_rejected
             - credentials_not_configured
             - token_not_configured
@@ -6356,6 +6362,24 @@ components:
             - network_error
         lastCheckedAt: { type: string, format: date-time }
         lastSuccessAt: { type: string, format: date-time }
+
+    DriveCheckEvent:
+      type: object
+      required: [at, source, state]
+      properties:
+        at: { type: string, format: date-time }
+        source: { type: string, enum: [manual, automatic, refresh, upload, connect] }
+        state: { $ref: "#/components/schemas/GoogleDriveHealthState" }
+        reason: { type: string }
+    DriveMonitor:
+      type: object
+      properties:
+        connectedAt: { type: string, format: date-time }
+        firstFailureAt: { type: string, format: date-time }
+        nextCheckAt: { type: string, format: date-time }
+        history:
+          type: array
+          items: { $ref: "#/components/schemas/DriveCheckEvent" }
 
     DriveDisconnectInput:
       type: object
@@ -6419,6 +6443,8 @@ components:
           type: string
         folderName:
           type: string
+        monitor:
+          $ref: "#/components/schemas/DriveMonitor"
         health:
           $ref: "#/components/schemas/GoogleDriveHealth"
 

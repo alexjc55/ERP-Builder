@@ -54,6 +54,7 @@ test("Drive disconnect lifecycle and usage, isolated development schema", { time
     `);
     const app = express();
     app.use(express.json());
+    app.use((req, _res, next) => { Object.assign(req, {log: {warn() {}, error() {}}}); next(); });
     app.use("/api", (await import("./google-drive")).default);
     server = app.listen(0, "127.0.0.1");
     await new Promise<void>((resolve) => server!.once("listening", resolve));
@@ -150,6 +151,63 @@ test("Drive disconnect lifecycle and usage, isolated development schema", { time
       } finally {
         globalThis.fetch = originalFetch;
         sub.mock.restoreAll();
+      }
+    });
+    await t.test("Drive checks bypass cache, recover safely, bound history and never leak provider text", async sub => {
+      const { getAccessToken, getConnection } = await import('../lib/googleDrive');
+      const { pollDrive } = await import('../lib/drive-scheduler');
+      const { dueAt, nextMonitor } = await import('../lib/drive-monitor');
+      assert.equal((await request('/connection', ordinary)).status, 403);
+      const bad = await request('/check', admin, {});
+      assert.equal(bad.body.connection.health.reason, 'decryption_failed');
+      assert.equal(bad.body.connection.monitor.history[0].source, 'manual');
+      await db.update(googleDriveConnectionTable).set({ownClientSecretEnc: encryptSecret('fixture-secret')});
+      const originalFetch = globalThis.fetch;
+      let calls = 0;
+      let failure = '';
+      sub.mock.method(OAuth2Client.prototype, 'getAccessToken', async function(this: OAuth2Client) {
+        calls++;
+        if (failure) throw {response:{status:failure === 'outage' ? 503 : 400, data:{error:failure,error_description:'private-provider-text'}}};
+        this.credentials.expiry_date = Date.now() + 3600000;
+        return {token:'fixture-token'};
+      });
+      globalThis.fetch = async (url, init) => String(url).startsWith('https://www.googleapis.com/drive/')
+        ? new Response('{}') : originalFetch(url, init);
+      try {
+        const conn = (await getConnection())!;
+        await Promise.all(Array.from({length: 10}, () => getAccessToken(conn)));
+        await getAccessToken(conn);
+        assert.equal(calls, 1);
+        failure = 'invalid_grant';
+        const denied = await request('/check', admin, {});
+        assert.equal(denied.status, 502);
+        assert.equal(denied.body.connection.health.reason, failure);
+        assert.equal(denied.body.connection.monitor.nextCheckAt, undefined);
+        assert.doesNotMatch(JSON.stringify(denied.body), /private-provider-text|fixture-token|fixture-refresh|fixture-secret/);
+        await pollDrive();
+        assert.equal(calls, 2);
+        failure = 'outage';
+        assert.equal((await request('/check', admin, {})).body.connection.health.state, 'transient_error');
+        let row = (await getConnection())!;
+        for (const minutes of [1, 5, 15, 60, 1440]) {
+          assert.equal(dueAt(row)! - row.healthLastCheckedAt!.getTime(), minutes * 60000);
+          row = {...row, monitor: nextMonitor(row, 'automatic','transient_error','network_error',row.healthLastCheckedAt!)};
+        }
+        for (let i=0; i<120; i++) row.monitor = nextMonitor(row, 'manual','healthy',null,new Date());
+        assert.equal(row.monitor.history!.length, 100);
+        failure = '';
+        await db.update(googleDriveConnectionTable).set({monitor:{nextCheckAt:new Date(0).toISOString()}});
+        await Promise.all([pollDrive(),pollDrive()]);
+        const after = (await request('/connection', admin)).body;
+        assert.equal(calls, 4);
+        assert.equal(after.health.state,'healthy');
+        assert.equal(after.monitor.firstFailureAt, undefined);
+        assert.equal(after.monitor.history[0].source, 'automatic');
+        assert.equal(after.folderId, 'root');
+      } finally {
+        globalThis.fetch = originalFetch;
+        sub.mock.restoreAll();
+        await db.update(googleDriveConnectionTable).set({ ownClientSecretEnc: 'secret-sentinel' });
       }
     });
     await t.test("same-count folder reassignments invalidate the confirmation", async () => {

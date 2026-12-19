@@ -91,7 +91,7 @@ export async function disconnectDrive(folderAction: "keep" | "forget", revision:
     const [connection] = await tx.update(googleDriveConnectionTable).set({
       refreshTokenEnc: null,
       ...(folderAction === "forget" ? { accountEmail: null, folderId: null, folderName: null } : {}),
-      healthState: "unknown", healthReason: null, healthLastCheckedAt: null, healthLastSuccessAt: null,
+      monitor: {}, healthState: "unknown", healthReason: null, healthLastCheckedAt: null, healthLastSuccessAt: null,
     }).where(eq(googleDriveConnectionTable.id, 1)).returning();
     if (folderAction === "forget") await tx.delete(googleDriveFoldersTable);
     return connection;

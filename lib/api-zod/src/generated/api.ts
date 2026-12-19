@@ -13580,9 +13580,20 @@ export const GetGoogleDriveConnectionResponse = zod.object({
   "accountEmail": zod.string().optional(),
   "folderId": zod.string().optional(),
   "folderName": zod.string().optional(),
+  "monitor": zod.object({
+  "connectedAt": zod.coerce.date().optional(),
+  "firstFailureAt": zod.coerce.date().optional(),
+  "nextCheckAt": zod.coerce.date().optional(),
+  "history": zod.array(zod.object({
+  "at": zod.coerce.date(),
+  "source": zod.enum(['manual', 'automatic', 'refresh', 'upload', 'connect']),
+  "state": zod.enum(['unknown', 'healthy', 'reauth_required', 'transient_error']),
+  "reason": zod.string().optional()
+})).optional()
+}).optional(),
   "health": zod.object({
   "state": zod.enum(['unknown', 'healthy', 'reauth_required', 'transient_error']),
-  "reason": zod.enum(['oauth_refresh_rejected', 'credentials_not_configured', 'token_not_configured', 'provider_auth_rejected', 'provider_rate_limited', 'provider_unavailable', 'provider_request_rejected', 'network_error']).optional(),
+  "reason": zod.enum(['invalid_grant', 'invalid_client', 'unauthorized_client', 'admin_policy_enforced', 'decryption_failed', 'invalid_scope', 'oauth_refresh_rejected', 'credentials_not_configured', 'token_not_configured', 'provider_auth_rejected', 'provider_rate_limited', 'provider_unavailable', 'provider_request_rejected', 'network_error']).optional(),
   "lastCheckedAt": zod.coerce.date().optional(),
   "lastSuccessAt": zod.coerce.date().optional()
 })
@@ -13610,9 +13621,20 @@ export const UpdateGoogleDriveConnectionResponse = zod.object({
   "accountEmail": zod.string().optional(),
   "folderId": zod.string().optional(),
   "folderName": zod.string().optional(),
+  "monitor": zod.object({
+  "connectedAt": zod.coerce.date().optional(),
+  "firstFailureAt": zod.coerce.date().optional(),
+  "nextCheckAt": zod.coerce.date().optional(),
+  "history": zod.array(zod.object({
+  "at": zod.coerce.date(),
+  "source": zod.enum(['manual', 'automatic', 'refresh', 'upload', 'connect']),
+  "state": zod.enum(['unknown', 'healthy', 'reauth_required', 'transient_error']),
+  "reason": zod.string().optional()
+})).optional()
+}).optional(),
   "health": zod.object({
   "state": zod.enum(['unknown', 'healthy', 'reauth_required', 'transient_error']),
-  "reason": zod.enum(['oauth_refresh_rejected', 'credentials_not_configured', 'token_not_configured', 'provider_auth_rejected', 'provider_rate_limited', 'provider_unavailable', 'provider_request_rejected', 'network_error']).optional(),
+  "reason": zod.enum(['invalid_grant', 'invalid_client', 'unauthorized_client', 'admin_policy_enforced', 'decryption_failed', 'invalid_scope', 'oauth_refresh_rejected', 'credentials_not_configured', 'token_not_configured', 'provider_auth_rejected', 'provider_rate_limited', 'provider_unavailable', 'provider_request_rejected', 'network_error']).optional(),
   "lastCheckedAt": zod.coerce.date().optional(),
   "lastSuccessAt": zod.coerce.date().optional()
 })
@@ -13634,9 +13656,20 @@ export const CheckGoogleDriveConnectionResponse = zod.object({
   "accountEmail": zod.string().optional(),
   "folderId": zod.string().optional(),
   "folderName": zod.string().optional(),
+  "monitor": zod.object({
+  "connectedAt": zod.coerce.date().optional(),
+  "firstFailureAt": zod.coerce.date().optional(),
+  "nextCheckAt": zod.coerce.date().optional(),
+  "history": zod.array(zod.object({
+  "at": zod.coerce.date(),
+  "source": zod.enum(['manual', 'automatic', 'refresh', 'upload', 'connect']),
+  "state": zod.enum(['unknown', 'healthy', 'reauth_required', 'transient_error']),
+  "reason": zod.string().optional()
+})).optional()
+}).optional(),
   "health": zod.object({
   "state": zod.enum(['unknown', 'healthy', 'reauth_required', 'transient_error']),
-  "reason": zod.enum(['oauth_refresh_rejected', 'credentials_not_configured', 'token_not_configured', 'provider_auth_rejected', 'provider_rate_limited', 'provider_unavailable', 'provider_request_rejected', 'network_error']).optional(),
+  "reason": zod.enum(['invalid_grant', 'invalid_client', 'unauthorized_client', 'admin_policy_enforced', 'decryption_failed', 'invalid_scope', 'oauth_refresh_rejected', 'credentials_not_configured', 'token_not_configured', 'provider_auth_rejected', 'provider_rate_limited', 'provider_unavailable', 'provider_request_rejected', 'network_error']).optional(),
   "lastCheckedAt": zod.coerce.date().optional(),
   "lastSuccessAt": zod.coerce.date().optional()
 })
@@ -13649,7 +13682,7 @@ export const CheckGoogleDriveConnectionResponse = zod.object({
 export const GetAdminOperationalAlertsResponse = zod.object({
   "drive": zod.object({
   "state": zod.enum(['unknown', 'healthy', 'reauth_required', 'transient_error']),
-  "reason": zod.enum(['oauth_refresh_rejected', 'credentials_not_configured', 'token_not_configured', 'provider_auth_rejected', 'provider_rate_limited', 'provider_unavailable', 'provider_request_rejected', 'network_error']).optional(),
+  "reason": zod.enum(['invalid_grant', 'invalid_client', 'unauthorized_client', 'admin_policy_enforced', 'decryption_failed', 'invalid_scope', 'oauth_refresh_rejected', 'credentials_not_configured', 'token_not_configured', 'provider_auth_rejected', 'provider_rate_limited', 'provider_unavailable', 'provider_request_rejected', 'network_error']).optional(),
   "lastCheckedAt": zod.coerce.date().optional(),
   "lastSuccessAt": zod.coerce.date().optional()
 }).and(zod.object({
@@ -13695,9 +13728,20 @@ export const DisconnectGoogleDriveResponse = zod.object({
   "accountEmail": zod.string().optional(),
   "folderId": zod.string().optional(),
   "folderName": zod.string().optional(),
+  "monitor": zod.object({
+  "connectedAt": zod.coerce.date().optional(),
+  "firstFailureAt": zod.coerce.date().optional(),
+  "nextCheckAt": zod.coerce.date().optional(),
+  "history": zod.array(zod.object({
+  "at": zod.coerce.date(),
+  "source": zod.enum(['manual', 'automatic', 'refresh', 'upload', 'connect']),
+  "state": zod.enum(['unknown', 'healthy', 'reauth_required', 'transient_error']),
+  "reason": zod.string().optional()
+})).optional()
+}).optional(),
   "health": zod.object({
   "state": zod.enum(['unknown', 'healthy', 'reauth_required', 'transient_error']),
-  "reason": zod.enum(['oauth_refresh_rejected', 'credentials_not_configured', 'token_not_configured', 'provider_auth_rejected', 'provider_rate_limited', 'provider_unavailable', 'provider_request_rejected', 'network_error']).optional(),
+  "reason": zod.enum(['invalid_grant', 'invalid_client', 'unauthorized_client', 'admin_policy_enforced', 'decryption_failed', 'invalid_scope', 'oauth_refresh_rejected', 'credentials_not_configured', 'token_not_configured', 'provider_auth_rejected', 'provider_rate_limited', 'provider_unavailable', 'provider_request_rejected', 'network_error']).optional(),
   "lastCheckedAt": zod.coerce.date().optional(),
   "lastSuccessAt": zod.coerce.date().optional()
 })

@@ -1,3 +1,4 @@
+import { dueAt, nextMonitor } from '../lib/drive-monitor';
 import { unresolvedInboundDelivery } from "../lib/inbound-attention";
 import { multipleFileReferences } from "../lib/multiple-files";
 import { Router, type IRouter, type Request, type Response } from "express";
@@ -84,6 +85,12 @@ function connectionInfo(conn: GoogleDriveConnection, req: Request) {
     builtinAvailable: builtinCredsAvailable(),
     hasOwnCreds: Boolean(conn.ownClientId && conn.ownClientSecretEnc),
     redirectUri: driveRedirectUri(req),
+    monitor: {
+      connectedAt: conn.monitor.connectedAt,
+      firstFailureAt: conn.monitor.firstFailureAt,
+      nextCheckAt: dueAt(conn) != null ? new Date(dueAt(conn)!).toISOString() : undefined,
+      history: conn.monitor.history ?? [],
+    },
     health: {
       state: conn.healthState,
       ...(conn.healthReason ? { reason: conn.healthReason } : {}),
@@ -129,7 +136,7 @@ router.post("/google-drive/check", requireAuth, requireAdmin("googleDrive"), asy
     await checkDriveConnection(conn);
     res.json(connectionInfo((await getConnection())!, req));
   } catch (err) {
-    req.log.warn({ err }, "Google Drive connection check failed");
+    req.log.warn({ reason: classifyDriveFailure(err, "check").reason }, "Google Drive connection check failed");
     res.status(502).json({
       error: "Google Drive connection check failed",
       connection: connectionInfo((await getConnection())!, req),
@@ -211,7 +218,11 @@ router.put("/google-drive/connection", requireAuth, requireAdmin("googleDrive"),
 /** POST /google-drive/oauth/start — build the consent URL (admin). */
 router.post("/google-drive/oauth/start", requireAuth, requireAdmin("googleDrive"), async (req, res): Promise<void> => {
   const conn = await ensureConnectionRow();
-  const creds = resolveCreds(conn);
+  let creds;
+  try { creds = resolveCreds(conn); } catch {
+    res.status(409).json({error: 'decryption_failed'});
+    return;
+  }
   if (!creds) {
     res.status(400).json({
       error:
@@ -286,6 +297,7 @@ router.get("/google-drive/oauth/callback", async (req: Request, res: Response): 
         return "folders-unavailable" as const;
       }
       await tx.update(googleDriveConnectionTable).set({
+        monitor: nextMonitor(current, 'connect', 'healthy', null, new Date()),
         refreshTokenEnc: encryptSecret(refreshToken), accountEmail: email,
         folderId: folder.id, folderName: folder.name, healthState: "healthy",
         healthReason: null, healthLastCheckedAt: new Date(), healthLastSuccessAt: new Date(),

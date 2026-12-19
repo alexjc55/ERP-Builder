@@ -5,6 +5,15 @@ import { z } from "zod/v4";
 export type GoogleDriveKeyMode = "builtin" | "own";
 export type GoogleDriveHealthState = "unknown" | "healthy" | "reauth_required" | "transient_error";
 
+export type DriveCheckSource = "manual" | "automatic" | "refresh" | "upload" | "connect";
+export type DriveMonitorData = {
+  connectedAt?: string;
+  firstFailureAt?: string;
+  nextCheckAt?: string;
+  retryStep?: number;
+  history?: { at: string; source: DriveCheckSource; state: GoogleDriveHealthState; reason?: string }[];
+};
+
 /**
  * Single-row table holding the platform's Google Drive connection. There is at
  * most one connection (id = 1). Secrets (own client secret + refresh token) are
@@ -27,6 +36,7 @@ export const googleDriveConnectionTable = pgTable("google_drive_connection", {
   folderId: text("folder_id"),
   folderName: text("folder_name"),
   healthState: text("health_state").$type<GoogleDriveHealthState>().notNull().default("unknown"),
+  monitor: jsonb("health_monitor").$type<DriveMonitorData>().notNull().default({}),
   healthReason: text("health_reason"),
   healthLastCheckedAt: timestamp("health_last_checked_at", { withTimezone: true }),
   healthLastSuccessAt: timestamp("health_last_success_at", { withTimezone: true }),

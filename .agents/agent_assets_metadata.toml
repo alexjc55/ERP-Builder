@@ -513,3 +513,17 @@ mtime_ms = 1797495785322
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/2ad5f8bd-b2ed-4086-a87e-4816182bd2a5/68bdccac-4394-41a9-bd0f-69cefaa2a02c"
 storage_version_token = "1797495793980735"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "zIjxYr_6p3SXdQ4J1e6qS"
+uri = "file://generated-artifacts/drive-monitor-fastpanel.zip"
+type = "unspecified"
+title = "Google Drive — SQL и инструкция для FASTPANEL"
+description = "Миграция для phpPgAdmin. Выполнить до перезапуска обновлённого API. Код ERP обновляется отдельно через GitHub."
+logical_id = "153ed8ea-bb09-4efc-9392-78d88f422955"
+content_hash = "sha256:a8c4a202e07acb092b2c490339f7dd698fdabf0e899107727cc971b560752507"
+size = 2990
+mtime_ms = 1797698996067
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/153ed8ea-bb09-4efc-9392-78d88f422955/b06af66b-7bb6-425f-b160-fb58787f3384"
+storage_version_token = "1797699008292305"
+content_type = "application/octet-stream"

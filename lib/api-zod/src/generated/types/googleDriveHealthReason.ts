@@ -10,6 +10,12 @@ export type GoogleDriveHealthReason = typeof GoogleDriveHealthReason[keyof typeo
 
 
 export const GoogleDriveHealthReason = {
+  invalid_grant: 'invalid_grant',
+  invalid_client: 'invalid_client',
+  unauthorized_client: 'unauthorized_client',
+  admin_policy_enforced: 'admin_policy_enforced',
+  decryption_failed: 'decryption_failed',
+  invalid_scope: 'invalid_scope',
   oauth_refresh_rejected: 'oauth_refresh_rejected',
   credentials_not_configured: 'credentials_not_configured',
   token_not_configured: 'token_not_configured',

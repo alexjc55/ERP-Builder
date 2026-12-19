@@ -5,6 +5,7 @@
  * Production ERP Builder API
  * OpenAPI spec version: 0.1.0
  */
+import type { DriveMonitor } from './driveMonitor';
 import type { GoogleDriveConnectionInfoKeyMode } from './googleDriveConnectionInfoKeyMode';
 import type { GoogleDriveHealth } from './googleDriveHealth';
 
@@ -26,5 +27,6 @@ export interface GoogleDriveConnectionInfo {
   accountEmail?: string;
   folderId?: string;
   folderName?: string;
+  monitor?: DriveMonitor;
   health: GoogleDriveHealth;
 }

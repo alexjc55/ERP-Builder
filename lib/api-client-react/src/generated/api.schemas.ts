@@ -1241,6 +1241,12 @@ export type GoogleDriveHealthReason = typeof GoogleDriveHealthReason[keyof typeo
 
 
 export const GoogleDriveHealthReason = {
+  invalid_grant: 'invalid_grant',
+  invalid_client: 'invalid_client',
+  unauthorized_client: 'unauthorized_client',
+  admin_policy_enforced: 'admin_policy_enforced',
+  decryption_failed: 'decryption_failed',
+  invalid_scope: 'invalid_scope',
   oauth_refresh_rejected: 'oauth_refresh_rejected',
   credentials_not_configured: 'credentials_not_configured',
   token_not_configured: 'token_not_configured',
@@ -1256,6 +1262,31 @@ export interface GoogleDriveHealth {
   reason?: GoogleDriveHealthReason;
   lastCheckedAt?: string;
   lastSuccessAt?: string;
+}
+
+export type DriveCheckEventSource = typeof DriveCheckEventSource[keyof typeof DriveCheckEventSource];
+
+
+export const DriveCheckEventSource = {
+  manual: 'manual',
+  automatic: 'automatic',
+  refresh: 'refresh',
+  upload: 'upload',
+  connect: 'connect',
+} as const;
+
+export interface DriveCheckEvent {
+  at: string;
+  source: DriveCheckEventSource;
+  state: GoogleDriveHealthState;
+  reason?: string;
+}
+
+export interface DriveMonitor {
+  connectedAt?: string;
+  firstFailureAt?: string;
+  nextCheckAt?: string;
+  history?: DriveCheckEvent[];
 }
 
 export type DriveDisconnectInputFolderAction = typeof DriveDisconnectInputFolderAction[keyof typeof DriveDisconnectInputFolderAction];
@@ -1312,6 +1343,7 @@ export interface GoogleDriveConnectionInfo {
   accountEmail?: string;
   folderId?: string;
   folderName?: string;
+  monitor?: DriveMonitor;
   health: GoogleDriveHealth;
 }
 

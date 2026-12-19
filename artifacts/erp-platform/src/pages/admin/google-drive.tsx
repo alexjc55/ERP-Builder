@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import {
   useGetGoogleDriveConnection,
+  getGetGoogleDriveConnectionQueryKey,
   useUpdateGoogleDriveConnection,
   useStartGoogleDriveOauth,
   useCheckGoogleDriveConnection,
@@ -89,7 +90,7 @@ export default function GoogleDrivePage() {
   const queryClient = useQueryClient();
   const [, setLocation] = useLocation();
 
-  const { data, isLoading } = useGetGoogleDriveConnection();
+  const { data, isLoading } = useGetGoogleDriveConnection({ query: { queryKey: getGetGoogleDriveConnectionQueryKey(), refetchInterval: 30000 } });
   const conn = data as GoogleDriveConnectionInfo | undefined;
 
   const [keyMode, setKeyMode] = useState<KeyMode>("own");
@@ -102,7 +103,7 @@ export default function GoogleDrivePage() {
     if (!conn) return;
     setKeyMode(conn.keyMode);
     setClientId(conn.ownClientId ?? "");
-  }, [conn]);
+  }, [conn?.keyMode, conn?.ownClientId]);
 
   // Surface the OAuth callback result (redirected back with ?drive=...).
   useEffect(() => {
@@ -151,10 +152,11 @@ export default function GoogleDrivePage() {
         toast({ title: t("gdrive.checkHealthy", "Соединение с Google Drive работает") });
         invalidate();
       },
-      onError: () => {
+      onError: (err) => {
+        const reason = (err as { data?: { connection?: GoogleDriveConnectionInfo } }).data?.connection?.health.reason;
         toast({
           title: t("gdrive.checkFailed", "Проверка Google Drive завершилась ошибкой"),
-          description: t("gdrive.checkFailedHint", "Проверьте состояние подключения и при необходимости переподключите аккаунт."),
+          description: reason ? driveReasonLabel(reason, t) : t("gdrive.checkFailedHint", "Проверьте состояние подключения и при необходимости переподключите аккаунт."),
           variant: "destructive",
         });
         invalidate();
@@ -257,11 +259,16 @@ export default function GoogleDrivePage() {
               <Row label={t("gdrive.healthState", "Проверка")} value={driveHealthLabel(conn?.health.state, t)} />
               <Row label={t("gdrive.lastChecked", "Последняя проверка")} value={formatHealthDate(conn?.health.lastCheckedAt)} />
               <Row label={t("gdrive.lastSuccess", "Последний успех")} value={formatHealthDate(conn?.health.lastSuccessAt)} />
-              {conn?.health.reason && (
-                <Row label={t("gdrive.healthReason", "Причина")} value={driveReasonLabel(conn.health.reason, t)} />
-              )}
+              {conn?.monitor?.connectedAt && <Row label={t("gdrive.monitor.connectedAt", "Последняя авторизация")} value={formatHealthDate(conn.monitor.connectedAt)} />}
+              {conn?.monitor?.firstFailureAt && <Row label={t("gdrive.monitor.firstFailure", "Начало текущего сбоя")} value={formatHealthDate(conn.monitor.firstFailureAt)} />}
+              {configured && <Row label={t("gdrive.monitor.next", "Следующая автопроверка")} value={conn?.health.state === "reauth_required" ? t("gdrive.monitor.paused", "Нужно действие администратора") : formatHealthDate(conn?.monitor?.nextCheckAt)} />}
+              {conn?.health.reason && <div role="status" className="rounded-md bg-amber-50 p-3 text-amber-950 break-words">
+                <code dir="ltr" className="block text-xs mb-1">{conn.health.reason}</code>
+                {driveReasonLabel(conn.health.reason, t)}
+              </div>}
+              {configured && conn?.folderConfigured && <p className="text-xs text-slate-600">{t("gdrive.monitor.keep", "Для восстановления выберите прежний аккаунт. ERP проверит доступ к папкам и сохранит привязки. Отключать Диск не нужно.")}</p>}
               {configured ? (
-                <div className="flex gap-2 pt-2">
+                <div className="flex flex-wrap gap-2 pt-2">
                   <Button variant="outline" size="sm" onClick={() => checkMutation.mutate()} disabled={checkMutation.isPending}>
                     {checkMutation.isPending ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Check className="w-4 h-4 mr-1.5" />}
                     {t("gdrive.check", "Проверить соединение")}
@@ -298,6 +305,21 @@ export default function GoogleDrivePage() {
             </CardContent>
           </Card>
 
+          {configured && <Card className="border-slate-200 shadow-sm">
+            <CardHeader><CardTitle className="text-base">{t("gdrive.monitor.history", "Журнал подключения")}</CardTitle></CardHeader>
+            <CardContent className="text-sm">
+              {!conn?.monitor?.history?.length ? <p className="text-slate-500">{t("gdrive.monitor.empty", "Пока нет событий. Нажмите «Проверить соединение».")}</p> :
+                <ol className="max-h-72 overflow-y-auto divide-y" tabIndex={0}>
+                  {conn.monitor.history.map((event, index) => <li key={`${event.at}-${index}`} className="py-2 grid gap-1 sm:grid-cols-[11rem_10rem_1fr]">
+                    <time className="text-slate-500" dateTime={event.at}>{formatHealthDate(event.at)}</time>
+                    <span>{t(`gdrive.monitor.${event.source}`, sourceLabels[event.source])}</span>
+                    <div className={event.state === 'healthy' ? 'text-emerald-700' : 'text-amber-800 break-words'}>
+                      {event.reason ? <><code dir="ltr" className="text-xs">{event.reason}</code><div>{driveReasonLabel(event.reason, t)}</div></> : driveHealthLabel(event.state, t)}
+                    </div>
+                  </li>)}
+                </ol>}
+            </CardContent>
+          </Card>}
           {configured && <FolderManager t={t} />}
 
           {/* Key mode + own creds */}
@@ -634,7 +656,7 @@ function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-4 py-1 border-b border-slate-50 last:border-0">
       <span className="text-slate-500">{label}</span>
-      <span className="text-slate-700 font-medium truncate max-w-[60%]">{value}</span>
+      <span className="text-slate-700 font-medium break-words text-end max-w-[60%]">{value}</span>
     </div>
   );
 }
@@ -650,8 +672,16 @@ function driveHealthLabel(state: string | undefined, t: (key: string, fallback: 
   return t("gdrive.healthUnknown", "Не проверено");
 }
 
+const sourceLabels = {"manual": "Ручная проверка", "automatic": "Автопроверка", "refresh": "Обновление доступа", "upload": "Загрузка файла", "connect": "Авторизация"};
+
 function driveReasonLabel(reason: string, t: (key: string, fallback: string) => string): string {
   const labels: Record<string, [string, string]> = {
+    invalid_grant: ["gdrive.monitor.invalid_grant", "Google отклонил разрешение: оно могло истечь или быть отозвано. Переподключите прежний аккаунт."],
+    invalid_client: ["gdrive.monitor.invalid_client", "Google не принял данные OAuth-клиента. Проверьте Client ID и Client Secret."],
+    unauthorized_client: ["gdrive.monitor.unauthorized_client", "Этому OAuth-клиенту не разрешена операция. Проверьте тип клиента."],
+    admin_policy_enforced: ["gdrive.monitor.admin_policy_enforced", "Доступ запрещён политикой Google Workspace. Обратитесь к администратору."],
+    decryption_failed: ["gdrive.monitor.decryption_failed", "Не удалось расшифровать данные подключения. Проверьте, не менялся ли SESSION_SECRET на сервере."],
+    invalid_scope: ["gdrive.monitor.invalid_scope", "Google не принял запрошенные права доступа. Проверьте настройки приложения."],
     oauth_refresh_rejected: ["gdrive.reasonOauthRejected", "Google отклонил обновление доступа"],
     credentials_not_configured: ["gdrive.reasonCredentials", "OAuth-ключи не настроены"],
     token_not_configured: ["gdrive.reasonToken", "Подключение не завершено"],

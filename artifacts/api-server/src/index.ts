@@ -1,3 +1,4 @@
+import { startDriveScheduler } from "./lib/drive-scheduler";
 import app from "./app";
 import { logger } from "./lib/logger";
 import { startSecurityRetention } from "./lib/security-retention";
@@ -45,6 +46,7 @@ async function start(): Promise<void> {
   const recoveryTimer = setInterval(() => void recoverInboundDeliveries().catch((err) => logger.error({ err }, "Failed to poll inbound deliveries")), 15_000);
   recoveryTimer.unref();
   const stopSecurityRetention = startSecurityRetention();
+  const stopDriveScheduler = startDriveScheduler();
 
   httpServer = app.listen({ port, host }, (err) => {
     if (err) {
@@ -61,7 +63,7 @@ async function start(): Promise<void> {
       server: httpServer!,
       stopMemoryDiagnostics,
       disposeCollaboration,
-      disposeBackgroundWork: () => { clearInterval(recoveryTimer); stopSecurityRetention(); },
+      disposeBackgroundWork: () => { clearInterval(recoveryTimer); stopSecurityRetention(); stopDriveScheduler(); },
       logger,
       exit: (code) => process.exit(code),
     });
