@@ -1390,20 +1390,23 @@ async function runActions(
         break;
       }
       case "generate_document": {
+        let revisionId: number | undefined;
         try {
+          const { automationTemplateRevision } = await import("./automation-template");
+          revisionId = await automationTemplateRevision(ctx.entityId, action.revisionId);
           const { generateDocument } = await import("./document-generation");
           await generateDocument({
-            revisionId: action.revisionId,
+            revisionId,
             recordId: ctx.recordId,
             actorUserId: ctx.actorUserId,
             output: action.output,
             idempotencyKey: action.idempotencyKey ?? `automation:${ctx.automationId}:${createHash("sha256")
-              .update(JSON.stringify({ revisionId: action.revisionId, values: ctx.values, statusId: ctx.statusId }))
+              .update(JSON.stringify({ revisionId, values: ctx.values, statusId: ctx.statusId }))
               .digest("hex")}`,
           });
           ok = true;
         } catch (err) {
-          log.error({ err, revisionId: action.revisionId, recordId: ctx.recordId }, "generate_document action failed");
+          log.error({ err, revisionId, savedRevisionId: action.revisionId, recordId: ctx.recordId }, "generate_document action failed");
           ok = false;
         }
         break;

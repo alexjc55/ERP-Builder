@@ -413,6 +413,7 @@ export default function DocumentsPage(): ReactElement {
   const [selected, setSelected] = useState<DocumentTemplate | null>(null);
   const [revision, setRevision] = useState<DocumentTemplateRevision | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [savedFile, setSavedFile] = useState<File | null>(null);
   const [mapping, setMapping] = useState<Mapping>(emptyMapping);
   const [output, setOutput] = useState<Output>(defaultOutput);
   const [testRecordId, setTestRecordId] = useState("");
@@ -461,6 +462,7 @@ export default function DocumentsPage(): ReactElement {
       const config = mapping.collections[collection];
       return !!config?.relationFieldKey && tags.every((tag) => sourceComplete(config.fields[tag]));
     }) && parserErrors.length === 0;
+  const unsaved = file !== savedFile || (revision && JSON.stringify(mapping) !== JSON.stringify(revision.mappingJson));
   const selectedTestRecord = records.find((record) => String(record.id) === testRecordId);
   const filenameSections: DriveNameSection[] = typeof output.filenameTemplate === "object"
     ? output.filenameTemplate.sections
@@ -485,6 +487,7 @@ export default function DocumentsPage(): ReactElement {
   const upload = useCreateDocumentTemplateRevision({
     mutation: {
       onSuccess: (created) => {
+        setSavedFile(file);
         setRevision(created);
         setMapping(asObject(created.mappingJson) as Mapping);
         invalidate();
@@ -495,7 +498,11 @@ export default function DocumentsPage(): ReactElement {
   });
   const publish = usePublishDocumentTemplateRevision({
     mutation: {
-      onSuccess: () => { invalidate(); toast({ title: t("documents.published", "Редакция опубликована") }); },
+      onSuccess: (published, variables) => {
+        setRevision(current => current?.id === variables.id ? published : current);
+        invalidate();
+        toast({ title: t("documents.published", "Редакция опубликована") });
+      },
       onError: (e) => toast({ title: t("documents.publishError", "Не удалось опубликовать"), description: localizeDocumentError(e, t), variant: "destructive" }),
     },
   });
@@ -539,6 +546,7 @@ export default function DocumentsPage(): ReactElement {
     const latest = template.revisions[0] ?? null;
     setRevision(latest);
     setFile(null);
+    setSavedFile(null);
     setMapping(latest ? asObject(latest.mappingJson) as Mapping : emptyMapping());
     setOutput(defaultOutput());
     setTestRecordId("");
@@ -590,9 +598,9 @@ export default function DocumentsPage(): ReactElement {
         <Card><CardContent className="p-5 space-y-4">
           <div className="flex items-center gap-2"><Upload className="h-5 w-5 text-blue-600" /><h2 className="font-semibold">{t("documents.sourceDocx", "Исходный файл DOCX")}</h2></div>
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto_auto]">
-            <Input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(e) => setFile(e.target.files?.[0] ?? null)} data-testid="input-docx-revision" />
+            <Input type="file" disabled={upload.isPending || publish.isPending} accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(e) => setFile(e.target.files?.[0] ?? null)} data-testid="input-docx-revision" />
               {revision && <Button type="button" variant="outline" onClick={downloadSource} disabled={downloadingRevisionId === revision.id} data-testid="button-download-template-source"><Download className="me-2 h-4 w-4" />{t("documents.downloadSource", "Скачать исходный шаблон")}</Button>}
-              <Button onClick={saveDraft} disabled={!module?.isEnabled || !file || upload.isPending} data-testid="button-save-draft"><Save className="me-2 h-4 w-4" />{revision ? t("documents.saveNewRevision", "Сохранить новую черновую редакцию") : t("documents.uploadAnalyze", "Загрузить и проанализировать")}</Button>
+              <Button onClick={saveDraft} disabled={!module?.isEnabled || !file || upload.isPending || publish.isPending} data-testid="button-save-draft"><Save className="me-2 h-4 w-4" />{revision ? t("documents.saveNewRevision", "Сохранить новую черновую редакцию") : t("documents.uploadAnalyze", "Загрузить и проанализировать")}</Button>
           </div>
           <p className="text-xs text-slate-500">{file?.name ?? revision?.templateName ?? t("documents.noFile", "Выберите файл .docx. Теги будут найдены после загрузки.")}</p>
           {revision && <p className="text-xs text-slate-500">{t("documents.downloadEditHint", "Скачайте текущий исходник, внесите изменения в Word и загрузите его обратно как новую редакцию. Текущие сопоставления останутся в форме для обновления.")}</p>}
@@ -639,7 +647,8 @@ export default function DocumentsPage(): ReactElement {
                  <div className="min-w-[240px] flex-1 space-y-1.5"><Label>{t("documents.testRecord", "Тестовая запись")}</Label><Select value={testRecordId} onValueChange={(value) => { preview.reset(); setTestRecordId(value); }}><SelectTrigger data-testid="select-test-record"><SelectValue placeholder={t("documents.chooseRecord", "Выберите запись")} /></SelectTrigger><SelectContent>{records.map((record) => <SelectItem key={record.id} value={String(record.id)}>#{record.id} · {Object.values(record.valuesJson).filter((v) => typeof v === "string" || typeof v === "number").slice(0, 2).join(" · ")}</SelectItem>)}</SelectContent></Select></div>
                  <Button variant="outline" disabled={!module?.isEnabled || !testRecordId || !complete || preview.isPending} onClick={() => preview.mutate({ id: revision.id, data: { recordId: Number(testRecordId), mapping } })} data-testid="button-preview-document-collections"><RefreshCw className={`me-2 h-4 w-4 ${preview.isPending ? "animate-spin" : ""}`} />{t("documents.previewLinkedRows", "Показать связанные строки")}</Button>
                 <Button variant="outline" disabled={!module?.isEnabled || !testRecordId || !output.targetFileFieldKey || !hasFilenameTemplate || !requestFilenameTemplate || (output.destination === "local" ? !output.localFolderId : !output.driveFolderId) || test.isPending} onClick={() => requestFilenameTemplate && test.mutate({ id: revision.id, data: { recordId: Number(testRecordId), output: output.destination === "local" ? { outputFormat: output.outputFormat, destination: "local", localFolderId: output.localFolderId!, targetFileFieldKey: output.targetFileFieldKey, filenameTemplate: requestFilenameTemplate, overwrite: output.overwrite } : { outputFormat: output.outputFormat, destination: "gdrive", driveFolderId: output.driveFolderId!, targetFileFieldKey: output.targetFileFieldKey, filenameTemplate: requestFilenameTemplate, overwrite: output.overwrite } } })} data-testid="button-test-document"><Download className="me-2 h-4 w-4" />{t("documents.generateTest", "Создать тестовый документ")}</Button>
-                <Button disabled={!module?.isEnabled || !complete || publish.isPending || revision.state !== "draft"} onClick={() => publish.mutate({ id: revision.id })} data-testid="button-publish-revision"><Send className="me-2 h-4 w-4" />{t("documents.publish", "Опубликовать")}</Button>
+                {unsaved && <p className="text-xs text-amber-700">{t("documents.saveFirst", "Перед публикацией сохраните файл и сопоставления как новую черновую версию.")}</p>}
+                <Button disabled={!module?.isEnabled || !complete || !!unsaved || upload.isPending || publish.isPending || revision.state !== "draft"} onClick={() => publish.mutate({ id: revision.id })} data-testid="button-publish-revision"><Send className="me-2 h-4 w-4" />{t("documents.publish", "Опубликовать")}</Button>
               </div>
               {!complete && <p className="flex items-center gap-2 text-xs text-amber-700"><AlertCircle className="h-4 w-4" />{t("documents.publishIncomplete", "Публикация станет доступна после сопоставления всех тегов, устранения ошибок разбора и сохранения настроенного DOCX как корректного черновика.")}</p>}
             </CardContent></Card>

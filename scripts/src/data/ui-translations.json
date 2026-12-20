@@ -13506,6 +13506,18 @@
     "he": "בחר תבנית מסמך שפורסמה"
   },
   {
+    "key": "auto.latestPublishedTemplate",
+    "ru": "При каждом запуске используется последняя опубликованная версия шаблона. Черновики не используются.",
+    "en": "Each run uses the latest published template version. Drafts are ignored.",
+    "he": "בכל הפעלה נעשה שימוש בגרסה האחרונה שפורסמה. טיוטות אינן בשימוש."
+  },
+  {
+    "key": "documents.saveFirst",
+    "ru": "Перед публикацией сохраните файл и сопоставления как новую черновую версию.",
+    "en": "Save the file and mappings as a new draft before publishing.",
+    "he": "לפני הפרסום יש לשמור את הקובץ והמיפויים כטיוטה חדשה."
+  },
+  {
     "key": "auto.documentTemplate",
     "ru": "Опубликованный шаблон",
     "en": "Published template",

@@ -1926,13 +1926,11 @@ function ActionCard({
       },
     },
   );
-  const publishedDocumentRevisions = documentTemplates
-    .filter((template) => !template.isArchived)
-    .flatMap((template) =>
-      template.revisions
-        .filter((revision) => revision.state === "published")
-        .map((revision) => ({ template, revision })),
-    );
+  // Revisions arrive newest first. An older action still selects the same template.
+  const publishedTemplates = documentTemplates.filter(template =>
+    !template.isArchived && template.revisions.some(r => r.state === "published"));
+  const chosenTemplate = publishedTemplates.find(template => template.revisions.some(r =>
+    r.state === "published" && String(r.id) === draft.revisionId));
   const { data: driveFolders = [] } = useListGoogleDriveFolders({
     query: { enabled: draft.type === "generate_document", retry: false, queryKey: getListGoogleDriveFoldersQueryKey() },
   });
@@ -2265,19 +2263,24 @@ function ActionCard({
         <div className="space-y-3 ps-7">
           <div className="space-y-1.5">
             <Label className="text-xs text-slate-500">{t("auto.documentTemplate", "Published template")}</Label>
-            <Select value={draft.revisionId} onValueChange={(revisionId) => onChange({ revisionId })}>
+            <Select value={chosenTemplate ? String(chosenTemplate.id) : ""} onValueChange={(value) => {
+              const latest = publishedTemplates.find(template => String(template.id) === value)
+                ?.revisions.find(r => r.state === "published");
+              if (latest) onChange({ revisionId: String(latest.id) });
+            }}>
               <SelectTrigger data-testid={`select-document-revision-${index}`}>
                 <SelectValue placeholder={t("auto.chooseDocumentTemplate", "Choose a published template")} />
               </SelectTrigger>
               <SelectContent>
-                {publishedDocumentRevisions.map(({ template, revision }) => (
-                  <SelectItem key={revision.id} value={String(revision.id)}>
-                    {template.name} · v{revision.revision}
+                {publishedTemplates.map(template => (
+                  <SelectItem key={template.id} value={String(template.id)}>
+                    {template.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            {publishedDocumentRevisions.length === 0 && (
+            <p className="text-xs text-slate-500">{t("auto.latestPublishedTemplate", "При каждом запуске используется последняя опубликованная версия шаблона. Черновики не используются.")}</p>
+            {publishedTemplates.length === 0 && (
               <p className="text-xs text-amber-700">
                 {t("auto.noPublishedDocuments", "This entity has no published document templates. Create and publish one in Modules → Documents.")}
               </p>

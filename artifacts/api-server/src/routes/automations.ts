@@ -385,11 +385,11 @@ async function validateSpec(
     }
     if (a.type === "generate_document") {
       const [revision] = await db
-        .select({ state: documentTemplateRevisionsTable.state, entityId: documentTemplatesTable.entityId })
+        .select({ state: documentTemplateRevisionsTable.state, archived: documentTemplatesTable.isArchived, entityId: documentTemplatesTable.entityId })
         .from(documentTemplateRevisionsTable)
         .innerJoin(documentTemplatesTable, eq(documentTemplatesTable.id, documentTemplateRevisionsTable.templateId))
         .where(eq(documentTemplateRevisionsTable.id, a.revisionId));
-      if (!revision || revision.state !== "published") return "generate_document requires a published revision";
+      if (!revision || revision.archived || revision.state !== "published") return "generate_document requires a published revision";
       if (revision.entityId !== entityId) return "generate_document revision must belong to the automation entity";
       const outputError = await validateDocumentOutput(entityId, a.output);
       if (outputError) return outputError;

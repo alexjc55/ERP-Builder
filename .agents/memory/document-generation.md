@@ -73,3 +73,9 @@ Document display formatting must be explicit and scoped to output markers; raw f
 **Why:** Existing templates may rely on raw codes and IDs, while customer-facing offers require labels, Hebrew units and a local calendar date. Reference offers can have different payment terms and VAT than the source design.
 
 **How to apply:** Use the template as the terms source, the example for row layout, and the stored offer VAT for calculations. Resolve linked display text through the same permission-aware projection as formula inputs.
+
+Automations follow the latest published revision of the selected template, including previously configured actions. Never fall back to an older version when the newest fails.
+
+**Why:** The user explicitly rejected manual version changes in automations because missed updates would produce incorrect documents.
+
+**How to apply:** Resolve at action start, then use that immutable revision throughout generation, deduplication and history. Never redirect an authorized interactive test to a different revision.
