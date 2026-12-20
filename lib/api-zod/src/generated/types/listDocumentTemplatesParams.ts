@@ -7,5 +7,8 @@
  */
 
 export type ListDocumentTemplatesParams = {
-entityId: number;
+/**
+ * @minimum 1
+ */
+entityId?: number;
 };

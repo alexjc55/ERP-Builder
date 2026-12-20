@@ -372,16 +372,20 @@ router.get("/document-templates", requireAuth, requireAdmin("documentGeneration"
     res.status(400).json({ error: parsed.error.message });
     return;
   }
+  res.json(await listTemplatesByEntity(parsed.data.entityId));
+});
+
+export async function listTemplatesByEntity(entityId?: number) {
   const templates = await db.select().from(documentTemplatesTable)
-    .where(eq(documentTemplatesTable.entityId, parsed.data.entityId))
+    .where(entityId == null ? undefined : eq(documentTemplatesTable.entityId, entityId))
     .orderBy(asc(documentTemplatesTable.name), asc(documentTemplatesTable.id));
   const revisions = templates.length
     ? await db.select().from(documentTemplateRevisionsTable)
         .where(inArray(documentTemplateRevisionsTable.templateId, templates.map((t) => t.id)))
         .orderBy(desc(documentTemplateRevisionsTable.revision))
     : [];
-  res.json(templates.map((template) => ({ ...template, revisions: revisions.filter((r) => r.templateId === template.id) })));
-});
+  return templates.map((template) => ({ ...template, revisions: revisions.filter((r) => r.templateId === template.id) }));
+}
 
 router.get("/document-generation-runs", requireAuth, requireAdmin("documentGeneration"), async (req, res): Promise<void> => {
   const parsed = ListDocumentGenerationRunsQueryParams.safeParse(req.query);

@@ -6866,7 +6866,10 @@ export const ListDocumentGenerationRunsStatus = {
 } as const;
 
 export type ListDocumentTemplatesParams = {
-entityId: number;
+/**
+ * @minimum 1
+ */
+entityId?: number;
 };
 
 export type ListInboundIntegrationErrorsParams = {

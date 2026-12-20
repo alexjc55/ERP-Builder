@@ -508,7 +508,7 @@ paths:
       operationId: listDocumentTemplates
       tags: [documentGeneration]
       parameters:
-        - { name: entityId, in: query, required: true, schema: { type: integer } }
+        - { name: entityId, in: query, required: false, schema: { type: integer, minimum: 1 } }
       responses:
         "200":
           description: Templates and immutable revisions

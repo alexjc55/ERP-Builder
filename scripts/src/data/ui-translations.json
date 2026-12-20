@@ -13008,6 +13008,24 @@
     "he": "בארכיון"
   },
   {
+    "key": "documents.allEntities",
+    "ru": "Все сущности",
+    "en": "All entities",
+    "he": "כל הישויות"
+  },
+  {
+    "key": "documents.emptyAll",
+    "ru": "Нет шаблонов для отображения",
+    "en": "No templates to display",
+    "he": "אין תבניות להצגה"
+  },
+  {
+    "key": "documents.retryList",
+    "ru": "Не удалось загрузить шаблоны. Повторить",
+    "en": "Could not load templates. Retry",
+    "he": "טעינת התבניות נכשלה. ניסיון נוסף"
+  },
+  {
     "key": "documents.noRevisions",
     "ru": "Нет версий",
     "en": "No revisions",

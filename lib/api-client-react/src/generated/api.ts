@@ -2917,7 +2917,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getResolveDocumentGenerationOrphanMutationOptions(options));
     }
 
-export const getListDocumentTemplatesUrl = (params: ListDocumentTemplatesParams,) => {
+export const getListDocumentTemplatesUrl = (params?: ListDocumentTemplatesParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
@@ -2932,7 +2932,7 @@ export const getListDocumentTemplatesUrl = (params: ListDocumentTemplatesParams,
   return stringifiedParams.length > 0 ? `/api/document-templates?${stringifiedParams}` : `/api/document-templates`
 }
 
-export const listDocumentTemplates = async (params: ListDocumentTemplatesParams, options?: RequestInit): Promise<DocumentTemplate[]> => {
+export const listDocumentTemplates = async (params?: ListDocumentTemplatesParams, options?: RequestInit): Promise<DocumentTemplate[]> => {
 
   return customFetch<DocumentTemplate[]>(getListDocumentTemplatesUrl(params),
   {
@@ -2954,7 +2954,7 @@ export const getListDocumentTemplatesQueryKey = (params?: ListDocumentTemplatesP
     }
 
 
-export const getListDocumentTemplatesQueryOptions = <TData = Awaited<ReturnType<typeof listDocumentTemplates>>, TError = ErrorType<unknown>>(params: ListDocumentTemplatesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDocumentTemplates>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListDocumentTemplatesQueryOptions = <TData = Awaited<ReturnType<typeof listDocumentTemplates>>, TError = ErrorType<unknown>>(params?: ListDocumentTemplatesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDocumentTemplates>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -2978,7 +2978,7 @@ export type ListDocumentTemplatesQueryError = ErrorType<unknown>
 
 
 export function useListDocumentTemplates<TData = Awaited<ReturnType<typeof listDocumentTemplates>>, TError = ErrorType<unknown>>(
- params: ListDocumentTemplatesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDocumentTemplates>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+ params?: ListDocumentTemplatesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDocumentTemplates>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 

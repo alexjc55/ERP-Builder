@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getListDocumentTemplatesQueryKey,
@@ -17,6 +17,7 @@ import {
   useListEntityFields,
   useListPageFields,
   useListPages,
+  getListEntityRecordsQueryKey,
   useListEntityRecords,
   useListGoogleDriveFolders,
   useListDocumentGenerationRuns,
@@ -404,7 +405,8 @@ export default function DocumentsPage(): ReactElement {
   const { data: entitiesRaw = [] } = useListEntities();
   const { data: pages = [] } = useListPages();
   const entities = [...entitiesRaw].filter((e) => e.isActive).sort((a, b) => a.sortOrder - b.sortOrder);
-  const [entityId, setEntityId] = useState(0);
+  const [filterEntityId, setFilterEntityId] = useState(0);
+  const [createEntityId, setCreateEntityId] = useState(0);
   const [showArchived, setShowArchived] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
@@ -418,17 +420,24 @@ export default function DocumentsPage(): ReactElement {
   const [historyStatus, setHistoryStatus] = useState<"" | "running" | "success" | "error">("");
   const [orphanRecovery, setOrphanRecovery] = useState<OrphanRecoveryRequest | null>(null);
 
-  useEffect(() => {
-    if (!entityId && entities.length) setEntityId(entities[0].id);
-  }, [entities, entityId]);
-  const { data: templates = [], isLoading } = useListDocumentTemplates(
-    { entityId },
-    { query: { enabled: entityId > 0, queryKey: getListDocumentTemplatesQueryKey({ entityId }) } },
+  const entityId = selected?.entityId ?? 0;
+  const filter = filterEntityId ? {entityId: filterEntityId} : undefined;
+  const { data: templates = [], isLoading, isError, refetch } = useListDocumentTemplates(
+    filter, { query: { queryKey: getListDocumentTemplatesQueryKey(filter) } },
   );
+  const entityName = (id: number) => {
+    const entity = entitiesRaw.find(e => e.id === id);
+    return entity ? ml(entity.nameJson) || entity.entityKey : `#${id}`;
+  };
+  const entityOptions = entities.map((entity: Entity) => (
+    <SelectItem key={entity.id} value={String(entity.id)}>{entityName(entity.id)}</SelectItem>
+  ));
   const { data: fieldsRaw = [] } = useListEntityFields(entityId, {
     query: { enabled: entityId > 0, queryKey: getListEntityFieldsQueryKey(entityId) },
   });
-  const { data: records = [] } = useListEntityRecords(entityId);
+  const { data: records = [] } = useListEntityRecords(entityId, {
+    query: { enabled: entityId > 0, queryKey: getListEntityRecordsQueryKey(entityId) },
+  });
   const { data: driveFolders = [] } = useListGoogleDriveFolders({
     query: { retry: false, queryKey: getListGoogleDriveFoldersQueryKey() },
   });
@@ -463,7 +472,7 @@ export default function DocumentsPage(): ReactElement {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["/api/document-templates"] });
   const create = useCreateDocumentTemplate({
     mutation: {
-      onSuccess: (created) => { setCreateOpen(false); setName(""); setSelected(created); invalidate(); },
+      onSuccess: (created) => { setCreateOpen(false); setName(""); openTemplate(created); invalidate(); },
       onError: (e) => toast({ title: t("documents.createError", "Не удалось создать шаблон"), description: localizeDocumentError(e, t), variant: "destructive" }),
     },
   });
@@ -682,29 +691,45 @@ export default function DocumentsPage(): ReactElement {
     <div className="p-4 md:p-6 space-y-6" data-testid="documents-page">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div><h1 className="text-2xl font-bold text-slate-800">{t("documents.title", "Документы")}</h1><p className="mt-1 text-sm text-slate-500">{t("documents.subtitle", "Версионные шаблоны DOCX и надёжное создание документов по записям")}</p></div>
-         <Button onClick={() => setCreateOpen(true)} disabled={!module?.isEnabled || !entityId} data-testid="button-create-template"><Plus className="me-2 h-4 w-4" />{t("documents.newTemplate", "Новый шаблон")}</Button>
+         <Button onClick={() => {setCreateEntityId(filterEntityId); setCreateOpen(true);}} disabled={!module?.isEnabled || !entities.length} data-testid="button-create-template"><Plus className="me-2 h-4 w-4" />{t("documents.newTemplate", "Новый шаблон")}</Button>
       </div>
        {!module?.isEnabled && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{t("documents.moduleDisabledReadOnly", "Создание документов отключено. История доступна, но изменение и создание документов запрещены.")}</p>}
        <div className="flex flex-wrap items-center gap-4">
-        <Select value={entityId ? String(entityId) : ""} onValueChange={(value) => setEntityId(Number(value))}><SelectTrigger className="w-72" data-testid="select-template-entity"><SelectValue placeholder={t("documents.chooseEntity", "Выберите сущность")} /></SelectTrigger><SelectContent>{entities.map((entity: Entity) => <SelectItem key={entity.id} value={String(entity.id)}>{ml(entity.nameJson) || entity.entityKey}</SelectItem>)}</SelectContent></Select>
+        <Select value={String(filterEntityId)} onValueChange={value => setFilterEntityId(Number(value))}>
+          <SelectTrigger className="w-72 max-w-full" aria-label={t("documents.chooseEntity", "Выберите сущность")} data-testid="select-template-entity"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="0">{t("documents.allEntities", "Все сущности")}</SelectItem>
+            {entityOptions}
+          </SelectContent>
+        </Select>
         <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-600"><Checkbox checked={showArchived} onCheckedChange={(v) => setShowArchived(v === true)} data-testid="checkbox-show-archived" />{t("documents.showArchived", "Показывать архивные")}</label>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        {isLoading ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-40" />) : visibleTemplates.length === 0 ? (
-          <Card className="lg:col-span-2 border-dashed"><CardContent className="py-14 text-center"><FileText className="mx-auto mb-3 h-10 w-10 text-slate-300" /><p className="font-medium text-slate-600">{t("documents.empty", "Для этой сущности нет шаблонов")}</p><p className="text-sm text-slate-400">{t("documents.emptyHint", "Создайте шаблон, затем загрузите DOCX с тегами.")}</p></CardContent></Card>
+        {isLoading ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-40" />) : isError ? (
+          <Button variant="outline" onClick={() => void refetch()}>{t("documents.retryList", "Не удалось загрузить шаблоны. Повторить")}</Button>
+        ) : visibleTemplates.length === 0 ? (
+          <Card className="lg:col-span-2 border-dashed"><CardContent className="py-14 text-center"><FileText className="mx-auto mb-3 h-10 w-10 text-slate-300" /><p className="font-medium text-slate-600">{filterEntityId ? t("documents.empty", "Для этой сущности нет шаблонов") : t("documents.emptyAll", "Нет шаблонов для отображения")}</p><p className="text-sm text-slate-400">{t("documents.emptyHint", "Создайте шаблон, затем загрузите DOCX с тегами.")}</p></CardContent></Card>
         ) : visibleTemplates.map((template) => {
           const latest = template.revisions[0];
           const publishedRevision = template.revisions.find((r) => r.state === "published");
           return (
             <Card key={template.id} className="transition-shadow hover:shadow-md" data-testid={`card-template-${template.id}`}><CardContent className="p-5 space-y-4">
-              <div className="flex items-start gap-3"><div className="rounded-lg bg-blue-50 p-2 text-blue-600"><FileText className="h-5 w-5" /></div><div className="min-w-0 flex-1"><button className="truncate text-start font-semibold text-slate-800 hover:text-blue-700" onClick={() => openTemplate(template)} data-testid={`button-open-template-${template.id}`}>{template.name}</button><p className="text-xs text-slate-500">{template.revisions.length} {t("documents.revisions", "редакций")}</p></div>{template.isArchived && <Badge variant="secondary">{t("documents.archived", "В архиве")}</Badge>}</div>
+              <div className="flex items-start gap-3"><div className="rounded-lg bg-blue-50 p-2 text-blue-600"><FileText className="h-5 w-5" /></div><div className="min-w-0 flex-1"><button className="max-w-full truncate text-start font-semibold text-slate-800 hover:text-blue-700" onClick={() => openTemplate(template)} data-testid={`button-open-template-${template.id}`}>{template.name}</button><p className="text-xs text-slate-500"><bdi>{entityName(template.entityId)}</bdi> · {template.revisions.length} {t("documents.revisions", "редакций")}</p></div>{template.isArchived && <Badge variant="secondary">{t("documents.archived", "В архиве")}</Badge>}</div>
               <div className="flex flex-wrap gap-2">{latest ? <Badge variant="outline">v{latest.revision} · {latest.state === "published" ? t("documents.revisionState.published", "Опубликовано") : latest.state === "draft" ? t("documents.revisionState.draft", "Черновик") : t("documents.revisionState.unknown", "Неизвестное состояние")}</Badge> : <Badge variant="outline">{t("documents.noRevisions", "Нет редакций")}</Badge>}{publishedRevision && <Badge className="bg-emerald-100 text-emerald-700"><CheckCircle2 className="me-1 h-3 w-3" />{t("documents.readyAutomation", "Готово к автоматизации")}</Badge>}</div>
                <div className="flex justify-between"><Button variant="ghost" size="sm" disabled={!module?.isEnabled} onClick={() => update.mutate({ id: template.id, data: { isArchived: !template.isArchived } })} data-testid={`button-archive-template-${template.id}`}><Archive className="me-2 h-4 w-4" />{template.isArchived ? t("documents.restore", "Восстановить") : t("documents.archive", "Архивировать")}</Button><Button size="sm" onClick={() => openTemplate(template)} data-testid={`button-manage-template-${template.id}`}>{t("documents.manage", "Управление")}</Button></div>
             </CardContent></Card>
           );
         })}
       </div>
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}><DialogContent><DialogHeader><DialogTitle>{t("documents.createTitle", "Создать шаблон документа")}</DialogTitle><DialogDescription>{t("documents.createDesc", "Шаблон привязан к выбранной сущности.")}</DialogDescription></DialogHeader><div className="space-y-2"><Label>{t("documents.templateName", "Название шаблона")}</Label><Input value={name} maxLength={200} onChange={(e) => setName(e.target.value)} data-testid="input-template-name" /></div><DialogFooter><Button variant="outline" onClick={() => setCreateOpen(false)}>{t("common.cancel", "Отмена")}</Button><Button disabled={!module?.isEnabled || !name.trim() || create.isPending} onClick={() => create.mutate({ data: { entityId, name: name.trim() } })} data-testid="button-confirm-create-template">{t("common.create", "Создать")}</Button></DialogFooter></DialogContent></Dialog>
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}><DialogContent><DialogHeader><DialogTitle>{t("documents.createTitle", "Создать шаблон документа")}</DialogTitle><DialogDescription>{t("documents.createDesc", "Шаблон привязан к выбранной сущности.")}</DialogDescription></DialogHeader>
+        <div className="space-y-2">
+          <Label htmlFor="create-template-entity">{t("documents.chooseEntity", "Выберите сущность")}</Label>
+          <Select value={createEntityId ? String(createEntityId) : ""} onValueChange={value => setCreateEntityId(Number(value))}>
+            <SelectTrigger id="create-template-entity" data-testid="select-create-template-entity"><SelectValue placeholder={t("documents.chooseEntity", "Выберите сущность")} /></SelectTrigger>
+            <SelectContent>{entityOptions}</SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2"><Label>{t("documents.templateName", "Название шаблона")}</Label><Input value={name} maxLength={200} onChange={(e) => setName(e.target.value)} data-testid="input-template-name" /></div><DialogFooter><Button variant="outline" onClick={() => setCreateOpen(false)}>{t("common.cancel", "Отмена")}</Button><Button disabled={!module?.isEnabled || !createEntityId || !name.trim() || create.isPending} onClick={() => create.mutate({ data: { entityId: createEntityId, name: name.trim() } })} data-testid="button-confirm-create-template">{t("common.create", "Создать")}</Button></DialogFooter></DialogContent></Dialog>
     </div>
   );
 }

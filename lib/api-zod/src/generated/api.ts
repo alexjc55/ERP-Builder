@@ -1026,8 +1026,11 @@ export const ResolveDocumentGenerationOrphanResponse = zod.object({
 })
 
 
+
+
+
 export const ListDocumentTemplatesQueryParams = zod.object({
-  "entityId": zod.coerce.number()
+  "entityId": zod.coerce.number().min(1).optional()
 })
 
 
