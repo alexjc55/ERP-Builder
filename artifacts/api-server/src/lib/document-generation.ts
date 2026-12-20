@@ -1,3 +1,4 @@
+import {formatDocumentRows} from "./document-display";
 import { access, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { constants as fsConstants } from "node:fs";
 import { tmpdir } from "node:os";
@@ -213,7 +214,7 @@ async function materializeRows(entityId: number, rows: typeof entityRecordsTable
       entityFields: fields, pageFields, hiddenEntity: new Set(), hiddenPage: new Set(), linkedInputs: linked, formulaOptions,
     }));
   }
-  return { entityValues, pages };
+  return { entityValues, pages, fields, timeZone: formulaOptions.timeZone };
 }
 
 export function collectionMatches(
@@ -268,6 +269,8 @@ export async function buildRenderData(
     values[placeholder] = mappedValue(source, recordValues, statusName, record.id, record.createdAt, recordPages);
   }
 
+  const permissions = visibility?.formulaPermissions ?? systemFormulaPermissions;
+  await formatDocumentRows(entityId, materialized.fields, mapping.scalars, [{id:recordId,out:values}], permissions, materialized.timeZone);
   const collections: Record<string, Record<string, unknown>[]> = {};
   const relationFields = await db.select().from(entityFieldsTable)
     .where(and(eq(entityFieldsTable.entityId, entityId), eq(entityFieldsTable.isActive, true)));
@@ -303,7 +306,7 @@ export async function buildRenderData(
     const statusById = new Map(statuses.map((s) => [s.id, label(s.name)]));
     const linkedEntityId = sourceSide ? relation.targetEntityId : relation.sourceEntityId;
     const materializedLinked = await materializeRows(linkedEntityId, linked, mapping, visibility);
-    type ResolvedCollectionRow = { out: Record<string, unknown>; sortValues: Record<string, unknown> };
+    type ResolvedCollectionRow = { id:number; out: Record<string, unknown>; sortValues: Record<string, unknown> };
     const rows = linked.map<ResolvedCollectionRow | null>((row) => {
       const rv = materializedLinked.entityValues.get(row.id) ?? {};
       const rowPages = new Map([...materializedLinked.pages].map(([pageId, records]) => [pageId, records.get(row.id) ?? {}]));
@@ -313,8 +316,9 @@ export async function buildRenderData(
       for (const [key, source] of Object.entries(config.fields)) {
         out[key] = mappedValue(source, rv, row.statusId == null ? "" : statusById.get(row.statusId) ?? "", row.id, row.createdAt, rowPages);
       }
-      return { out, sortValues: { ...rv, __status__: linkedStatus } };
+      return { id:row.id, out, sortValues: { ...rv, __status__: linkedStatus } };
     }).filter((row): row is ResolvedCollectionRow => row !== null);
+    await formatDocumentRows(linkedEntityId, materializedLinked.fields, config.fields, rows, permissions, materializedLinked.timeZone);
     rows.sort((a, b) => compareCollectionValues(a.sortValues, b.sortValues, config.sort));
     collections[placeholder] = rows.map((row) => row.out);
   }

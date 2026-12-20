@@ -441,7 +441,7 @@ export default function DocumentsPage(): ReactElement {
   });
   const fields = [...fieldsRaw].filter((f) => f.isActive).sort((a, b) => a.sortOrder - b.sortOrder);
   const relationFields = fields.filter((f) => f.fieldType === "relation" || f.fieldType === "lookup");
-  const fileFields = fields.filter((f) => f.fieldType === "file");
+  const fileFields = fields.filter((f) => f.fieldType === "file" || f.fieldType === "files");
   const manifest = asObject(revision?.manifestJson) as Manifest;
   const scalarTags = Array.isArray(manifest.scalars) ? manifest.scalars : [];
   const collections = manifest.collections && typeof manifest.collections === "object" ? manifest.collections : {};

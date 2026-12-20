@@ -291,3 +291,13 @@ test("source template download is admin-gated and serves stored bytes as an atta
   assert.match(route, /Cache-Control", "private, no-store"/);
   assert.doesNotMatch(route, /res\.(?:redirect|sendFile)\(/);
 });
+
+test('opt-in DOCX display tags format the local calendar, VAT and Hebrew units without changing raw values',async()=>{
+  const {formatDocumentRows}=await import('./document-display');
+  const {systemFormulaPermissions}=await import('./formula-runtime');
+  const fields = [{fieldKey:'unit',fieldType:'select',optionsJson:[{value:'lm',labelJson:{he:'מ״א'}}]}, {fieldKey:'tax',fieldType:'number'}] as Parameters<typeof formatDocumentRows>[1];
+  const mapping=documentMappingSchema.parse({scalars:{date__dmy:{source:'system',key:'generated_at'},tax__fixed2:{source:'field',fieldKey:'tax'},unit__he:{source:'field',fieldKey:'unit'},unit:{source:'field',fieldKey:'unit'}}});
+  const out={date__dmy:'2025-01-01T23:00:00Z',tax__fixed2:17,unit__he:'lm',unit:'lm'};
+  await formatDocumentRows(1,fields,mapping.scalars,[{id:1,out}],systemFormulaPermissions,'Asia/Jerusalem');
+  assert.deepEqual(out,{date__dmy:'02.01.2025',tax__fixed2:'17.00',unit__he:'מ״א',unit:'lm'});
+});

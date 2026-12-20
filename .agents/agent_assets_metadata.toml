@@ -541,3 +541,31 @@ mtime_ms = 1797745830402
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/ac539456-7dfe-4c4a-bd22-fc3bd91d60f7/2c6382fb-7ea7-48ea-868a-2584f746a728"
 storage_version_token = "1797745850248175"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "dtVtaZPjU_sq_sewM4Bg1"
+uri = "file://generated-artifacts/KP-7244-preview.docx"
+type = "word_document"
+title = "Пример КП №7244 — проверка шаблона"
+description = "Пять позиций и суммы из примера, НДС 17%. Условия оплаты из приложенного шаблона КП."
+logical_id = "3396e197-bf09-4796-8891-350935fa6d84"
+content_hash = "sha256:16fa77442a59d0fbd4265b61659cb53ef9d974891d91d41de2731da6298ed1b4"
+size = 23006
+mtime_ms = 1797785052603
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/3396e197-bf09-4796-8891-350935fa6d84/641a544c-58eb-46b1-8c81-17dec0fdf730"
+storage_version_token = "1797785092488985"
+content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+[[outputs]]
+id = "zfotAFB6ODza2eX-zYyib"
+uri = "file://generated-artifacts/KP.docx"
+type = "word_document"
+title = "KP.docx — шаблон для ERP"
+description = "Исходный DOCX с переменными ERP и повторяемой строкой товаров."
+logical_id = "92b6f293-0b5b-414c-8e5d-f028a33f6fe2"
+content_hash = "sha256:7376d37992b50007f1b256af9985d14338be02219d22d3f21e9c8549c8e7ae1b"
+size = 22438
+mtime_ms = 1797785052603
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/92b6f293-0b5b-414c-8e5d-f028a33f6fe2/8980489b-b2d3-43c4-8978-8b766e32a30a"
+storage_version_token = "1797785093956797"
+content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"

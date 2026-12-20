@@ -68,3 +68,8 @@ The advisory-lock regression test must force an opposite-order interleaving with
 **Why:** A superficially concurrent test still passes if the first transaction already owns both locks. Releasing A before B makes an unsorted pair of writers hold opposite locks and fail, while canonical ordering serializes both on A.
 
 **How to apply:** Start reversed-order writers while A and B are blocked, release A, observe one writer holding A while waiting, then release B and require both transactions to finish within a bounded timeout.
+Document display formatting must be explicit and scoped to output markers; raw field inputs for formulas, filtering, filenames and sorting must stay unchanged.
+
+**Why:** Existing templates may rely on raw codes and IDs, while customer-facing offers require labels, Hebrew units and a local calendar date. Reference offers can have different payment terms and VAT than the source design.
+
+**How to apply:** Use the template as the terms source, the example for row layout, and the stored offer VAT for calculations. Resolve linked display text through the same permission-aware projection as formula inputs.
