@@ -1,3 +1,4 @@
+import { anonymousRefusal, recentAnonymousLimit } from "./anonymous-protection";
 import { createHmac, randomUUID } from "node:crypto";
 import type { Request, Response, NextFunction } from "express";
 import { and, eq, gte, sql } from "drizzle-orm";
@@ -13,7 +14,7 @@ type Evidence = {
   actorUserId?: number; impersonatorUserId?: number; targetUserId?: number;
   agentId?: number; integrationId?: number; authSource?: string;
   sessionRef?: string; reason?: string; details: Record<string, unknown>;
-  started?: boolean;
+  started?: boolean; grouped?: boolean;
 };
 declare global {
   namespace Express { interface Request { securityEvidence?: Evidence } }
@@ -28,6 +29,7 @@ const object = (value: unknown): Record<string, unknown> =>
 export function classifySecurityRequest(path: string, method: string) {
   const route = path.replace(/^\/api(?=\/)/, "");
   const write = !["GET", "HEAD", "OPTIONS"].includes(method);
+  if (write && /^\/security\/anonymous-policy\/?$/i.test(route)) return { action: "audit.anonymous-policy", route: "/security/anonymous-policy", critical: true };
   if (write && ["/security/retention", "/security/retention/cleanup"].includes(route)) {
     return { action: route.endsWith("/cleanup") ? "audit.cleanup" : "audit.retention-update", route, critical: true };
   }
@@ -87,6 +89,11 @@ function requestDetails(req: Request) {
     "permissionsJson", "userId", "accountUserId", "mask", "keyMode", "ownClientId", "ownClientSecret", "folderAction",
     "isEnabled", "mappingJson", "name", "firstName", "lastName", "sourceIds", "targetId"];
   details.requestedChanges = keys.filter((key) => Object.hasOwn(body, key));
+  if (req.securityEvidence?.action === "audit.anonymous-policy") {
+    for (const key of ['threshold','windowSeconds','blockMinutes','repeatMinutes','revision']) {
+      if (int(body[key])) details[key] = body[key];
+    }
+  }
   if (req.securityEvidence?.action === "audit.retention-update") {
     for (const key of ["ordinaryDays", "importantDays", "warningSizeMb"]) {
       if (int(body[key])) details[key] = body[key];
@@ -174,12 +181,22 @@ async function append(req: Request, outcome: string, statusCode?: number) {
   const criticalSuccess = outcome === "success" && e.critical &&
     !["auth.login", "guest.redeem", "inbound.receive", "drive.post"].includes(e.action);
   const credentialChange = outcome === "success" && e.action === "drive.post" && !e.route.endsWith("/check");
-  const isAlert = criticalSuccess || credentialChange || repeatedLoginFailure ||
+  const recentLimit = login && outcome === 'success'
+    ? await recentAnonymousLimit(securityRequestIp(req).clientIp).catch(() => undefined) : undefined;
+  if (recentLimit) e.details.recentAnonymousLimitAt = recentLimit;
+  if (criticalSuccess && e.sessionRef) {
+    const [login] = await db.select({ id: securityEventsTable.id }).from(securityEventsTable).where(and(
+      eq(securityEventsTable.sessionRef, e.sessionRef),eq(securityEventsTable.action,'auth.login'),
+      eq(securityEventsTable.outcome,'success'),sql`${securityEventsTable.detailsJson} ? 'recentAnonymousLimitAt'`
+    )).limit(1).catch(()=>[]);
+    if (login) e.details.relatedLoginEventId = login.id;
+  }
+  const isAlert = !!recentLimit || criticalSuccess || credentialChange || repeatedLoginFailure ||
     (outcome === "denied" && e.route !== "/auth/me" && !["auth.login", "guest.redeem"].includes(e.action) &&
       !isOptionalFilterDenial({ ...e, outcome, statusCode, method: req.method }));
   const row = {
     requestId: e.requestId, action: e.action, outcome,
-    severity: isAlert ? (criticalSuccess || credentialChange ? "critical" : "warning") : "info", isAlert,
+    severity: isAlert ? (criticalSuccess || credentialChange ? "critical" : recentLimit ? "high" : "warning") : "info", isAlert,
     actorUserId: e.actorUserId, impersonatorUserId: e.impersonatorUserId,
     targetUserId: e.targetUserId, agentId: e.agentId, integrationId: e.integrationId,
     authSource: e.authSource ?? "anonymous", sessionRef: e.sessionRef, loginEmail,
@@ -236,7 +253,7 @@ export function securityAuditContext(req: Request, res: Response, next: NextFunc
     if (finished) return;
     finished = true;
     const status = res.statusCode;
-    if (!e.critical && ![401, 403, 404].includes(status)) return;
+    if (e.grouped || (!e.critical && ![401, 403, 404, 429].includes(status))) return;
     // Route patterns are application-owned, not raw user paths.
     if (!e.critical && typeof req.route?.path === "string") e.route = req.route.path;
     let outcome = interrupted ? "interrupted" : status >= 400 ? ([401, 403].includes(status) ? "denied" : "failure") : "success";
@@ -244,7 +261,10 @@ export function securityAuditContext(req: Request, res: Response, next: NextFunc
       const location = res.getHeader("location");
       if (typeof location !== "string" || !location.endsWith("drive=connected")) outcome = "failure";
     }
-    const job = append(req, outcome, interrupted ? undefined : status).catch(() => {});
+    const job = (async () => {
+      if (!interrupted && status === 404 && canGroupAnonymous(req) && await groupRefusal(req, 404, true)) return;
+      await append(req, outcome, interrupted ? undefined : status);
+    })().catch(() => {});
     pending.add(job); void job.finally(() => pending.delete(job));
   };
   res.once("finish", () => finish(false));
@@ -261,4 +281,37 @@ export async function securityAuditStart(req: Request, res: Response, next: Next
   if (e.action === "auth.impersonate") e.targetUserId = int(object(req.body).userId);
   try { await append(req, "attempt"); next(); }
   catch { res.status(503).json({ error: "Security audit unavailable; operation not started" }); }
+}
+
+/** Only ordinary missing-credential denials and unmatched API requests participate.
+ * Never gate login, signed requests, guests, agents or administrative write evidence. */
+export function canGroupAnonymous(req: Request) {
+  const e = req.securityEvidence;
+  return !!e && !e.critical && e.action === 'access.denied' && !e.actorUserId && !e.authSource &&
+    !e.integrationId && !e.sessionRef && !req.user && !/^\/(?:api\/)?(?:auth|guest|webhooks)(?:\/|$)/i.test(req.path);
+}
+async function groupRefusal(req: Request, status:401|404, sent=false) {
+  const e = req.securityEvidence!;
+  try {
+    return await anonymousRefusal({ ...securityRequestIp(req),requestId:e.requestId,method:req.method,
+      route:typeof req.route?.path === 'string' ? req.route.path : e.route,
+      targets:{...e.details,...(e.targetUserId ? {targetUserId:e.targetUserId}: {})},status,
+      userAgent:/Firefox|Edg|Chrome|Safari|curl|python-requests/i.exec(req.header('user-agent') ?? '')?.[0] ?? 'other',
+    },sent);
+  } catch {
+    logger.error({requestId:e.requestId}, 'Anonymous protection unavailable; request remains denied');
+    return null;
+  }
+}
+export async function denyAnonymous(req: Request, res: Response, status:401|404) {
+  const e = req.securityEvidence!;
+  e.grouped = true;
+  const result = await groupRefusal(req,status);
+  if (!result) e.grouped = false;
+  if (res.destroyed || res.headersSent) return;
+  if (result?.status === 429) {
+    res.set('Retry-After',String(result.retryAfter)).status(429).json({error:'Too many requests'});
+    return;
+  }
+  res.status(status).json({error:status === 401 ? 'Unauthorized' : 'Not found'});
 }

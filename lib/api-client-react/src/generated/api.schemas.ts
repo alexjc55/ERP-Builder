@@ -500,6 +500,31 @@ export interface SecurityReviewResult {
   skipped: number[];
 }
 
+export interface AnonymousPolicy {
+  /** @minimum 1 */
+  revision: number;
+  /**
+     * @minimum 2
+     * @maximum 500
+     */
+  threshold: number;
+  /**
+     * @minimum 1
+     * @maximum 300
+     */
+  windowSeconds: number;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     */
+  blockMinutes: number;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     */
+  repeatMinutes: number;
+}
+
 export interface SecurityRetentionInput {
   /** @minimum 1 */
   revision: number;

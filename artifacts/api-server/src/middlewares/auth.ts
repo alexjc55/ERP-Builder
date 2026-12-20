@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { verifyToken, type JwtPayload } from "../lib/jwt";
 import { AI_AGENT_KEY_PREFIX, resolveAgentKey, isAllowedByMask, invalidateAgentCache } from "../lib/aiAgentAuth";
 import { isUserSessionCurrent } from "../lib/user-sessions";
-import { securityReason, securityVerifiedIdentity } from "../lib/security-audit";
+import { securityReason, securityVerifiedIdentity, canGroupAnonymous, denyAnonymous } from "../lib/security-audit";
 /** Compatibility hook for account mutations: JWT state is now read live.
  * Machine identities still have a bounded cache, which must be cleared. */
 export function invalidateUserAliveCache(_userId: number): void {
@@ -21,6 +21,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     securityReason(req, "missing_credentials");
+    if (canGroupAnonymous(req)) { void denyAnonymous(req, res, 401); return; }
     res.status(401).json({ error: "Unauthorized" });
     return;
   }

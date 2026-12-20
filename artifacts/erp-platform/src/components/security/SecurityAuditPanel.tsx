@@ -1,3 +1,4 @@
+import AnonymousProtection, { Episode } from './AnonymousProtection';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -376,6 +377,7 @@ export default function SecurityAuditPanel() {
         </ul>
       </div>
 
+      <AnonymousProtection onChanged={() => { void load(false); void summary.refetch(); }} />
       <SecurityRetentionPanel onChanged={() => { void load(false); void summary.refetch(); }} />
 
       <form onSubmit={onSubmit} className="rounded-lg border border-slate-200 bg-white p-4 space-y-3" data-testid="form-security-filters" aria-label={t("securityAudit.filter.title", "Фильтры")}>
@@ -499,6 +501,7 @@ export default function SecurityAuditPanel() {
                             </Badge>
                           )}
                         </div>
+                        <Episode event={ev} />
                         {(ev.occurrenceCount ?? 1) > 1 && ev.lastSeenAt && (
                           <div className="text-[11px] text-slate-500 mt-0.5" data-testid={`text-security-lastseen-${ev.id}`}>
                             {t("securityRetention.lastSeen", "Последнее")}: <span dir="ltr" className="font-mono">{fmtUtc(ev.lastSeenAt)}</span>
@@ -515,7 +518,7 @@ export default function SecurityAuditPanel() {
                         ))}
                       </td>
                       <td className="px-4 py-3 font-mono text-xs text-slate-600" dir="ltr">{ev.clientIp}</td>
-                      <td className="px-4 py-3 font-mono text-xs text-slate-600" dir="ltr">{ev.statusCode ?? "—"}</td>
+                      <td className="px-4 py-3 font-mono text-xs text-slate-600" dir="ltr">{ev.detailsJson?.summaryType === "anonymous-episode" ? Object.keys(ev.detailsJson.counts as object).join(" / ") : ev.statusCode ?? "—"}</td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         {!ev.isAlert ? <span className="text-slate-300">—</span> : ev.reviewedAt ? (
                           <span className="text-xs text-emerald-700 flex items-center gap-1"><Check className="w-3.5 h-3.5" aria-hidden="true" />{t("securityAudit.reviewed", "Просмотрено")}</span>
@@ -568,6 +571,7 @@ export default function SecurityAuditPanel() {
                 </DialogTitle>
                 <DialogDescription><code dir="ltr" className="font-mono">{selected.action}</code> · {outcomeLabel(selected.outcome)}</DialogDescription>
               </DialogHeader>
+              <Episode event={selected} detail />
               {selected.outcome === "attempt" && (
                 <p className="text-sm rounded-md border border-dashed border-amber-400 bg-amber-50 text-amber-900 p-3">{t("securityAudit.attemptNote", "«Попытка» означает, что итог не был записан: запрос мог завершиться, упасть или оборваться. Это не подтверждение успеха.")}</p>
               )}

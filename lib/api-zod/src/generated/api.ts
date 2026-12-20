@@ -14214,6 +14214,68 @@ export const ExportSecurityEventsResponse = zod.object({
 })
 
 
+
+export const getAnonymousPolicyResponseThresholdMin = 2;
+export const getAnonymousPolicyResponseThresholdMax = 500;
+
+export const getAnonymousPolicyResponseWindowSecondsMax = 300;
+
+export const getAnonymousPolicyResponseBlockMinutesMax = 1440;
+
+export const getAnonymousPolicyResponseRepeatMinutesMax = 1440;
+
+
+
+export const GetAnonymousPolicyResponse = zod.object({
+  "revision": zod.number().min(1),
+  "threshold": zod.number().min(getAnonymousPolicyResponseThresholdMin).max(getAnonymousPolicyResponseThresholdMax),
+  "windowSeconds": zod.number().min(1).max(getAnonymousPolicyResponseWindowSecondsMax),
+  "blockMinutes": zod.number().min(1).max(getAnonymousPolicyResponseBlockMinutesMax),
+  "repeatMinutes": zod.number().min(1).max(getAnonymousPolicyResponseRepeatMinutesMax)
+})
+
+
+
+export const updateAnonymousPolicyBodyThresholdMin = 2;
+export const updateAnonymousPolicyBodyThresholdMax = 500;
+
+export const updateAnonymousPolicyBodyWindowSecondsMax = 300;
+
+export const updateAnonymousPolicyBodyBlockMinutesMax = 1440;
+
+export const updateAnonymousPolicyBodyRepeatMinutesMax = 1440;
+
+
+
+export const UpdateAnonymousPolicyBody = zod.object({
+  "revision": zod.number().min(1),
+  "threshold": zod.number().min(updateAnonymousPolicyBodyThresholdMin).max(updateAnonymousPolicyBodyThresholdMax),
+  "windowSeconds": zod.number().min(1).max(updateAnonymousPolicyBodyWindowSecondsMax),
+  "blockMinutes": zod.number().min(1).max(updateAnonymousPolicyBodyBlockMinutesMax),
+  "repeatMinutes": zod.number().min(1).max(updateAnonymousPolicyBodyRepeatMinutesMax)
+})
+
+
+export const updateAnonymousPolicyResponseThresholdMin = 2;
+export const updateAnonymousPolicyResponseThresholdMax = 500;
+
+export const updateAnonymousPolicyResponseWindowSecondsMax = 300;
+
+export const updateAnonymousPolicyResponseBlockMinutesMax = 1440;
+
+export const updateAnonymousPolicyResponseRepeatMinutesMax = 1440;
+
+
+
+export const UpdateAnonymousPolicyResponse = zod.object({
+  "revision": zod.number().min(1),
+  "threshold": zod.number().min(updateAnonymousPolicyResponseThresholdMin).max(updateAnonymousPolicyResponseThresholdMax),
+  "windowSeconds": zod.number().min(1).max(updateAnonymousPolicyResponseWindowSecondsMax),
+  "blockMinutes": zod.number().min(1).max(updateAnonymousPolicyResponseBlockMinutesMax),
+  "repeatMinutes": zod.number().min(1).max(updateAnonymousPolicyResponseRepeatMinutesMax)
+})
+
+
 export const GetSecurityRetentionResponse = zod.object({
   "revision": zod.number(),
   "ordinaryDays": zod.number(),

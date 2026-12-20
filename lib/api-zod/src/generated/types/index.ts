@@ -41,6 +41,7 @@ export * from './aiAgentUpdate';
 export * from './aiAgentWithKey';
 export * from './analyzeInboundSample200';
 export * from './analyzeInboundSample200PathsItem';
+export * from './anonymousPolicy';
 export * from './appSettings';
 export * from './appSettingsDefaultLanguage';
 export * from './appSettingsTableStyle';

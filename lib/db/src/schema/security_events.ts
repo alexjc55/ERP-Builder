@@ -61,3 +61,21 @@ export const securityRetentionTable = pgTable("security_retention", {
   lastDeletedCount: integer("last_deleted_count").notNull().default(0),
   lastCleanupError: text("last_cleanup_error"),
 });
+
+export const anonymousPolicyTable = pgTable('security_anonymous_policy', {
+  id: integer('id').primaryKey().default(1),
+  revision: integer('revision').notNull().default(1),
+  threshold: integer('threshold').notNull().default(20),
+  windowSeconds: integer('window_seconds').notNull().default(10),
+  blockMinutes: integer('block_minutes').notNull().default(15),
+  repeatMinutes: integer('repeat_minutes').notNull().default(60),
+});
+
+export const anonymousLimitsTable = pgTable('security_anonymous_limits', {
+  source: text('source').primaryKey(),
+  recent: jsonb('recent').$type<number[]>().notNull(),
+  episode: integer('episode').notNull(),
+  limitedUntil: timestamp('limited_until', {withTimezone:true}),
+  lastLimit: timestamp('last_limit', {withTimezone:true}),
+  expires: timestamp('expires', {withTimezone:true}).notNull(),
+}, t => [index('security_anonymous_expiry_idx').on(t.expires)]);

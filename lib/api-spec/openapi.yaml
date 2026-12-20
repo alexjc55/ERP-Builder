@@ -5347,6 +5347,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /security/anonymous-policy:
+    get:
+      operationId: getAnonymousPolicy
+      tags: [security]
+      responses:
+        "200":
+          description: Anonymous request protection for super-admins
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnonymousPolicy" }
+    put:
+      operationId: updateAnonymousPolicy
+      tags: [security]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AnonymousPolicy" }
+      responses:
+        "200":
+          description: Updated policy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnonymousPolicy" }
+        "409":
+          description: Revision changed
   /security/retention:
     get:
       operationId: getSecurityRetention
@@ -5834,6 +5860,15 @@ components:
       properties:
         reviewed: { type: array, items: { type: integer } }
         skipped: { type: array, items: { type: integer } }
+    AnonymousPolicy:
+      type: object
+      required: [revision, threshold, windowSeconds, blockMinutes, repeatMinutes]
+      properties:
+        revision: { type: integer, minimum: 1 }
+        threshold: { type: integer, minimum: 2, maximum: 500 }
+        windowSeconds: { type: integer, minimum: 1, maximum: 300 }
+        blockMinutes: { type: integer, minimum: 1, maximum: 1440 }
+        repeatMinutes: { type: integer, minimum: 1, maximum: 1440 }
     SecurityRetentionInput:
       type: object
       required: [revision, ordinaryDays, importantDays, warningSizeMb, cleanupEnabled, confirmed]

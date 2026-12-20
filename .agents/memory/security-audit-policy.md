@@ -93,3 +93,10 @@ from an account name.
 
 **How to apply:** Блокировать строки в порядке ID, не менять свидетельства.
 Время нового повтора назначать после блокировки, не до ожидания транзакции.
+
+For anonymous bursts, separate IP-level correlation from session evidence.
+**Why:** Several people may log in through a single office network. A recent
+anonymous restriction from that IP merits review, not a lockout or attribution.
+**How to apply:** Keep login, webhooks, guests and verified sessions independent;
+link privileged events to the actual session, not to a matching IP. Treat repeats
+within a reviewed anonymous restriction as counters, not fresh review requests.

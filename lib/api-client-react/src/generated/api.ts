@@ -38,6 +38,7 @@ import type {
   AiAgentUpdate,
   AiAgentWithKey,
   AnalyzeInboundSample200,
+  AnonymousPolicy,
   AppSettings,
   AppSettingsUpdate,
   AuditLogEntry,
@@ -19741,6 +19742,142 @@ export const useExportSecurityEvents = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getExportSecurityEventsMutationOptions(options));
+    }
+
+export const getGetAnonymousPolicyUrl = () => {
+
+
+
+
+  return `/api/security/anonymous-policy`
+}
+
+export const getAnonymousPolicy = async ( options?: RequestInit): Promise<AnonymousPolicy> => {
+
+  return customFetch<AnonymousPolicy>(getGetAnonymousPolicyUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAnonymousPolicyQueryKey = () => {
+    return [
+    `/api/security/anonymous-policy`
+    ] as const;
+    }
+
+
+export const getGetAnonymousPolicyQueryOptions = <TData = Awaited<ReturnType<typeof getAnonymousPolicy>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAnonymousPolicy>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnonymousPolicyQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnonymousPolicy>>> = ({ signal }) => getAnonymousPolicy({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnonymousPolicy>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAnonymousPolicyQueryResult = NonNullable<Awaited<ReturnType<typeof getAnonymousPolicy>>>
+export type GetAnonymousPolicyQueryError = ErrorType<unknown>
+
+
+
+export function useGetAnonymousPolicy<TData = Awaited<ReturnType<typeof getAnonymousPolicy>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAnonymousPolicy>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAnonymousPolicyQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateAnonymousPolicyUrl = () => {
+
+
+
+
+  return `/api/security/anonymous-policy`
+}
+
+export const updateAnonymousPolicy = async (anonymousPolicy: AnonymousPolicy, options?: RequestInit): Promise<AnonymousPolicy> => {
+
+  return customFetch<AnonymousPolicy>(getUpdateAnonymousPolicyUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      anonymousPolicy,)
+  }
+);}
+
+
+
+
+export const getUpdateAnonymousPolicyMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAnonymousPolicy>>, TError,{data: BodyType<AnonymousPolicy>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAnonymousPolicy>>, TError,{data: BodyType<AnonymousPolicy>}, TContext> => {
+
+const mutationKey = ['updateAnonymousPolicy'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAnonymousPolicy>>, {data: BodyType<AnonymousPolicy>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateAnonymousPolicy(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAnonymousPolicyMutationResult = NonNullable<Awaited<ReturnType<typeof updateAnonymousPolicy>>>
+    export type UpdateAnonymousPolicyMutationBody = BodyType<AnonymousPolicy>
+    export type UpdateAnonymousPolicyMutationError = ErrorType<void>
+
+    export const useUpdateAnonymousPolicy = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAnonymousPolicy>>, TError,{data: BodyType<AnonymousPolicy>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateAnonymousPolicy>>,
+        TError,
+        {data: BodyType<AnonymousPolicy>},
+        TContext
+      > => {
+      return useMutation(getUpdateAnonymousPolicyMutationOptions(options));
     }
 
 export const getGetSecurityRetentionUrl = () => {

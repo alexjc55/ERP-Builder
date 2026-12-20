@@ -4,7 +4,7 @@ import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
-import { securityAuditContext, securityAuditStart } from "./lib/security-audit";
+import { securityAuditContext, securityAuditStart, canGroupAnonymous, denyAnonymous } from "./lib/security-audit";
 import { initAutomations } from "./lib/automations-engine";
 import { inboundWebhookRouter } from "./routes/inbound-integrations";
 import { compressJsonResponses } from "./lib/json-compression";
@@ -52,5 +52,10 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", securityAuditStart, router);
+
+app.use('/api', (req, res, next) => {
+  if (!canGroupAnonymous(req)) return next();
+  void denyAnonymous(req, res, 404);
+});
 
 export default app;
