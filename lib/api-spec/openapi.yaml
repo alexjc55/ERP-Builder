@@ -6199,6 +6199,7 @@ components:
             destination: { type: string, enum: [local] }
             localFolderId: { type: integer, minimum: 1 }
             targetFileFieldKey: { type: string, minLength: 1 }
+            targetDocumentTypeId: { type: string, minLength: 1, maxLength: 100 }
             filenameTemplate:
               oneOf:
                 - { type: string, minLength: 1, maxLength: 180 }
@@ -6211,6 +6212,7 @@ components:
             destination: { type: string, enum: [gdrive] }
             driveFolderId: { type: string, minLength: 1 }
             targetFileFieldKey: { type: string, minLength: 1 }
+            targetDocumentTypeId: { type: string, minLength: 1, maxLength: 100 }
             filenameTemplate:
               oneOf:
                 - { type: string, minLength: 1, maxLength: 180 }

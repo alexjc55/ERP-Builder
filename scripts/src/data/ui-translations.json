@@ -13518,6 +13518,12 @@
     "he": "לפני הפרסום יש לשמור את הקובץ והמיפויים כטיוטה חדשה."
   },
   {
+    "key": "auto.documentVersionHint",
+    "ru": "Замена сохраняет предыдущую версию этого шаблона. Другие документы не меняются.",
+    "en": "Replacing keeps the previous file from this template in version history. Other documents remain unchanged.",
+    "he": "החלפה שומרת את הקובץ הקודם מתבנית זו בהיסטוריה. מסמכים אחרים לא משתנים."
+  },
+  {
     "key": "auto.documentTemplate",
     "ru": "Опубликованный шаблон",
     "en": "Published template",

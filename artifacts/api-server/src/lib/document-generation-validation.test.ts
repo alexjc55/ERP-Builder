@@ -301,3 +301,21 @@ test('opt-in DOCX display tags format the local calendar, VAT and Hebrew units w
   await formatDocumentRows(1,fields,mapping.scalars,[{id:1,out}],systemFormulaPermissions,'Asia/Jerusalem');
   assert.deepEqual(out,{date__dmy:'02.01.2025',tax__fixed2:'17.00',unit__he:'מ״א',unit:'lm'});
 });
+
+test('generated attachments retain manual uploads and history in their own template and type', async () => {
+  const {attachGeneratedFile,generatedSlotId,documentTargetConfig}=await import('./document-attachment');
+  const slot=generatedSlotId(2,'quote');
+  assert.notEqual(slot,generatedSlotId(3,'quote'));
+  assert.notEqual(slot,generatedSlotId(2,'signed'));
+  const manual={id:'manual',typeId:'quote',file:{name:'signed.docx'},tags:['signed'],versions:[]};
+  const old={name:'first.docx'}, next={name:'next.docx'};
+  const first=attachGeneratedFile([manual],old,'quote',slot,'replace');
+  assert.throws(()=>attachGeneratedFile(first,next,'quote',slot,'error'));
+  const second=attachGeneratedFile(first,next,'quote',slot,'replace');
+  assert.deepEqual(second,[manual,{id:slot,typeId:'quote',file:next,tags:[],versions:[old]}]);
+  const config={documentTypes:[{id:'quote',allowedSources:['server']}]};
+  assert.equal(documentTargetConfig('files',config),undefined);
+  assert.equal(documentTargetConfig('files',config,'missing'),undefined);
+  assert.equal(documentTargetConfig('file',config,'quote'),undefined);
+  assert.deepEqual(documentTargetConfig('files',config,'quote'),config.documentTypes[0]);
+});

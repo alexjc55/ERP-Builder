@@ -1,3 +1,4 @@
+import { attachGeneratedFile } from "./document-attachment";
 import { archiveParentIfAll } from "./archive-related";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { deliverWebhook } from "./webhook-delivery";
@@ -606,6 +607,7 @@ export async function systemUpdateRecord(
     transaction?: Parameters<Parameters<typeof db.transaction>[0]>[0];
     afterCommit?: (() => Promise<void>)[];
     requireEmptyFieldKey?: string;
+    documentSlot?: {key:string;typeId:string;id:string;overwrite:"replace"|"error"};
     onLockedPreviousValues?: (values: Readonly<Record<string, unknown>>) => void;
     labelChange?: { type: "add_label" | "remove_label"; label: string };
   },
@@ -628,10 +630,16 @@ export async function systemUpdateRecord(
     const update: { valuesJson?: Record<string, unknown>; statusId?: number | null; statusChangedAt?: Date; archiveExempt?: boolean; labels?: string[] } = {};
 
     const hasValues = partialValues !== undefined && Object.keys(partialValues).length > 0;
+    const slot=options?.documentSlot;
+    if (slot && (!fields.some(f=>f.fieldKey===slot.key && f.fieldType==='files') || !partialValues?.[slot.key])) return false;
+    const mergedField = (key:string, current:Record<string,unknown>) => {
+      if (slot && key===slot.key) return attachGeneratedFile(current[key], partialValues![key],slot.typeId,slot.id,slot.overwrite);
+      return key in partialValues! ? partialValues![key] : current[key];
+    };
     if (hasValues) {
       const candidate: Record<string, unknown> = {};
       for (const f of fields) {
-        candidate[f.fieldKey] = f.fieldKey in partialValues! ? partialValues![f.fieldKey] : existingValues[f.fieldKey];
+        candidate[f.fieldKey] = mergedField(f.fieldKey, existingValues);
       }
       const gdrive = await isGoogleDriveModuleEnabled(exec);
       // System writes enforce required-ness only for the fields the automation
@@ -724,7 +732,7 @@ export async function systemUpdateRecord(
       if (hasValues) {
         const candidate: Record<string, unknown> = {};
         for (const f of fields) {
-          candidate[f.fieldKey] = f.fieldKey in partialValues! ? partialValues![f.fieldKey] : lockedValues[f.fieldKey];
+          candidate[f.fieldKey] = mergedField(f.fieldKey, lockedValues);
         }
         const result = validateValues(fields, candidate, await isGoogleDriveModuleEnabled(tx), lockedValues, new Set(Object.keys(partialValues!)));
         if ("error" in result) throw new Error(`Automation set_field validation failed: ${result.error}`);

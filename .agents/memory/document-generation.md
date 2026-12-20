@@ -79,3 +79,9 @@ Automations follow the latest published revision of the selected template, inclu
 **Why:** The user explicitly rejected manual version changes in automations because missed updates would produce incorrect documents.
 
 **How to apply:** Resolve at action start, then use that immutable revision throughout generation, deduplication and history. Never redirect an authorized interactive test to a different revision.
+
+Sales quotes on production must use Google Drive; in Replit generate locally on entering «Создание КП».
+
+**Why:** The user wants the test server isolated from live storage.
+
+**How to apply:** Upon production rollout map the quote document type and managed Drive folder explicitly; do not copy development folder IDs.

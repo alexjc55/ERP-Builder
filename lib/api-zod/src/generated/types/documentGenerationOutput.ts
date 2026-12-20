@@ -14,6 +14,11 @@ export type DocumentGenerationOutput = {
   localFolderId: number;
   /** @minLength 1 */
   targetFileFieldKey: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  targetDocumentTypeId?: string;
   filenameTemplate: string | DocumentFilenameTemplate;
   overwrite: 'replace' | 'error';
 } | {
@@ -23,6 +28,11 @@ export type DocumentGenerationOutput = {
   driveFolderId: string;
   /** @minLength 1 */
   targetFileFieldKey: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  targetDocumentTypeId?: string;
   filenameTemplate: string | DocumentFilenameTemplate;
   overwrite: 'replace' | 'error';
 };

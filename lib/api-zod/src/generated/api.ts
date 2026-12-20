@@ -1265,6 +1265,8 @@ export const testDocumentTemplateRevisionBodyIdempotencyKeyMax = 200;
 
 
 
+export const testDocumentTemplateRevisionBodyOutputOneTargetDocumentTypeIdMax = 100;
+
 export const testDocumentTemplateRevisionBodyOutputOneFilenameTemplateOneMax = 180;
 
 export const testDocumentTemplateRevisionBodyOutputOneFilenameTemplateTwoSectionsItemOneTextMax = 120;
@@ -1288,6 +1290,8 @@ export const testDocumentTemplateRevisionBodyOutputOneFilenameTemplateTwoSection
 export const testDocumentTemplateRevisionBodyOutputOneFilenameTemplateTwoSectionsMax = 20;
 
 
+
+export const testDocumentTemplateRevisionBodyOutputTwoTargetDocumentTypeIdMax = 100;
 
 export const testDocumentTemplateRevisionBodyOutputTwoFilenameTemplateOneMax = 180;
 
@@ -1321,6 +1325,7 @@ export const TestDocumentTemplateRevisionBody = zod.object({
   "destination": zod.enum(['local']),
   "localFolderId": zod.number().min(1),
   "targetFileFieldKey": zod.string().min(1),
+  "targetDocumentTypeId": zod.string().min(1).max(testDocumentTemplateRevisionBodyOutputOneTargetDocumentTypeIdMax).optional(),
   "filenameTemplate": zod.union([zod.string().min(1).max(testDocumentTemplateRevisionBodyOutputOneFilenameTemplateOneMax),zod.object({
   "sections": zod.array(zod.union([zod.object({
   "kind": zod.enum(['text']),
@@ -1347,6 +1352,7 @@ export const TestDocumentTemplateRevisionBody = zod.object({
   "destination": zod.enum(['gdrive']),
   "driveFolderId": zod.string().min(1),
   "targetFileFieldKey": zod.string().min(1),
+  "targetDocumentTypeId": zod.string().min(1).max(testDocumentTemplateRevisionBodyOutputTwoTargetDocumentTypeIdMax).optional(),
   "filenameTemplate": zod.union([zod.string().min(1).max(testDocumentTemplateRevisionBodyOutputTwoFilenameTemplateOneMax),zod.object({
   "sections": zod.array(zod.union([zod.object({
   "kind": zod.enum(['text']),
@@ -1462,6 +1468,8 @@ export const generateDocumentBodyIdempotencyKeyMax = 200;
 
 
 
+export const generateDocumentBodyOutputOneTargetDocumentTypeIdMax = 100;
+
 export const generateDocumentBodyOutputOneFilenameTemplateOneMax = 180;
 
 export const generateDocumentBodyOutputOneFilenameTemplateTwoSectionsItemOneTextMax = 120;
@@ -1485,6 +1493,8 @@ export const generateDocumentBodyOutputOneFilenameTemplateTwoSectionsItemTwoAlts
 export const generateDocumentBodyOutputOneFilenameTemplateTwoSectionsMax = 20;
 
 
+
+export const generateDocumentBodyOutputTwoTargetDocumentTypeIdMax = 100;
 
 export const generateDocumentBodyOutputTwoFilenameTemplateOneMax = 180;
 
@@ -1518,6 +1528,7 @@ export const GenerateDocumentBody = zod.object({
   "destination": zod.enum(['local']),
   "localFolderId": zod.number().min(1),
   "targetFileFieldKey": zod.string().min(1),
+  "targetDocumentTypeId": zod.string().min(1).max(generateDocumentBodyOutputOneTargetDocumentTypeIdMax).optional(),
   "filenameTemplate": zod.union([zod.string().min(1).max(generateDocumentBodyOutputOneFilenameTemplateOneMax),zod.object({
   "sections": zod.array(zod.union([zod.object({
   "kind": zod.enum(['text']),
@@ -1544,6 +1555,7 @@ export const GenerateDocumentBody = zod.object({
   "destination": zod.enum(['gdrive']),
   "driveFolderId": zod.string().min(1),
   "targetFileFieldKey": zod.string().min(1),
+  "targetDocumentTypeId": zod.string().min(1).max(generateDocumentBodyOutputTwoTargetDocumentTypeIdMax).optional(),
   "filenameTemplate": zod.union([zod.string().min(1).max(generateDocumentBodyOutputTwoFilenameTemplateOneMax),zod.object({
   "sections": zod.array(zod.union([zod.object({
   "kind": zod.enum(['text']),
@@ -8998,6 +9010,8 @@ export const listEntityAutomationsResponseActionsJsonItemIdempotencyKeyMax = 200
 
 
 
+export const listEntityAutomationsResponseActionsJsonItemOutputOneTargetDocumentTypeIdMax = 100;
+
 export const listEntityAutomationsResponseActionsJsonItemOutputOneFilenameTemplateOneMax = 180;
 
 export const listEntityAutomationsResponseActionsJsonItemOutputOneFilenameTemplateTwoSectionsItemOneTextMax = 120;
@@ -9021,6 +9035,8 @@ export const listEntityAutomationsResponseActionsJsonItemOutputOneFilenameTempla
 export const listEntityAutomationsResponseActionsJsonItemOutputOneFilenameTemplateTwoSectionsMax = 20;
 
 
+
+export const listEntityAutomationsResponseActionsJsonItemOutputTwoTargetDocumentTypeIdMax = 100;
 
 export const listEntityAutomationsResponseActionsJsonItemOutputTwoFilenameTemplateOneMax = 180;
 
@@ -9177,6 +9193,7 @@ export const ListEntityAutomationsResponseItem = zod.object({
   "destination": zod.enum(['local']),
   "localFolderId": zod.number().min(1),
   "targetFileFieldKey": zod.string().min(1),
+  "targetDocumentTypeId": zod.string().min(1).max(listEntityAutomationsResponseActionsJsonItemOutputOneTargetDocumentTypeIdMax).optional(),
   "filenameTemplate": zod.union([zod.string().min(1).max(listEntityAutomationsResponseActionsJsonItemOutputOneFilenameTemplateOneMax),zod.object({
   "sections": zod.array(zod.union([zod.object({
   "kind": zod.enum(['text']),
@@ -9203,6 +9220,7 @@ export const ListEntityAutomationsResponseItem = zod.object({
   "destination": zod.enum(['gdrive']),
   "driveFolderId": zod.string().min(1),
   "targetFileFieldKey": zod.string().min(1),
+  "targetDocumentTypeId": zod.string().min(1).max(listEntityAutomationsResponseActionsJsonItemOutputTwoTargetDocumentTypeIdMax).optional(),
   "filenameTemplate": zod.union([zod.string().min(1).max(listEntityAutomationsResponseActionsJsonItemOutputTwoFilenameTemplateOneMax),zod.object({
   "sections": zod.array(zod.union([zod.object({
   "kind": zod.enum(['text']),
@@ -9283,6 +9301,8 @@ export const createEntityAutomationBodyActionsJsonItemIdempotencyKeyMax = 200;
 
 
 
+export const createEntityAutomationBodyActionsJsonItemOutputOneTargetDocumentTypeIdMax = 100;
+
 export const createEntityAutomationBodyActionsJsonItemOutputOneFilenameTemplateOneMax = 180;
 
 export const createEntityAutomationBodyActionsJsonItemOutputOneFilenameTemplateTwoSectionsItemOneTextMax = 120;
@@ -9306,6 +9326,8 @@ export const createEntityAutomationBodyActionsJsonItemOutputOneFilenameTemplateT
 export const createEntityAutomationBodyActionsJsonItemOutputOneFilenameTemplateTwoSectionsMax = 20;
 
 
+
+export const createEntityAutomationBodyActionsJsonItemOutputTwoTargetDocumentTypeIdMax = 100;
 
 export const createEntityAutomationBodyActionsJsonItemOutputTwoFilenameTemplateOneMax = 180;
 
@@ -9460,6 +9482,7 @@ export const CreateEntityAutomationBody = zod.object({
   "destination": zod.enum(['local']),
   "localFolderId": zod.number().min(1),
   "targetFileFieldKey": zod.string().min(1),
+  "targetDocumentTypeId": zod.string().min(1).max(createEntityAutomationBodyActionsJsonItemOutputOneTargetDocumentTypeIdMax).optional(),
   "filenameTemplate": zod.union([zod.string().min(1).max(createEntityAutomationBodyActionsJsonItemOutputOneFilenameTemplateOneMax),zod.object({
   "sections": zod.array(zod.union([zod.object({
   "kind": zod.enum(['text']),
@@ -9486,6 +9509,7 @@ export const CreateEntityAutomationBody = zod.object({
   "destination": zod.enum(['gdrive']),
   "driveFolderId": zod.string().min(1),
   "targetFileFieldKey": zod.string().min(1),
+  "targetDocumentTypeId": zod.string().min(1).max(createEntityAutomationBodyActionsJsonItemOutputTwoTargetDocumentTypeIdMax).optional(),
   "filenameTemplate": zod.union([zod.string().min(1).max(createEntityAutomationBodyActionsJsonItemOutputTwoFilenameTemplateOneMax),zod.object({
   "sections": zod.array(zod.union([zod.object({
   "kind": zod.enum(['text']),
@@ -9618,6 +9642,8 @@ export const getAutomationResponseActionsJsonItemIdempotencyKeyMax = 200;
 
 
 
+export const getAutomationResponseActionsJsonItemOutputOneTargetDocumentTypeIdMax = 100;
+
 export const getAutomationResponseActionsJsonItemOutputOneFilenameTemplateOneMax = 180;
 
 export const getAutomationResponseActionsJsonItemOutputOneFilenameTemplateTwoSectionsItemOneTextMax = 120;
@@ -9641,6 +9667,8 @@ export const getAutomationResponseActionsJsonItemOutputOneFilenameTemplateTwoSec
 export const getAutomationResponseActionsJsonItemOutputOneFilenameTemplateTwoSectionsMax = 20;
 
 
+
+export const getAutomationResponseActionsJsonItemOutputTwoTargetDocumentTypeIdMax = 100;
 
 export const getAutomationResponseActionsJsonItemOutputTwoFilenameTemplateOneMax = 180;
 
@@ -9797,6 +9825,7 @@ export const GetAutomationResponse = zod.object({
   "destination": zod.enum(['local']),
   "localFolderId": zod.number().min(1),
   "targetFileFieldKey": zod.string().min(1),
+  "targetDocumentTypeId": zod.string().min(1).max(getAutomationResponseActionsJsonItemOutputOneTargetDocumentTypeIdMax).optional(),
   "filenameTemplate": zod.union([zod.string().min(1).max(getAutomationResponseActionsJsonItemOutputOneFilenameTemplateOneMax),zod.object({
   "sections": zod.array(zod.union([zod.object({
   "kind": zod.enum(['text']),
@@ -9823,6 +9852,7 @@ export const GetAutomationResponse = zod.object({
   "destination": zod.enum(['gdrive']),
   "driveFolderId": zod.string().min(1),
   "targetFileFieldKey": zod.string().min(1),
+  "targetDocumentTypeId": zod.string().min(1).max(getAutomationResponseActionsJsonItemOutputTwoTargetDocumentTypeIdMax).optional(),
   "filenameTemplate": zod.union([zod.string().min(1).max(getAutomationResponseActionsJsonItemOutputTwoFilenameTemplateOneMax),zod.object({
   "sections": zod.array(zod.union([zod.object({
   "kind": zod.enum(['text']),
@@ -9901,6 +9931,8 @@ export const updateAutomationBodyActionsJsonItemIdempotencyKeyMax = 200;
 
 
 
+export const updateAutomationBodyActionsJsonItemOutputOneTargetDocumentTypeIdMax = 100;
+
 export const updateAutomationBodyActionsJsonItemOutputOneFilenameTemplateOneMax = 180;
 
 export const updateAutomationBodyActionsJsonItemOutputOneFilenameTemplateTwoSectionsItemOneTextMax = 120;
@@ -9924,6 +9956,8 @@ export const updateAutomationBodyActionsJsonItemOutputOneFilenameTemplateTwoSect
 export const updateAutomationBodyActionsJsonItemOutputOneFilenameTemplateTwoSectionsMax = 20;
 
 
+
+export const updateAutomationBodyActionsJsonItemOutputTwoTargetDocumentTypeIdMax = 100;
 
 export const updateAutomationBodyActionsJsonItemOutputTwoFilenameTemplateOneMax = 180;
 
@@ -10078,6 +10112,7 @@ export const UpdateAutomationBody = zod.object({
   "destination": zod.enum(['local']),
   "localFolderId": zod.number().min(1),
   "targetFileFieldKey": zod.string().min(1),
+  "targetDocumentTypeId": zod.string().min(1).max(updateAutomationBodyActionsJsonItemOutputOneTargetDocumentTypeIdMax).optional(),
   "filenameTemplate": zod.union([zod.string().min(1).max(updateAutomationBodyActionsJsonItemOutputOneFilenameTemplateOneMax),zod.object({
   "sections": zod.array(zod.union([zod.object({
   "kind": zod.enum(['text']),
@@ -10104,6 +10139,7 @@ export const UpdateAutomationBody = zod.object({
   "destination": zod.enum(['gdrive']),
   "driveFolderId": zod.string().min(1),
   "targetFileFieldKey": zod.string().min(1),
+  "targetDocumentTypeId": zod.string().min(1).max(updateAutomationBodyActionsJsonItemOutputTwoTargetDocumentTypeIdMax).optional(),
   "filenameTemplate": zod.union([zod.string().min(1).max(updateAutomationBodyActionsJsonItemOutputTwoFilenameTemplateOneMax),zod.object({
   "sections": zod.array(zod.union([zod.object({
   "kind": zod.enum(['text']),
@@ -10172,6 +10208,8 @@ export const updateAutomationResponseActionsJsonItemIdempotencyKeyMax = 200;
 
 
 
+export const updateAutomationResponseActionsJsonItemOutputOneTargetDocumentTypeIdMax = 100;
+
 export const updateAutomationResponseActionsJsonItemOutputOneFilenameTemplateOneMax = 180;
 
 export const updateAutomationResponseActionsJsonItemOutputOneFilenameTemplateTwoSectionsItemOneTextMax = 120;
@@ -10195,6 +10233,8 @@ export const updateAutomationResponseActionsJsonItemOutputOneFilenameTemplateTwo
 export const updateAutomationResponseActionsJsonItemOutputOneFilenameTemplateTwoSectionsMax = 20;
 
 
+
+export const updateAutomationResponseActionsJsonItemOutputTwoTargetDocumentTypeIdMax = 100;
 
 export const updateAutomationResponseActionsJsonItemOutputTwoFilenameTemplateOneMax = 180;
 
@@ -10351,6 +10391,7 @@ export const UpdateAutomationResponse = zod.object({
   "destination": zod.enum(['local']),
   "localFolderId": zod.number().min(1),
   "targetFileFieldKey": zod.string().min(1),
+  "targetDocumentTypeId": zod.string().min(1).max(updateAutomationResponseActionsJsonItemOutputOneTargetDocumentTypeIdMax).optional(),
   "filenameTemplate": zod.union([zod.string().min(1).max(updateAutomationResponseActionsJsonItemOutputOneFilenameTemplateOneMax),zod.object({
   "sections": zod.array(zod.union([zod.object({
   "kind": zod.enum(['text']),
@@ -10377,6 +10418,7 @@ export const UpdateAutomationResponse = zod.object({
   "destination": zod.enum(['gdrive']),
   "driveFolderId": zod.string().min(1),
   "targetFileFieldKey": zod.string().min(1),
+  "targetDocumentTypeId": zod.string().min(1).max(updateAutomationResponseActionsJsonItemOutputTwoTargetDocumentTypeIdMax).optional(),
   "filenameTemplate": zod.union([zod.string().min(1).max(updateAutomationResponseActionsJsonItemOutputTwoFilenameTemplateOneMax),zod.object({
   "sections": zod.array(zod.union([zod.object({
   "kind": zod.enum(['text']),

@@ -1,3 +1,4 @@
+import { documentTargetConfig, generatedSlotId } from "./document-attachment";
 import {formatDocumentRows} from "./document-display";
 import { access, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { constants as fsConstants } from "node:fs";
@@ -52,11 +53,11 @@ export function canonicalDocumentRequestKey(input: {
   const output = input.output.destination === "local"
     ? {
         outputFormat: input.output.outputFormat, destination: "local", localFolderId: input.output.localFolderId,
-        targetFileFieldKey: input.output.targetFileFieldKey, filenameTemplate: input.output.filenameTemplate, overwrite: input.output.overwrite,
+        targetFileFieldKey: input.output.targetFileFieldKey, targetDocumentTypeId: input.output.targetDocumentTypeId, filenameTemplate: input.output.filenameTemplate, overwrite: input.output.overwrite,
       }
     : {
         outputFormat: input.output.outputFormat, destination: "gdrive", driveFolderId: input.output.driveFolderId,
-        targetFileFieldKey: input.output.targetFileFieldKey, filenameTemplate: input.output.filenameTemplate, overwrite: input.output.overwrite,
+        targetFileFieldKey: input.output.targetFileFieldKey, targetDocumentTypeId: input.output.targetDocumentTypeId, filenameTemplate: input.output.filenameTemplate, overwrite: input.output.overwrite,
       };
   return createHash("sha256").update(JSON.stringify({
     callerKey: input.callerKey ?? null, revisionId: input.revisionId, recordId: input.recordId,
@@ -67,7 +68,12 @@ export function canonicalDocumentRequestKey(input: {
 export function lockedDocumentWriteOptions(
   output: DocumentGenerationOutput,
   onDisplaced: (value: unknown) => void,
-): { requireEmptyFieldKey?: string; onLockedPreviousValues: (values: Readonly<Record<string, unknown>>) => void } {
+  slotId?: string,
+): { documentSlot?: {key:string;typeId:string;id:string;overwrite:"replace"|"error"}; requireEmptyFieldKey?: string; onLockedPreviousValues: (values: Readonly<Record<string, unknown>>) => void } {
+  if (output.targetDocumentTypeId) {
+    if(!slotId) throw new Error("Missing generated document slot");
+    return {documentSlot:{key:output.targetFileFieldKey,typeId:output.targetDocumentTypeId,id:slotId,overwrite:output.overwrite},onLockedPreviousValues:()=>{}};
+  }
   return {
     ...(output.overwrite === "error" ? { requireEmptyFieldKey: output.targetFileFieldKey } : {}),
     onLockedPreviousValues: (values) => onDisplaced(values[output.targetFileFieldKey]),
@@ -100,7 +106,8 @@ export async function validateDocumentOutput(entityId: number, output: DocumentG
   const [field] = await db.select({ type: entityFieldsTable.fieldType, fileConfig: entityFieldsTable.fileConfigJson }).from(entityFieldsTable).where(and(
     eq(entityFieldsTable.entityId, entityId), eq(entityFieldsTable.fieldKey, output.targetFileFieldKey), eq(entityFieldsTable.isActive, true),
   ));
-  if (!field || field.type !== "file") return "targetFileFieldKey must be an active writable file field on the same entity";
+  const target = field && documentTargetConfig(field.type,field.fileConfig,output.targetDocumentTypeId);
+  if (!target) return "targetFileFieldKey must be an active writable file field on the same entity";
   if (typeof output.filenameTemplate === "object") {
     const activeFields = await db.select({ key: entityFieldsTable.fieldKey }).from(entityFieldsTable)
       .where(and(eq(entityFieldsTable.entityId, entityId), eq(entityFieldsTable.isActive, true)));
@@ -113,7 +120,7 @@ export async function validateDocumentOutput(entityId: number, output: DocumentG
     }
   }
   const source = output.destination === "gdrive" ? "gdrive" : "server";
-  const configured = (field.fileConfig as { allowedSources?: unknown } | null)?.allowedSources;
+  const configured = target.allowedSources;
   const allowed = Array.isArray(configured) && configured.length ? configured : ["server"];
   if (!allowed.includes(source)) return `targetFileFieldKey does not allow ${source} files`;
   if (output.destination === "gdrive") {
@@ -513,8 +520,9 @@ export async function generateDocument(input: {
     }
     const [preflight] = await db.select({ values: entityRecordsTable.valuesJson }).from(entityRecordsTable)
       .where(and(eq(entityRecordsTable.id, input.recordId), eq(entityRecordsTable.entityId, row.template.entityId)));
-    if (output.overwrite === "error" &&
-        (preflight?.values as Record<string, unknown> | undefined)?.[output.targetFileFieldKey] != null) {
+    const slotId = output.targetDocumentTypeId ? generatedSlotId(row.template.id,output.targetDocumentTypeId) : undefined;
+    const previous = (preflight?.values as Record<string,unknown> | undefined)?.[output.targetFileFieldKey];
+    if (output.overwrite === "error" && (slotId ? Array.isArray(previous) && previous.some(item=>item?.id===slotId) : previous!=null)) {
       throw new Error("Target file field is already occupied");
     }
     const data = await buildRenderData(row.template.entityId, input.recordId, mapping, input.allowedLinkedRecordIds, input.visibility);
@@ -541,7 +549,7 @@ export async function generateDocument(input: {
       const [folder] = await db.select({ storageDir: localFoldersTable.storageDir }).from(localFoldersTable)
         .where(eq(localFoldersTable.id, output.localFolderId));
       if (!folder) throw new Error("Configured local folder is not managed by the platform");
-      file = { kind: "server", ...(await saveLocalFile(`files/${folder.storageDir}`, name, contentType, bytes)) };
+      file = { kind: "server", ...(await saveLocalFile(`files/${folder.storageDir}`, name, contentType, bytes)), ...(slotId ? {name} : {}) };
     }
     {
       let displacedFile: unknown;
@@ -551,7 +559,7 @@ export async function generateDocument(input: {
         undefined,
         input.actorUserId,
         logger,
-        lockedDocumentWriteOptions(output, (value) => { displacedFile = value; }),
+        lockedDocumentWriteOptions(output, (value) => { displacedFile = value; }, slotId),
       );
       if (!ok) {
         let cleanup: Record<string, unknown> = { attempted: false };
@@ -567,7 +575,7 @@ export async function generateDocument(input: {
         // from client input when an administrator later resolves the orphan.
         if (run) await db.update(documentGenerationRunsTable).set({
           outputJson: output.destination === "gdrive"
-            ? { file, orphaned: true, cleanup, recovery: { targetFileFieldKey: output.targetFileFieldKey, driveFolderId: output.driveFolderId, overwrite: output.overwrite } }
+            ? { file, orphaned: true, cleanup, recovery: { targetDocumentTypeId:output.targetDocumentTypeId, slotId, targetFileFieldKey: output.targetFileFieldKey, driveFolderId: output.driveFolderId, overwrite: output.overwrite } }
             : { file, orphaned: true, cleanup },
         })
           .where(eq(documentGenerationRunsTable.id, run.id));

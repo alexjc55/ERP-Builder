@@ -1,3 +1,4 @@
+import { normalizeDocumentTypes } from "@/lib/multiFiles";
 import { AutomationRunDetails } from "@/components/AutomationRunDetails";
 import { useState, useEffect, useCallback, type ReactElement } from "react";
 import { useParams, useLocation } from "wouter";
@@ -216,6 +217,7 @@ type ActionDraft = {
   localFolderId: string;
   driveFolderId: string;
   targetFileFieldKey: string;
+  targetDocumentTypeId: string;
   filenameTemplate: FilenameTemplate;
   overwrite: "replace" | "error";
   /** notify / create_task: message, task template and recipients. */
@@ -346,6 +348,7 @@ function emptyAction(defaultFieldKey: string): ActionDraft {
     localFolderId: "",
     driveFolderId: "",
     targetFileFieldKey: "",
+    targetDocumentTypeId: "",
     filenameTemplate: { sections: [{ kind: "text", text: "document" }] },
     overwrite: "replace",
     recipients: emptyRecipients(),
@@ -769,6 +772,7 @@ export default function EntityAutomationsPage() {
     localFolderId: a.output?.destination === "local" ? String(a.output.localFolderId) : "",
     driveFolderId: a.output?.destination === "gdrive" ? a.output.driveFolderId : "",
     targetFileFieldKey: a.output?.targetFileFieldKey ?? "",
+    targetDocumentTypeId: a.output?.targetDocumentTypeId ?? "",
     filenameTemplate: a.output?.filenameTemplate ?? "document",
     overwrite: a.output?.overwrite ?? "replace",
     recipients: a.type === "notify" || a.type === "create_task" ? recipientsFromAction(a) : emptyRecipients(),
@@ -989,13 +993,16 @@ export default function EntityAutomationsPage() {
           return;
         }
         const filenameTemplate = validDocumentFilenameTemplate(a.filenameTemplate);
-        if (!a.targetFileFieldKey || !filenameTemplate || (a.destination === "local" ? !a.localFolderId : !a.driveFolderId)) {
+        const targetField = fields.find(f=>f.fieldKey===a.targetFileFieldKey);
+        const typeRequired = targetField?.fieldType === "files";
+        const typeValid = !typeRequired || normalizeDocumentTypes(targetField.fileConfigJson).some(d=>d.id===a.targetDocumentTypeId);
+        if (!targetField || !typeValid || !a.targetFileFieldKey || !filenameTemplate || (a.destination === "local" ? !a.localFolderId : !a.driveFolderId)) {
           toast({ title: t("auto.documentOutputRequired", "Complete all document output settings"), variant: "destructive" });
           return;
         }
         const output = a.destination === "local"
-          ? { outputFormat: a.outputFormat, destination: "local" as const, localFolderId: Number(a.localFolderId), targetFileFieldKey: a.targetFileFieldKey, filenameTemplate, overwrite: a.overwrite }
-          : { outputFormat: a.outputFormat, destination: "gdrive" as const, driveFolderId: a.driveFolderId, targetFileFieldKey: a.targetFileFieldKey, filenameTemplate, overwrite: a.overwrite };
+          ? { outputFormat: a.outputFormat, destination: "local" as const, localFolderId: Number(a.localFolderId), targetFileFieldKey: a.targetFileFieldKey, ...(typeRequired ? {targetDocumentTypeId:a.targetDocumentTypeId} : {}), filenameTemplate, overwrite: a.overwrite }
+          : { outputFormat: a.outputFormat, destination: "gdrive" as const, driveFolderId: a.driveFolderId, targetFileFieldKey: a.targetFileFieldKey, ...(typeRequired ? {targetDocumentTypeId:a.targetDocumentTypeId} : {}), filenameTemplate, overwrite: a.overwrite };
         builtActions.push({ type: "generate_document", revisionId: Number(a.revisionId), output });
       } else if (a.type === "notify" || a.type === "create_task") {
         const r = buildRecipientAction(a.type, a.recipients, triggerType);
@@ -1937,7 +1944,8 @@ function ActionCard({
   const { data: localFolders = [] } = useListLocalFolders({
     query: { enabled: draft.type === "generate_document", queryKey: getListLocalFoldersQueryKey() },
   });
-  const fileFields = currentFields.filter((field) => field.isActive && field.fieldType === "file");
+  const fileFields = currentFields.filter((field) => field.isActive && (field.fieldType === "file" || field.fieldType === "files"));
+  const outputField = fileFields.find(field => field.fieldKey === draft.targetFileFieldKey);
 
   useEffect(() => {
     if (targetId > 0 && targetFields.length > 0) onTargetFieldsLoaded(targetId, targetFields);
@@ -2290,9 +2298,16 @@ function ActionCard({
             <div className="space-y-1"><Label className="text-xs">{t("auto.documentFormat", "Format")}</Label><Select value={draft.outputFormat} onValueChange={(outputFormat) => onChange({ outputFormat: outputFormat as "docx" | "pdf" })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="docx">DOCX</SelectItem><SelectItem value="pdf">PDF</SelectItem></SelectContent></Select></div>
             <div className="space-y-1"><Label className="text-xs">{t("auto.documentDestination", "Destination")}</Label><Select value={draft.destination} onValueChange={(destination) => onChange({ destination: destination as "local" | "gdrive", localFolderId: "", driveFolderId: "" })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="local">{t("auto.documentLocal", "Local managed storage")}</SelectItem><SelectItem value="gdrive">Google Drive</SelectItem></SelectContent></Select></div>
             {draft.destination === "local" ? <div className="space-y-1"><Label className="text-xs">{t("auto.localFolder", "Managed local folder")}</Label><Select value={draft.localFolderId} onValueChange={(localFolderId) => onChange({ localFolderId })}><SelectTrigger><SelectValue placeholder={t("auto.chooseFolder", "Choose folder")} /></SelectTrigger><SelectContent>{localFolders.map((folder) => <SelectItem key={folder.id} value={String(folder.id)}>{folder.name}</SelectItem>)}</SelectContent></Select>{!draft.localFolderId && <p className="text-xs text-red-600">{t("auto.folderRequired", "Folder is required")}</p>}</div> : <div className="space-y-1"><Label className="text-xs">{t("auto.driveFolder", "Managed Drive folder")}</Label><Select value={draft.driveFolderId} onValueChange={(driveFolderId) => onChange({ driveFolderId })}><SelectTrigger><SelectValue placeholder={t("auto.chooseFolder", "Choose folder")} /></SelectTrigger><SelectContent>{driveFolders.map((folder) => <SelectItem key={folder.driveFolderId} value={folder.driveFolderId}>{folder.name}</SelectItem>)}</SelectContent></Select>{!draft.driveFolderId && <p className="text-xs text-red-600">{t("auto.folderRequired", "Folder is required")}</p>}</div>}
-            <div className="space-y-1"><Label className="text-xs">{t("auto.documentFileField", "Target file field")}</Label><Select value={draft.targetFileFieldKey} onValueChange={(targetFileFieldKey) => onChange({ targetFileFieldKey })}><SelectTrigger><SelectValue placeholder={t("auto.chooseFileField", "Choose file field")} /></SelectTrigger><SelectContent>{fileFields.map((field) => <SelectItem key={field.fieldKey} value={field.fieldKey}>{ml(field.nameJson) || field.fieldKey}</SelectItem>)}</SelectContent></Select>{!draft.targetFileFieldKey && <p className="text-xs text-red-600">{t("auto.fileFieldRequired", "File field is required")}</p>}</div>
+            <div className="space-y-1"><Label className="text-xs">{t("auto.documentFileField", "Target file field")}</Label><Select value={draft.targetFileFieldKey} onValueChange={(targetFileFieldKey) => onChange({ targetFileFieldKey, targetDocumentTypeId: "" })}><SelectTrigger><SelectValue placeholder={t("auto.chooseFileField", "Choose file field")} /></SelectTrigger><SelectContent>{fileFields.map((field) => <SelectItem key={field.fieldKey} value={field.fieldKey}>{ml(field.nameJson) || field.fieldKey}</SelectItem>)}</SelectContent></Select>{!draft.targetFileFieldKey && <p className="text-xs text-red-600">{t("auto.fileFieldRequired", "File field is required")}</p>}</div>
+            {outputField?.fieldType === "files" && <div className="space-y-1">
+              <Label className="text-xs">{t("statuses.documentType", "Тип документа")}</Label>
+              <Select value={draft.targetDocumentTypeId} onValueChange={targetDocumentTypeId=>onChange({targetDocumentTypeId})}>
+                <SelectTrigger data-testid={`select-document-type-${index}`}><SelectValue placeholder={t("statuses.documentType", "Тип документа")} /></SelectTrigger>
+                <SelectContent>{normalizeDocumentTypes(outputField.fileConfigJson).map(type=><SelectItem key={type.id} value={type.id}>{type.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>}
             <div className="space-y-2 sm:col-span-2"><Label className="text-xs">{t("auto.documentFilename", "Динамическое имя файла")}</Label><DriveNameTemplateEditor sections={typeof draft.filenameTemplate === "object" ? draft.filenameTemplate.sections : [{ kind: "text", text: draft.filenameTemplate }]} onChange={(sections) => onChange({ filenameTemplate: { sections } })} t={t} entityOnlyId={currentEntityId} defaultSource={`e:${currentEntityId}`} previewExtension={draft.outputFormat} />{!(typeof draft.filenameTemplate === "object" ? draft.filenameTemplate.sections.some((section) => section.kind === "text" ? Boolean(section.text?.trim()) : section.kind === "field" ? Boolean(section.fieldKey?.trim()) : true) : draft.filenameTemplate.trim()) && <p className="text-xs text-red-600">{t("auto.filenameRequired", "Добавьте хотя бы одну непустую секцию имени")}</p>}</div>
-            <div className="space-y-1 sm:col-span-2"><Label className="text-xs">{t("auto.documentOverwrite", "Если в целевом поле уже есть файл")}</Label><Select value={draft.overwrite} onValueChange={(overwrite) => onChange({ overwrite: overwrite as "replace" | "error" })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="replace">{t("auto.replace", "Заменить существующий файл")}</SelectItem><SelectItem value="error">{t("auto.failIfExists", "Завершить с ошибкой без замены")}</SelectItem></SelectContent></Select><p className="text-xs text-slate-500">{t("auto.documentOverwriteHint", "Проверяется значение file-поля записи в базе ERP, а не наличие файла с таким именем в папке.")}</p></div>
+            <div className="space-y-1 sm:col-span-2"><Label className="text-xs">{t("auto.documentOverwrite", "Если в целевом поле уже есть файл")}</Label><Select value={draft.overwrite} onValueChange={(overwrite) => onChange({ overwrite: overwrite as "replace" | "error" })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="replace">{t("auto.replace", "Заменить существующий файл")}</SelectItem><SelectItem value="error">{t("auto.failIfExists", "Завершить с ошибкой без замены")}</SelectItem></SelectContent></Select><p className="text-xs text-slate-500">{outputField?.fieldType === "files" ? t("auto.documentVersionHint", "Замена сохраняет предыдущую версию этого шаблона. Другие документы не меняются.") : t("auto.documentOverwriteHint", "Проверяется значение file-поля записи в базе ERP, а не наличие файла с таким именем в папке.")}</p></div>
           </div>
         </div>
       )}

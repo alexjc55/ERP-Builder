@@ -1,3 +1,4 @@
+import { documentTargetConfig } from "../lib/document-attachment";
 import express, { Router, type IRouter } from "express";
 import {
   db,
@@ -195,7 +196,7 @@ export function presentGenerationOutput(raw: unknown): Record<string, unknown> |
 
 type OrphanAction = "retry_writeback" | "delete_output" | "mark_resolved";
 type OrphanOutcome = "attached" | "deleted" | "acknowledged";
-type Recovery = { targetFileFieldKey: string; driveFolderId: string; overwrite: "replace" | "error" };
+type Recovery = { targetDocumentTypeId?:string; slotId?:string; targetFileFieldKey: string; driveFolderId: string; overwrite: "replace" | "error" };
 type RecoveryClaim = { action: OrphanAction; actorUserId: number; startedAt: string };
 export const ORPHAN_RECOVERY_CLAIM_LEASE_MS = 5 * 60 * 1000;
 
@@ -247,6 +248,8 @@ export function validDriveOrphan(raw: unknown): { file: Record<string, unknown>;
   if (root.orphaned !== true || f.kind !== "gdrive" || typeof f.fileId !== "string" ||
       typeof r.targetFileFieldKey !== "string" || typeof r.driveFolderId !== "string" ||
       (r.overwrite !== "replace" && r.overwrite !== "error")) return undefined;
+  if ((r.targetDocumentTypeId != null || r.slotId != null) &&
+    (typeof r.targetDocumentTypeId !== 'string' || !r.targetDocumentTypeId || typeof r.slotId !== 'string' || !r.slotId)) return undefined;
   return { file: f, recovery: r as Recovery, resolution: root.orphanResolution as Record<string, unknown> | undefined };
 }
 
@@ -445,8 +448,8 @@ router.post("/document-generation-runs/:id/orphan-action", requireAuth, requireA
           throw new OrphanResolutionError("Target record is outside the caller's visible row scope", 403);
         }
         const target = fields.find((field) => field.fieldKey === orphan.recovery.targetFileFieldKey);
-        if (!target || target.fieldType !== "file" || resolveFieldAccess(target, perms, await getUserRoleIds(req), run.entityId) !== "edit" ||
-            !fileFieldAllowsGdrive(target.fileConfigJson)) throw new OrphanResolutionError("Target file field is not writable for Google Drive", 403);
+        if (!target || resolveFieldAccess(target, perms, await getUserRoleIds(req), run.entityId) !== "edit" ||
+            !fileFieldAllowsGdrive(documentTargetConfig(target.fieldType,target.fileConfigJson,orphan.recovery.targetDocumentTypeId))) throw new OrphanResolutionError("Target file field is not writable for Google Drive", 403);
         if (!(await isGoogleDriveModuleEnabled())) throw new OrphanResolutionError("Google Drive module is disabled", 403);
         const [managed] = await tx.select({ id: googleDriveFoldersTable.driveFolderId }).from(googleDriveFoldersTable)
           .where(eq(googleDriveFoldersTable.driveFolderId, orphan.recovery.driveFolderId));
@@ -481,7 +484,7 @@ router.post("/document-generation-runs/:id/orphan-action", requireAuth, requireA
       if (!attached) {
         let displaced: unknown;
         const ok = await systemUpdateRecord(claimed.run.recordId, { [claimed.orphan.recovery.targetFileFieldKey]: claimed.orphan.file }, undefined, req.user!.userId, req.log,
-          lockedDocumentWriteOptions({ outputFormat: "docx", destination: "gdrive", driveFolderId: claimed.orphan.recovery.driveFolderId, targetFileFieldKey: claimed.orphan.recovery.targetFileFieldKey, filenameTemplate: "recovery", overwrite: claimed.orphan.recovery.overwrite }, (v) => { displaced = v; }));
+          lockedDocumentWriteOptions({ outputFormat: "docx", destination: "gdrive", driveFolderId: claimed.orphan.recovery.driveFolderId, targetFileFieldKey: claimed.orphan.recovery.targetFileFieldKey, targetDocumentTypeId:claimed.orphan.recovery.targetDocumentTypeId, filenameTemplate: "recovery", overwrite: claimed.orphan.recovery.overwrite }, (v) => { displaced = v; }, claimed.orphan.recovery.slotId));
         if (!ok) throw new OrphanResolutionError("Could not write orphaned output to target file field");
         if (claimed.orphan.recovery.overwrite === "replace") await trashPriorLocalFile(claimed.run.entityId, claimed.run.recordId, claimed.orphan.recovery.targetFileFieldKey, displaced, req.user!.userId)
           .catch((trashError) => req.log.error({ err: trashError, runId: claimed.run.id }, "Failed to trash replaced recovered file"));
@@ -529,8 +532,8 @@ router.post("/document-generation-runs/:id/orphan-action", requireAuth, requireA
           throw new OrphanResolutionError("Target record is outside the caller's visible row scope", 403);
         }
         const target = fields.find((field) => field.fieldKey === orphan.recovery.targetFileFieldKey);
-        if (!target || target.fieldType !== "file" || resolveFieldAccess(target, perms, await getUserRoleIds(req), run.entityId) !== "edit" ||
-            !fileFieldAllowsGdrive(target.fileConfigJson)) throw new OrphanResolutionError("Target file field is not writable for Google Drive", 403);
+        if (!target || resolveFieldAccess(target, perms, await getUserRoleIds(req), run.entityId) !== "edit" ||
+            !fileFieldAllowsGdrive(documentTargetConfig(target.fieldType,target.fileConfigJson,orphan.recovery.targetDocumentTypeId))) throw new OrphanResolutionError("Target file field is not writable for Google Drive", 403);
         if (!(await isGoogleDriveModuleEnabled())) throw new OrphanResolutionError("Google Drive module is disabled", 403);
         const [managed] = await tx.select({ id: googleDriveFoldersTable.driveFolderId }).from(googleDriveFoldersTable)
           .where(eq(googleDriveFoldersTable.driveFolderId, orphan.recovery.driveFolderId));
@@ -630,8 +633,8 @@ router.post("/document-generation-runs/:id/orphan-action", requireAuth, requireA
       }
       const roles = await getUserRoleIds(req);
       const target = fields.find((field) => field.fieldKey === orphan.recovery.targetFileFieldKey);
-      if (!target || target.fieldType !== "file" || resolveFieldAccess(target, perms, roles, run.entityId) !== "edit" ||
-          !fileFieldAllowsGdrive(target.fileConfigJson)) throw new OrphanResolutionError("Target file field is not writable for Google Drive", 403);
+      if (!target || resolveFieldAccess(target, perms, roles, run.entityId) !== "edit" ||
+          !fileFieldAllowsGdrive(documentTargetConfig(target.fieldType,target.fileConfigJson,orphan.recovery.targetDocumentTypeId))) throw new OrphanResolutionError("Target file field is not writable for Google Drive", 403);
       const [managed] = await tx.select({ id: googleDriveFoldersTable.driveFolderId }).from(googleDriveFoldersTable)
         .where(eq(googleDriveFoldersTable.driveFolderId, orphan.recovery.driveFolderId));
       if (!managed || managed.id !== orphan.recovery.driveFolderId) throw new OrphanResolutionError("Stored Drive folder is not managed");
