@@ -210,6 +210,18 @@
     "he": "הוספת אפשרות"
   },
   {
+    "key": "inbound.skipUserIfEmpty",
+    "ru": "Пропустить шаг, если данные пользователя не переданы",
+    "en": "Skip this step if no user data was supplied",
+    "he": "דלג על שלב זה אם לא נמסרו פרטי משתמש"
+  },
+  {
+    "key": "inbound.skipUserHint",
+    "ru": "Только для необязательного поля, когда все данные поиска пусты. Если данные переданы, пользователь должен быть найден.",
+    "en": "Only for optional fields when all lookup inputs are empty. If data is supplied, the user must be found.",
+    "he": "רק בשדה שאינו חובה וכאשר כל ערכי החיפוש ריקים. אם נמסרו נתונים, חובה למצוא את המשתמש."
+  },
+  {
     "key": "inbound.skipDuplicate",
     "ru": "Пропускать без изменений при совпадении связи и итогового значения поля",
     "en": "Skip without changes when the link and final field value match",

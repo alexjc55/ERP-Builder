@@ -569,3 +569,17 @@ mtime_ms = 1797785052603
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/92b6f293-0b5b-414c-8e5d-f028a33f6fe2/8980489b-b2d3-43c4-8978-8b766e32a30a"
 storage_version_token = "1797785093956797"
 content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+[[outputs]]
+id = "9CMQxvj5SO-yFyHOnvMoA"
+uri = "file://generated-artifacts/from-crm-optional-users.zip"
+type = "unspecified"
+title = "SQL для from CRM на удалённом сервере"
+description = "Создаёт черновик на основе опубликованных настроек. Не запускает доставки и не меняет обязательность полей."
+logical_id = "c75848f7-e4f5-4a62-8aaa-71287920450c"
+content_hash = "sha256:5961169dd7e6ce7856440fcfd33ffdd5bfb9a3886b123324a64f4f139c78477b"
+size = 2402
+mtime_ms = 1797798720554
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/c75848f7-e4f5-4a62-8aaa-71287920450c/cadd8eef-aa17-432e-9f1c-15bae4ccdf9b"
+storage_version_token = "1797798729408470"
+content_type = "application/octet-stream"

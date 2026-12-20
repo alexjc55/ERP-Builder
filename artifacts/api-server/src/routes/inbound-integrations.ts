@@ -47,7 +47,7 @@ import { validatePageValues } from "./page-fields";
 import { lockAndValidateGdriveFileReferences } from "../lib/gdrive-file-reference-lock";
 import { getAccessToken, getConnection, isGoogleDriveModuleEnabled, uploadToFolder, getDriveFileMetadata, trashDriveFile } from "../lib/googleDrive";
 import type { FileFieldConfig, DriveNameSection } from "@workspace/db";
-import { inboundFileEntries, validateInboundMapping, resolveInboundValue, readInboundPath, type InboundMatch, type InboundStep } from "../lib/inbound-mapping";
+import { userSearchRules, omitSkippedUserReferences, inboundFileEntries, validateInboundMapping, resolveInboundValue, readInboundPath, type InboundMatch, type InboundStep } from "../lib/inbound-mapping";
 import { INBOUND_SECRET_PREFIX, classifyInboundDuplicate, hashInboundSecret, parseInboundBearer } from "../lib/inbound-auth";
 import { inboundSafetyIssues, inboundEventAllowed, inboundRoleIsPrivileged, isInboundGuestRole } from "../lib/inbound-safety";
 import {
@@ -451,7 +451,7 @@ async function processDelivery(deliveryId: number, dryRun: boolean): Promise<voi
       for (const step of checked.mapping.steps) {
         currentStepKey = step.key;
         const sources = step.source ? readInboundPath(delivery.payloadJson, step.source) : delivery.payloadJson;
-        const items = Array.isArray(sources) ? sources : [sources];
+        const items = Array.isArray(sources) && !(step.skipUserIfEmpty && !sources.length) ? sources : [sources];
         processedItems += items.length;
         if (processedItems > 500) throw new Error("Delivery exceeds the limit of 500 step executions");
         for (const source of items) await executeStep(tx, authReq, integration.id, deliveryId, step, source, results, events, dryRun, uploadedFileIds, backingUser?.email, fileRun);
@@ -495,7 +495,7 @@ async function processDelivery(deliveryId: number, dryRun: boolean): Promise<voi
           deliveryId, attemptNumber: delivery.attemptCount,
           stepKey,
           status: fileRun.warnings.has(stepKey) ? "completed_with_warnings" : "completed",
-          action: "validated",
+          action: fileRun.skippedUsers?.has(stepKey) ? "skipped" : "validated",
           message: [...(fileRun.selections?.get(stepKey) ?? []), ...(fileRun.warnings.get(stepKey) ?? []), ...(fileRun.skipped?.has(stepKey) ? [`Пропущено дублей: ${fileRun.skipped.get(stepKey)}`] : [])].join("\n") || "Dry run passed; changes rolled back",
         })));
       }
@@ -507,7 +507,7 @@ async function processDelivery(deliveryId: number, dryRun: boolean): Promise<voi
         deliveryId, attemptNumber: delivery.attemptCount,
         stepKey,
         status: fileRun.warnings.has(stepKey) ? "completed_with_warnings" : "completed",
-        action: "validated",
+        action: fileRun.skippedUsers?.has(stepKey) ? "skipped" : "validated",
         message: [...(fileRun.selections?.get(stepKey) ?? []), ...(fileRun.warnings.get(stepKey) ?? []), ...(fileRun.skipped?.has(stepKey) ? [`Пропущено дублей: ${fileRun.skipped.get(stepKey)}`] : [])].join("\n") || "Dry run step passed before a later step failed",
       })));
     }
@@ -533,8 +533,9 @@ async function executeStep(
   integrationEmail?: string,
   fileRun: FileRun = { attempts: 0, warnings: new Map() },
 ): Promise<void> {
+  step = omitSkippedUserReferences(step, fileRun.skippedUsers);
   if (step.target.kind === "user") {
-    await executeUserStep(tx, req, integrationId, deliveryId, step, source, results, events);
+    await executeUserStep(tx, req, integrationId, deliveryId, step, source, results, events, fileRun);
     return;
   }
   if (step.target.kind === "page") {
@@ -937,7 +938,7 @@ export function selectInboundTaggedFile(source: unknown, tag: string): Record<st
   return candidates.find((candidate) => candidate && typeof candidate === "object" && (candidate as Record<string, unknown>).file_tag === tag) as Record<string, unknown> | undefined;
 }
 
-type FileRun = { selections?: Map<string,string[]>; skipped?: Map<string,number>; attempts: number; warnings: Map<string, string[]> };
+type FileRun = { skippedUsers?: Set<string>; selections?: Map<string,string[]>; skipped?: Map<string,number>; attempts: number; warnings: Map<string, string[]> };
 async function resolveInboundFiles(tx: Executor, step: InboundStep, source: unknown, fields: typeof entityFieldsTable.$inferSelect[], values: Record<string, unknown>, dryRun: boolean, uploadedFileIds: string[], integrationEmail: string | undefined, run: FileRun, previous: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
   const warn = (msg: string) => {
@@ -1018,14 +1019,24 @@ async function resolveInboundFiles(tx: Executor, step: InboundStep, source: unkn
   return out;
 }
 
-async function executeUserStep(tx: Executor, req: Request, integrationId: number, deliveryId: number, step: InboundStep, source: unknown, results: Map<string, { id: number }>, events: EventInput[]) {
+async function executeUserStep(tx: Executor, req: Request, integrationId: number, deliveryId: number, step: InboundStep, source: unknown, results: Map<string, { id: number }>, events: EventInput[], run: FileRun) {
   if (step.target.kind !== "user") return;
   const [field] = await tx.select().from(entityFieldsTable).where(eq(entityFieldsTable.id, step.target.fieldId));
   if (!field || !field.isActive || field.fieldType !== "user")
     throw new Error(`Step ${step.key}: user target field is unavailable`);
+  const matches = userSearchRules(step, source, results, field.isRequired);
+  if (!matches) {
+    results.delete(step.key);
+    (run.skippedUsers ??= new Set()).add(step.key);
+    const message = "Нет данных для поиска необязательного пользователя";
+    (run.selections ??= new Map()).set(step.key, [message]);
+    await logStep(tx, deliveryId, step.key, "completed", "skipped", null, message);
+    return;
+  }
+  run.skippedUsers?.delete(step.key);
   const values = Object.fromEntries(Object.entries(step.values ?? {}).map(([k, v]) => [k, resolveInboundValue(v, source, results)]));
   const email = String(values.email ?? "").trim().toLowerCase();
-  let id = await findUserMatch(tx, integrationId, step, source, results);
+  let id = await findUserMatch(tx, integrationId, { ...step, matches }, source, results);
   let createdUser = false;
   if (!id) {
     if (step.operation === "find" || step.operation === "update") throw new Error(`Step ${step.key}: user not found`);
@@ -1187,7 +1198,7 @@ export function isSystemIdAtOrAboveMatchMaximum(id: number, maxValueExclusive: n
   return maxValueExclusive != null && Number.isFinite(id) && id >= maxValueExclusive;
 }
 
-async function logStep(tx: Executor, deliveryId: number, stepKey: string, status: string, action: string, targetId: number, message?: string) {
+async function logStep(tx: Executor, deliveryId: number, stepKey: string, status: string, action: string, targetId: number | null, message?: string) {
   await tx.insert(inboundDeliveryStepLogsTable).values({ deliveryId, stepKey,
     attemptNumber: sql`(SELECT attempt_count FROM inbound_deliveries WHERE id = ${deliveryId})`,
     status: message && action !== 'skipped' ? 'completed_with_warnings' : status, action, targetId, message });

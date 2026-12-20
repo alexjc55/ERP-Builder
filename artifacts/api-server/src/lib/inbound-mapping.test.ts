@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { inboundFileEntries, readInboundPath, resolveInboundValue, validateInboundMapping } from "./inbound-mapping";
+import { userSearchRules, omitSkippedUserReferences, type InboundStep, inboundFileEntries, readInboundPath, resolveInboundValue, validateInboundMapping } from "./inbound-mapping";
 import { isPrivilegedRole } from "../middlewares/permissions";
 import { NO_ACCESS_PERMS } from "@workspace/db";
 
@@ -264,4 +264,32 @@ test('conditional lines select the correct document and preserve numbering and t
   assert(valid(operand));
   assert(!valid({...operand,variants:[operand.variants[0],operand.variants[0]]}));
   assert(!valid({...operand,variants:[variant('a','num','')]}));
+});
+
+test('optional user find skips only when every lookup input is empty', () => {
+  const rule = (path: string) => ({kind:'fields' as const, conditions:[{fieldKey:'email',value:{operand:{kind:'source' as const,path}}}]});
+  const step: InboundStep = {key:'staff',operation:'find',target:{kind:'user',fieldId:1,roleId:1},
+    skipUserIfEmpty:true,matches:[rule('email'),rule('name')]};
+  const results = new Map();
+  for (const email of [null,undefined,'','  ']) {
+    assert.equal(userSearchRules(step,{email},results,false),null);
+    assert.throws(()=>userSearchRules(step,{email},results,true),/required user/);
+  }
+  assert.deepEqual(userSearchRules(step,{name:'unknown'},results,false),[rule('name')]);
+  assert.throws(()=>userSearchRules(step,{email:[]},results,false),/invalid user/);
+  assert.deepEqual(userSearchRules({...step,skipUserIfEmpty:false},{},results,false),step.matches);
+  assert.equal(validateInboundMapping({steps:[step]}).ok,true);
+  for(const patch of [{operation:'upsert'},{skipUserIfEmpty:'true'},{matches:[]},{target:{kind:'entity',entityId:1}}])
+    assert.equal(validateInboundMapping({steps:[{...step,...patch}]}).ok,false);
+  const partial: InboundStep = {...step,matches:[{kind:'fields',conditions:[...rule('name').conditions,...rule('email').conditions]}]};
+  assert.throws(()=>userSearchRules(partial,{name:'present'},results,false),/incomplete/);
+});
+
+test('skipped users do not erase an assigned user on update',()=>{
+  const step: InboundStep={key:'order',operation:'update',target:{kind:'entity',entityId:2},values:{
+    designer:{operand:{kind:'result',step:'designer'}},manufacturer:{operand:{kind:'result',step:'manufacturer'}}}};
+  const filtered=omitSkippedUserReferences(step,new Set(['designer']));
+  assert.deepEqual(Object.keys(filtered.values!),['manufacturer']);
+  assert.equal(({designer:14,...filtered.values}).designer,14);
+  assert.ok(step.values?.designer);
 });

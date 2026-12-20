@@ -99,6 +99,7 @@ export interface InboundStep {
   values?: Record<string, InboundValue>;
   files?: FileRule[];
   updateOnMatch?: boolean;
+  skipUserIfEmpty?: boolean;
   skipDuplicate?: { fieldKey: string; relationId: number };
   links?: { relationId: number; toStep: string }[];
   _uiEntityId?: number;
@@ -807,7 +808,7 @@ function StepCard({ step, idx, steps, entities, roles, pages, analyzedPaths, onC
             
             <div className="space-y-1.5">
               <Label className="text-xs text-slate-500">{t("inbound.operation", "Операция")}</Label>
-              <Select value={step.operation} onValueChange={v => update({ operation: v, skipDuplicate: undefined })}>
+              <Select value={step.operation} onValueChange={v => update({ operation: v, skipDuplicate: undefined, skipUserIfEmpty: undefined })}>
                 <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="upsert">{t("inbound.operationUpsert", "Найти или создать (Upsert)")}</SelectItem>
@@ -825,9 +826,9 @@ function StepCard({ step, idx, steps, entities, roles, pages, analyzedPaths, onC
                   update({ target: { kind: "user", fieldId: 0, roleId: 0 }, _uiEntityId: entities[0]?.id });
                  } else if (v === "page") {
                    const page = pages.find((item: any) => (item.entityId ?? item.mirrorEntityId) != null);
-                   update({ target: { kind: "page", pageId: page?.id ?? 0, entityId: page?.entityId ?? page?.mirrorEntityId ?? 0 }, operation: "update", _uiEntityId: undefined });
+                   update({ skipUserIfEmpty: undefined, target: { kind: "page", pageId: page?.id ?? 0, entityId: page?.entityId ?? page?.mirrorEntityId ?? 0 }, operation: "update", _uiEntityId: undefined });
                 } else {
-                  update({ target: { kind: "entity", entityId: entities[0]?.id || 0 }, _uiEntityId: undefined });
+                  update({ skipUserIfEmpty: undefined, target: { kind: "entity", entityId: entities[0]?.id || 0 }, _uiEntityId: undefined });
                 }
               }}>
                 <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
@@ -886,6 +887,15 @@ function StepCard({ step, idx, steps, entities, roles, pages, analyzedPaths, onC
               />
             </div>
           </div>
+           {isUserTarget && step.operation === "find" && (
+             <div className="space-y-1 text-xs">
+               <label className="flex items-center gap-2">
+                 <Checkbox checked={!!step.skipUserIfEmpty} onCheckedChange={v => update({skipUserIfEmpty: v === true || undefined})} />
+                 {t("inbound.skipUserIfEmpty", "Пропустить шаг, если данные пользователя не переданы")}
+               </label>
+               <p className="ms-6 text-slate-500">{t("inbound.skipUserHint", "Только для необязательного поля, когда все данные поиска пусты. Если данные переданы, пользователь должен быть найден.")}</p>
+             </div>
+           )}
            {!isUserTarget && ["upsert", "update"].includes(step.operation) && (
              <label className="flex items-center gap-2 text-xs text-slate-600">
                <Checkbox checked={step.updateOnMatch !== false} onCheckedChange={(checked) => update({ updateOnMatch: checked === true })} />

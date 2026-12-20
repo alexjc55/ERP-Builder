@@ -59,6 +59,7 @@ export interface InboundStep {
     | { kind: "entity" | "page"; entityId: number; pageId?: number }
     | { kind: "user"; fieldId: number; roleId: number; entityId?: never; pageId?: number };
   operation: "find" | "create" | "update" | "upsert";
+  skipUserIfEmpty?: boolean;
   matches?: InboundMatch[];
   values?: Record<string, InboundValue>;
   /** Download one tagged source file into a configured Google Drive file field. */
@@ -146,6 +147,11 @@ export function validateInboundMapping(input: unknown): { ok: true; mapping: Inb
     }
     if (step.updateOnMatch !== undefined && typeof step.updateOnMatch !== "boolean") errors.push(`${at}.updateOnMatch must be boolean`);
     if (step.updateOnMatch !== undefined && step.target?.kind === "user") errors.push(`${at}.updateOnMatch is only supported for entity/page targets`);
+    if (step.skipUserIfEmpty !== undefined && (typeof step.skipUserIfEmpty !== "boolean" ||
+        step.target?.kind !== "user" || step.operation !== "find" || !step.matches?.length ||
+        step.matches.some(m => m.kind !== "fields" && !m.value))) {
+      errors.push(`${at}.skipUserIfEmpty requires a user lookup with matching criteria`);
+    }
     if (step.skipDuplicate !== undefined) {
       const rule = step.skipDuplicate;
       if (!rule || step.operation !== 'create' || step.target?.kind !== 'entity' ||
@@ -331,4 +337,37 @@ export function inboundFileEntries(source: unknown, rule: FileRule, report?: (me
     }
     return {url, name:selectedName};
   });
+}
+
+// Check the supplied inputs before coercion (Number(null) would become 0).
+// A partly filled AND rule is not an absent identity.
+export function userSearchRules(step: InboundStep, source: unknown, results: Map<string, {id:number}>, required: boolean) {
+  if (!step.skipUserIfEmpty || step.operation !== "find" || step.target.kind !== "user") return step.matches ?? [];
+  let supplied = false;
+  const eligible = (step.matches ?? []).filter(match => {
+    const specs = match.kind === "fields" ? match.conditions?.map(c => c.value) : [match.value];
+    if (!specs?.length) throw Error(`Step ${step.key}: missing user search criteria`);
+    const present = specs.map(spec => {
+      if (!spec) throw Error(`Step ${step.key}: missing user search input`);
+      const raw = resolveInboundValue({...spec, transforms: []}, source, results);
+      if (raw == null || (typeof raw === "string" && !raw.trim())) return false;
+      supplied = true;
+      if (typeof raw !== "string" && typeof raw !== "number") throw Error(`Step ${step.key}: invalid user search input`);
+      const value = resolveInboundValue(spec, source, results);
+      return value != null && String(value).trim() !== "";
+    });
+    return present.every(Boolean);
+  });
+  if (eligible.length) return eligible;
+  if (supplied) throw Error(`Step ${step.key}: incomplete user search input`);
+  if (required) throw Error(`Step ${step.key}: required user data missing`);
+  return null;
+}
+
+export function omitSkippedUserReferences(step: InboundStep, skipped?: ReadonlySet<string>): InboundStep {
+  if (!skipped?.size || !step.values) return step;
+  // Omit rather than assign undefined, which would clear an existing user on update.
+  const values = Object.fromEntries(Object.entries(step.values).filter(([,v]) =>
+    v.concat || v.operand.kind !== "result" || !skipped.has(v.operand.step) || "default" in v));
+  return {...step, values};
 }
