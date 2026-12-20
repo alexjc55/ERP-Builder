@@ -527,3 +527,17 @@ mtime_ms = 1797698996067
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/153ed8ea-bb09-4efc-9392-78d88f422955/b06af66b-7bb6-425f-b160-fb58787f3384"
 storage_version_token = "1797699008292305"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "lOJ2g0nnHZdUawQRNqM9o"
+uri = "file://generated-artifacts/inbound-attempts-fastpanel.zip"
+type = "unspecified"
+title = "Входящие интеграции — обновление для FASTPANEL"
+description = "SQL для phpPgAdmin и инструкция. Код ERP обновляется из GitHub отдельно."
+logical_id = "ac539456-7dfe-4c4a-bd22-fc3bd91d60f7"
+content_hash = "sha256:ef2bd68b4eeed3546407b9e0d6de3e276e10b29ef54b7585d520b29263cf1416"
+size = 1801
+mtime_ms = 1797745830402
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/ac539456-7dfe-4c4a-bd22-fc3bd91d60f7/2c6382fb-7ea7-48ea-868a-2584f746a728"
+storage_version_token = "1797745850248175"
+content_type = "application/octet-stream"

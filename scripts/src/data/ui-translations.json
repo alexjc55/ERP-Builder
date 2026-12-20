@@ -1,5 +1,47 @@
 [
   {
+    "key": "inbound.log.optional",
+    "ru": "Пропустить без предупреждения",
+    "en": "Skip without warning",
+    "he": "דלג ללא אזהרה"
+  },
+  {
+    "key": "inbound.log.attempt",
+    "ru": "Попытка",
+    "en": "Attempt",
+    "he": "ניסיון"
+  },
+  {
+    "key": "inbound.log.old",
+    "ru": "Ранее",
+    "en": "Earlier",
+    "he": "קודם"
+  },
+  {
+    "key": "inbound.log.failed",
+    "ru": "Ошибка",
+    "en": "Failed",
+    "he": "נכשל"
+  },
+  {
+    "key": "inbound.log.success",
+    "ru": "Успешно",
+    "en": "Successful",
+    "he": "הצליח"
+  },
+  {
+    "key": "inbound.log.warning",
+    "ru": "С предупреждениями",
+    "en": "With warnings",
+    "he": "עם אזהרות"
+  },
+  {
+    "key": "inbound.log.running",
+    "ru": "Обрабатывается",
+    "en": "Processing",
+    "he": "בעיבוד"
+  },
+  {
     "key": "gdrive.monitor.invalid_grant",
     "ru": "Google отклонил разрешение: оно могло истечь или быть отозвано. Переподключите прежний аккаунт.",
     "en": "Google rejected the grant. It may have expired or been revoked. Reconnect the same account.",

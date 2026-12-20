@@ -7784,6 +7784,7 @@ components:
       properties:
         id: { type: integer }
         deliveryId: { type: integer }
+        attemptNumber: { type: [integer, "null"] }
         stepKey: { type: string }
         status: { type: string }
         action: { type: [string, "null"] }

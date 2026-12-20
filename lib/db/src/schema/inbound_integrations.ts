@@ -78,6 +78,7 @@ export const inboundDeliveriesTable = pgTable(
 export const inboundDeliveryStepLogsTable = pgTable("inbound_delivery_step_logs", {
   id: serial("id").primaryKey(),
   deliveryId: integer("delivery_id").notNull(),
+  attemptNumber: integer("attempt_number"),
   stepKey: text("step_key").notNull(),
   status: text("status").notNull(),
   action: text("action"),

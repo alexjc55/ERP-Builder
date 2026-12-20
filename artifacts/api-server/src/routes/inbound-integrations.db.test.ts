@@ -309,6 +309,30 @@ test("inbound worker PostgreSQL concurrency and atomicity regressions", async (t
     assert.equal(logs.length, 2);
   });
 
+  await t.test("missing optional tagged file is silent; retry keeps previous failure separate", async () => {
+    await db.insert(entityFieldsTable).values({entityId: ids.entity!, fieldKey: 'attachment', fieldType: 'file',
+      nameJson:{en:'Attachment'},fileConfigJson:{allowedSources:['gdrive']}});
+    const mapping = (optional: boolean) => ({atomic:true, steps:[{key:'order',operation:'create',
+      target:{kind:'entity', entityId:ids.entity}, values:{name:source('name')},
+      files:[{fieldKey:'attachment',source:'files',mode:'array',filterPath:'tag',tag:'dwg',urlPath:'url',optional}]}]});
+    const id = await addDelivery(await addVersion(mapping(false)), 'file-retry');
+    const payloadJson = {event:'fixture', name:'File test', files:[{tag:'other'}]};
+    await db.update(inboundDeliveriesTable).set({payloadJson}).where(eq(inboundDeliveriesTable.id,id));
+    await claimAndProcessInboundDelivery(id);
+    assert.equal((await delivery(id)).status,'failed');
+    const mappingVersionId = await addVersion(mapping(true));
+    await db.update(inboundDeliveriesTable).set({mappingVersionId,status:'queued'}).where(eq(inboundDeliveriesTable.id,id));
+    await claimAndProcessInboundDelivery(id);
+    assert.equal((await delivery(id)).status,'completed');
+    const logs = await db.select().from(inboundDeliveryStepLogsTable).where(eq(inboundDeliveryStepLogsTable.deliveryId,id)).orderBy(inboundDeliveryStepLogsTable.id);
+    assert.deepEqual(logs.map(l=>[l.attemptNumber,l.status]), [[1,'failed'],[2,'completed']]);
+    assert.equal(logs[1]!.message,null);
+    const malformed = await addDelivery(mappingVersionId,'missing-url');
+    await db.update(inboundDeliveriesTable).set({payloadJson:{...payloadJson,files:[{tag:'dwg'}]}}).where(eq(inboundDeliveriesTable.id,malformed));
+    await claimAndProcessInboundDelivery(malformed);
+    assert.equal((await delivery(malformed)).status,'completed_with_warnings');
+  });
+
   await t.test("concurrent deliveries share one customer, order, and each external mapping", async () => {
     const a = await addDelivery(upsertVersion, "concurrent-a");
     const b = await addDelivery(upsertVersion, "concurrent-b");

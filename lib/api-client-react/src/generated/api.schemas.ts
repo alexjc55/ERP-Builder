@@ -2424,6 +2424,8 @@ export interface InboundWebhookAccepted {
 export interface InboundStepLog {
   id: number;
   deliveryId: number;
+  /** @nullable */
+  attemptNumber?: number | null;
   stepKey: string;
   status: string;
   /** @nullable */

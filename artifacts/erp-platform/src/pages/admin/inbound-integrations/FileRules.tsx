@@ -342,7 +342,7 @@ export function FileRules({
                         ? t("inbound.fileRequired", "Обязателен — остановить")
                         : t("inbound.stopFile", "Остановить обработку")}
                     </option>
-                    <option value="skip">{t("inbound.skipFile", "Пропустить с предупреждением")}</option>
+                    <option value="skip">{k === "optional" ? t("inbound.log.optional", "Пропустить без предупреждения") : t("inbound.skipFile", "Пропустить с предупреждением")}</option>
                   </select>
                 </label>
               ))}

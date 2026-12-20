@@ -1851,6 +1851,7 @@ export const DryRunInboundMappingResponse = zod.object({
   "steps": zod.array(zod.object({
   "id": zod.number(),
   "deliveryId": zod.number(),
+  "attemptNumber": zod.number().nullish(),
   "stepKey": zod.string(),
   "status": zod.string(),
   "action": zod.string().nullish(),
@@ -1921,6 +1922,7 @@ export const GetInboundDeliveryResponse = zod.object({
   "steps": zod.array(zod.object({
   "id": zod.number(),
   "deliveryId": zod.number(),
+  "attemptNumber": zod.number().nullish(),
   "stepKey": zod.string(),
   "status": zod.string(),
   "action": zod.string().nullish(),

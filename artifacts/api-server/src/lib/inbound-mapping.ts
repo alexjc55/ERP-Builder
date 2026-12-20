@@ -279,7 +279,7 @@ function applyTransform(transform: InboundTransform, value: unknown): unknown {
 export function inboundFileEntries(source: unknown, rule: FileRule, report?: (message: string) => void) {
   let selection: {count:number; date:string; skipped:number} | undefined;
   const input = readInboundPath(source, rule.source);
-  if (input == null || input === '') return [];
+  if (input == null || (typeof input === 'string' && !input.trim())) return [];
   const mode = rule.mode ?? 'array';
   let items: unknown[] = [input];
   if (mode === 'array') {
@@ -305,7 +305,11 @@ export function inboundFileEntries(source: unknown, rule: FileRule, report?: (me
         if (!best || (rule.pick==='newest' ? time>best.time : time<best.time)) best={item,time,date:String(raw).trim()};
       }
       if (best) selection={count:items.length,date:best.date,skipped};
-      else report?.(`${rule.fieldKey}: найдено ${items.length}, нет файлов с корректной датой`);
+      else if (items.length) {
+        report?.(`${rule.fieldKey}: найдено ${items.length}, нет файлов с корректной датой`);
+        // Candidates were supplied but unusable; distinct from an absent tag.
+        return [null];
+      }
       items=best?[best.item]:[];
     } else if (rule.pick !== 'all') items = rule.pick === 'last' ? items.slice(-1) : items.slice(0,1);
     if (items.length > 20) throw Error('За один раз можно получить до 20 файлов на правило');

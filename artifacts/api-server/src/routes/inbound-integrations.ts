@@ -282,7 +282,7 @@ adminRouter.post("/inbound-integrations/:id/dry-run", requireAuth, requireAdmin(
   }).returning();
   await processDelivery(delivery!.id, true);
   const [result] = await db.select().from(inboundDeliveriesTable).where(eq(inboundDeliveriesTable.id, delivery!.id));
-  const steps = await db.select().from(inboundDeliveryStepLogsTable).where(eq(inboundDeliveryStepLogsTable.deliveryId, delivery!.id));
+  const steps = await db.select().from(inboundDeliveryStepLogsTable).where(eq(inboundDeliveryStepLogsTable.deliveryId, delivery!.id)).orderBy(inboundDeliveryStepLogsTable.id);
   res.json({ delivery: result, steps, dryRun: true });
 });
 
@@ -294,13 +294,15 @@ adminRouter.post("/inbound-deliveries/:id/reprocess", requireAuth, requireAdmin(
     .where(eq(inboundIntegrationsTable.id, current.integrationId));
   if (!owner || owner.deletedAt) { res.status(410).json({ error: "Integration deleted; delivery cannot be reprocessed" }); return; }
   if (current.status === "processing") { res.status(409).json({ error: "Delivery is currently processing" }); return; }
+  const testOnly = req.body?.dryRun === true;
   const [row] = await db.update(inboundDeliveriesTable)
     .set({
-      status: "queued",
+      status: testOnly ? "processing" : "queued",
+      ...(testOnly ? {attemptCount: sql`${inboundDeliveriesTable.attemptCount} + 1`} : {}),
       errorCode: null,
       errorMessage: null,
       completedAt: null,
-      processingStartedAt: null,
+      processingStartedAt: testOnly ? new Date() : null,
       attentionDismissedAt: null,
     })
     // Recheck the snapshot state: a worker may claim/complete between the
@@ -313,12 +315,7 @@ adminRouter.post("/inbound-deliveries/:id/reprocess", requireAuth, requireAdmin(
     res.status(409).json({ error: "Delivery state changed; it was not reprocessed" });
     return;
   }
-  if (req.body?.dryRun === true) {
-    await db.update(inboundDeliveriesTable).set({
-      status: "processing",
-      processingStartedAt: new Date(),
-      attemptCount: sql`${inboundDeliveriesTable.attemptCount} + 1`,
-    }).where(eq(inboundDeliveriesTable.id, id));
+  if (testOnly) {
     void processDelivery(id, true).catch(() => {});
   } else {
     void recoverInboundDeliveries(1).catch(() => {});
@@ -358,7 +355,7 @@ adminRouter.get("/inbound-deliveries/:id", requireAuth, requireAdmin("inboundInt
   const id = int(req.params.id); if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
   const [delivery] = await db.select().from(inboundDeliveriesTable).where(eq(inboundDeliveriesTable.id, id));
   if (!delivery) { res.status(404).json({ error: "Delivery not found" }); return; }
-  const steps = await db.select().from(inboundDeliveryStepLogsTable).where(eq(inboundDeliveryStepLogsTable.deliveryId, id)).orderBy(inboundDeliveryStepLogsTable.createdAt);
+  const steps = await db.select().from(inboundDeliveryStepLogsTable).where(eq(inboundDeliveryStepLogsTable.deliveryId, id)).orderBy(inboundDeliveryStepLogsTable.id);
   res.json({ ...delivery, steps });
 });
 
@@ -495,34 +492,27 @@ async function processDelivery(deliveryId: number, dryRun: boolean): Promise<voi
     if (err instanceof DryRunRollback) {
       if (validatedStepKeys.length > 0) {
         await db.insert(inboundDeliveryStepLogsTable).values(validatedStepKeys.map((stepKey) => ({
-          deliveryId,
+          deliveryId, attemptNumber: delivery.attemptCount,
           stepKey,
-          status: "completed",
+          status: fileRun.warnings.has(stepKey) ? "completed_with_warnings" : "completed",
           action: "validated",
           message: [...(fileRun.selections?.get(stepKey) ?? []), ...(fileRun.warnings.get(stepKey) ?? []), ...(fileRun.skipped?.has(stepKey) ? [`Пропущено дублей: ${fileRun.skipped.get(stepKey)}`] : [])].join("\n") || "Dry run passed; changes rolled back",
         })));
       }
-      await db.update(inboundDeliveriesTable).set({ status: "completed_with_warnings", completedAt: new Date(), errorCode: "dry_run", errorMessage: "Validated successfully; changes rolled back" }).where(eq(inboundDeliveriesTable.id, deliveryId));
+      await db.update(inboundDeliveriesTable).set({ status: fileRun.warnings.size ? "completed_with_warnings" : "completed", completedAt: new Date(), errorCode: "dry_run", errorMessage: "Validated successfully; changes rolled back" }).where(eq(inboundDeliveriesTable.id, deliveryId));
       return;
     }
     if (dryRun && validatedStepKeys.length > 0) {
       await db.insert(inboundDeliveryStepLogsTable).values(validatedStepKeys.map((stepKey) => ({
-        deliveryId,
+        deliveryId, attemptNumber: delivery.attemptCount,
         stepKey,
-        status: "completed",
+        status: fileRun.warnings.has(stepKey) ? "completed_with_warnings" : "completed",
         action: "validated",
         message: [...(fileRun.selections?.get(stepKey) ?? []), ...(fileRun.warnings.get(stepKey) ?? []), ...(fileRun.skipped?.has(stepKey) ? [`Пропущено дублей: ${fileRun.skipped.get(stepKey)}`] : [])].join("\n") || "Dry run step passed before a later step failed",
       })));
     }
-    if (currentStepKey) {
-      await db.insert(inboundDeliveryStepLogsTable).values({
-        deliveryId,
-        stepKey: currentStepKey,
-        status: "failed",
-        message: [errorMessage(err), ...(fileRun.selections?.get(currentStepKey) ?? [])].join("\n"),
-      });
-    }
-    await failDelivery(deliveryId, "processing_failed", errorMessage(err));
+    await failDelivery(deliveryId, "processing_failed", errorMessage(err), currentStepKey,
+      currentStepKey ? fileRun.selections?.get(currentStepKey) : undefined);
   }
 }
 
@@ -972,7 +962,9 @@ async function resolveInboundFiles(tx: Executor, step: InboundStep, source: unkn
     if (!entries.length || entries.includes(null)) {
       const reason = `${spec.fieldKey}: файл не найден (${spec.source}${spec.tag ? ', '+spec.tag : ''})`;
       if (!spec.optional) throw Error(reason);
-      warn(reason);
+      // An optional rule accepts an absent source or no matching file. Keep
+      // diagnostics for matching entries with missing URL or unusable dates.
+      if (entries.includes(null)) warn(`${spec.fieldKey}: файл передан без ссылки или подходящей даты`);
     }
     return {multi,config,entries,spec};
   });
@@ -1196,10 +1188,20 @@ export function isSystemIdAtOrAboveMatchMaximum(id: number, maxValueExclusive: n
 }
 
 async function logStep(tx: Executor, deliveryId: number, stepKey: string, status: string, action: string, targetId: number, message?: string) {
-  await tx.insert(inboundDeliveryStepLogsTable).values({ deliveryId, stepKey, status, action, targetId, message });
+  await tx.insert(inboundDeliveryStepLogsTable).values({ deliveryId, stepKey,
+    attemptNumber: sql`(SELECT attempt_count FROM inbound_deliveries WHERE id = ${deliveryId})`,
+    status: message && action !== 'skipped' ? 'completed_with_warnings' : status, action, targetId, message });
 }
-async function failDelivery(id: number, code: string, message: string) {
-  await db.update(inboundDeliveriesTable).set({ status: "failed", errorCode: code, errorMessage: message.slice(0, 1000), completedAt: new Date() }).where(eq(inboundDeliveriesTable.id, id));
+async function failDelivery(id: number, code: string, message: string, stepKey?: string | null, details: string[] = []) {
+  await db.transaction(async tx => {
+    const [row] = await tx.update(inboundDeliveriesTable).set({ status: "failed", errorCode: code,
+      errorMessage: message.slice(0, 1000), completedAt: new Date() }).where(eq(inboundDeliveriesTable.id, id))
+      .returning({ attempt: inboundDeliveriesTable.attemptCount });
+    if (row) await tx.insert(inboundDeliveryStepLogsTable).values({
+      deliveryId: id, attemptNumber: row.attempt, stepKey: stepKey ?? 'delivery', status: 'failed',
+      message: [message.slice(0, 1000), ...details].join("\n"),
+    });
+  });
 }
 
 /**
