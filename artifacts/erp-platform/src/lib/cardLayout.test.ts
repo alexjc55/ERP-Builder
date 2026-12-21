@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  parseCardLayout, presetLayout, copyLayout, boundFieldKeys, layoutIssues, normalizeUnknownBindings, moveBlock,
+  relatedTableTarget, parseCardLayout, presetLayout, copyLayout, boundFieldKeys, layoutIssues, normalizeUnknownBindings, moveBlock,
   makeBlock, insertBlock, cardStyleVars, type CardLayout,
 } from "./cardLayout.ts";
 
@@ -304,4 +304,20 @@ test("section grid: parse keeps tab columns, placement and stretch; bands split 
   // Legacy tab without columns stays a single stack.
   const legacy = parseCardLayout({ version: 1, style: "standard", customStyle: {}, tabs: [{ id: "t", title: {}, sections: [sec("a")] }] });
   assert.equal(legacy!.tabs[0].columns, undefined);
+});
+
+test('count navigation targets the table tab only in the matching card mode', () => {
+  const layout = presetLayout(fields, 'standard');
+  const section = layout.tabs[0].sections[0];
+  section.blocks.push(makeBlock('field', 'products'));
+  const table = makeBlock('relatedTable', 'products');
+  table.modes = ['view', 'edit'];
+  layout.tabs.push({ ...layout.tabs[0], id: 'lines', sections: [{ ...section, id: 'positions', blocks: [table] }] });
+  for (const mode of ['edit', 'view'] as const) {
+    assert.deepEqual(relatedTableTarget(layout, mode, 'products'), { tabId: 'lines', blockId: table.id });
+    assert.equal(relatedTableTarget(layout, mode, 'client'), null);
+    assert.equal(relatedTableTarget(layout, mode), null);
+    assert.equal(relatedTableTarget(null, mode, 'products'), null);
+  }
+  assert.equal(relatedTableTarget(layout, 'create', 'products'), null);
 });

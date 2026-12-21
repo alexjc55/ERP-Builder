@@ -373,7 +373,7 @@ type RecordRowContext = {
   commitCell: (record: EntityRecord, field: Field, raw: CellValue) => boolean;
   commitPageCell: (record: EntityRecord, field: PageField, raw: CellValue) => boolean;
   commitStatus: (record: EntityRecord, value: string) => boolean;
-  openEdit: (record: EntityRecord) => void;
+  openEdit: (record: EntityRecord, viewing?: boolean, relatedField?: string) => void;
   openView: (record: EntityRecord) => void;
   archiveRecord: (record: EntityRecord) => void;
   unarchiveRecord: (record: EntityRecord) => void;
@@ -596,6 +596,8 @@ const EntityRecordTableRow = memo(function EntityRecordTableRow({
                 <td key={f.id} className={`px-4 py-3 max-w-[240px] ${f.wrapText ? "whitespace-normal break-words align-top" : "truncate"}`} style={{ ...pinStyle(`f:${f.id}`, rowBgConcrete), ...cellStyle, ...colWidthStyle(`f:${f.id}`) }}>
                   {f.fieldType === "relation" && f.relationConfigJson?.selectionMode === "multiple" ? (
                     <MultipleRelationPicker entityId={entityId} fieldKey={f.fieldKey} recordId={record.id}
+                      cardTarget={{ pageId, mode: canUpdate && !record.archivedAt && effFieldAccess(f) === "edit" ? "edit" : "view",
+                        open: mode => openEdit(record, mode === "view", f.fieldKey) }}
                       textDirection={cellDirection(f)}
                       showStatus={f.relationConfigJson?.showStatus} allowCreate={f.relationConfigJson?.allowCreate}
                       countSuffixJson={f.relationConfigJson?.countSuffixJson}
@@ -1016,6 +1018,7 @@ type RecordDialogState = {
   statusDirty: boolean;
   dialogRelationEditing: boolean;
   viewing: boolean;
+  relatedField?: string;
 };
 const emptyRecordDialog: RecordDialogState = {
   dialogOpen: false, editing: null, form: {}, statusId: NO_STATUS,
@@ -6067,13 +6070,13 @@ export function EntityRecords({
     openEdit(record, true);
   };
 
-  const openEdit = (record: EntityRecord, viewing = false) => {
+  const openEdit = (record: EntityRecord, viewing = false, relatedField?: string) => {
     editingVersionRef.current = record.version;
     const initial: FormState = {};
     const values = (record.valuesJson ?? {}) as Record<string, unknown>;
     for (const f of fields) initial[f.fieldKey] = valueToForm(f, values[f.fieldKey]);
     recordDialogRef.current?.setState({ ...emptyRecordDialog, dialogOpen: true, editing: record,
-      viewing, form: initial, statusId: record.statusId != null ? String(record.statusId) : NO_STATUS });
+      viewing, relatedField, form: initial, statusId: record.statusId != null ? String(record.statusId) : NO_STATUS });
   };
 
   // Deep-link support: a `?record=<id>` query param (e.g. from a dashboard
@@ -10053,6 +10056,7 @@ export function EntityRecords({
             <CardSnapshotGate snapshot={cardSnapshot}>{cardLayout => (
             <RecordFormBody
               cardLayout={cardLayout}
+              initialRelatedField={dialog.relatedField}
               entityId={entityId}
               pageId={permPageId}
               mode={viewing ? "view" : editing ? "edit" : "create"}
@@ -11318,6 +11322,7 @@ function RecordFormBody({
   lockedFieldKeys,
   formulaOptions: providedFormulaOptions,
   cardLayout,
+  initialRelatedField,
 }: {
   entityId: number;
   pageId?: number;
@@ -11346,6 +11351,7 @@ function RecordFormBody({
   /** Card-template layout snapshot taken when the form opened. Null/undefined =
    * the standard field list (unchanged legacy behavior). */
   cardLayout?: CardLayout | null;
+  initialRelatedField?: string;
 }) {
   // View is an existing record shown read-only: data loading follows edit.
   const mode: "create" | "edit" = requestedMode === "view" ? "edit" : requestedMode;
@@ -12092,7 +12098,7 @@ function RecordFormBody({
       )}
       {cardLayout ? (
         <>
-          <CardLayoutView layout={cardLayout} mode={requestedMode} renderBlock={renderCardBlock} />
+          <CardLayoutView layout={cardLayout} initialRelatedField={initialRelatedField} mode={requestedMode} renderBlock={renderCardBlock} />
           {fallbackRequired.length > 0 && (
             <div className="space-y-4 border-t border-amber-200 pt-4" data-testid="card-fallback-required">
               <p className="text-xs text-amber-700">{t("cards.fallbackRequired", "Обязательные поля, отсутствующие в карточке:")}</p>

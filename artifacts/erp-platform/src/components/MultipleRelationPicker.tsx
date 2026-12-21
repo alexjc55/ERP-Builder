@@ -1,3 +1,5 @@
+import { useCardTemplateSnapshot } from "@/lib/useCardTemplateSnapshot";
+import { relatedTableTarget } from "@/lib/cardLayout";
 import { useEffect, useState, type ReactNode } from "react";
 import { useGetEntityRelatedCandidates, useGetPageRelatedCandidates, useSetEntityRelatedLink, useSetPageRelatedLink, type PageRelatedCandidate } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -22,12 +24,14 @@ export function MultipleRelationPicker(props: {
   onEditingChange?: (open: boolean) => void;
   /** Optional replacement for the count trigger (e.g. card related tables show an explicit add/link button). */
   trigger?: ReactNode;
+  cardTarget?: CardTarget;
   renderQuickCreate?: (props: { open: boolean; onOpenChange: (open: boolean) => void; relatedEntityId: number; onCreated: (id: number, label: string | null) => void }) => ReactNode;
 }) {
   const { entityId, fieldKey, recordId, pageId, pageField, parentValue, dependent } = props;
   const t = useT();
   const ml = useML();
   const { lang } = useLang();
+  const [resolving, setResolving] = useState(false);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<number[]>([]);
   const [candidates, setCandidates] = useState<PageRelatedCandidate[]>([]);
@@ -96,10 +100,17 @@ export function MultipleRelationPicker(props: {
         {props.trigger}
       </button>
     ) : (
-    <button type="button" className="text-sm text-blue-700 underline underline-offset-4" onClick={() => changeOpen(true)}>
+    <button type="button" className="text-sm text-blue-700 underline underline-offset-4" disabled={resolving} aria-busy={resolving}
+      onClick={() => props.cardTarget ? setResolving(true) : changeOpen(true)}>
       <AffixedNumericValue config={{ displayAffix: ml(props.countSuffixJson), displayAffixPosition: "after" }}>{ids.length}</AffixedNumericValue>
     </button>
     )}
+    {resolving && props.cardTarget && <ResolveCountTarget entityId={entityId} fieldKey={fieldKey} target={props.cardTarget}
+      onResolved={hasTable => {
+        setResolving(false);
+        if (hasTable && props.cardTarget) props.cardTarget.open(props.cardTarget.mode);
+        else changeOpen(true);
+      }} />}
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="max-w-lg">
         <DialogHeader><DialogTitle>Связанные записи ({selected.length})</DialogTitle></DialogHeader>
@@ -154,4 +165,20 @@ export function MultipleRelationPicker(props: {
       },
     })}
   </>;
+}
+
+type CardTarget = { pageId?: number; mode: "edit" | "view"; open: (mode: "edit" | "view") => void };
+
+// Resolve only on click, never once per row during table rendering. The normal
+// card opening freezes its own layout; no picker candidates load on this path.
+function ResolveCountTarget({entityId, fieldKey, target, onResolved}: {
+  entityId: number; fieldKey: string; target: CardTarget; onResolved: (hasTable: boolean) => void;
+}) {
+  const snapshot = useCardTemplateSnapshot({open:true, entityId, pageId:target.pageId, mode:target.mode});
+  useEffect(() => {
+    if (snapshot.status === "ready") onResolved(!!relatedTableTarget(snapshot.layout, target.mode, fieldKey));
+    // On failure show the standard card's error/retry rather than a link editor.
+    if (snapshot.status === "error") onResolved(true);
+  }, [snapshot.status, snapshot.layout, fieldKey, target.mode, onResolved]);
+  return null;
 }

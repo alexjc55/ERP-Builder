@@ -1,9 +1,10 @@
+import { useEffect, useRef } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLang, useML, useT } from "@/lib/i18n";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { effectiveSpan, mlIsEmpty, sectionBands, tabColumns, type CardBlock, type CardLayout, type CardMode, type CardSection } from "@/lib/cardLayout";
+import { relatedTableTarget, effectiveSpan, mlIsEmpty, sectionBands, tabColumns, type CardBlock, type CardLayout, type CardMode, type CardSection } from "@/lib/cardLayout";
 import { cardAppearance } from "@/lib/cardAppearance";
 import { RUN_LANGS, dividerRenderProps, effectiveRuns, isWebLink, runStyle, sanitizeLink, textRenderProps, type RunLang, type TextRun } from "@/lib/cardBlockStyle";
 
@@ -23,13 +24,32 @@ export const STRETCH_CELL = "card-stretch flex flex-col";
  * the caller (the shared RecordFormBody) renders every field block through its
  * own single field renderer, so permissions, locks and dependencies stay shared.
  */
-export function CardLayoutView({ layout, mode, renderBlock }: {
+export function CardLayoutView({ layout, mode, renderBlock, initialRelatedField }: {
+  initialRelatedField?: string;
   layout: CardLayout;
   mode: CardMode;
   renderBlock: (block: CardBlock) => ReactNode;
 }) {
   const ml = useML();
   const { lang } = useLang();
+  const target = relatedTableTarget(layout, mode, initialRelatedField);
+  const targetRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!target?.blockId) return;
+    const frame = requestAnimationFrame(() => {
+      const cell = targetRef.current;
+      if (!cell) return;
+      const bar = cell.closest(".erp-card-form")?.querySelector('[data-testid="card-tabs-bar"]');
+      const section = cell.closest("section");
+      const heading = section?.firstElementChild;
+      const labelHeight = heading?.tagName === "H3" && section?.querySelector('[data-block-span]') === cell
+        ? heading.clientHeight + 12 : 0;
+      cell.style.scrollMarginTop = `${(bar?.clientHeight ?? 0) + labelHeight + 16}px`;
+      cell.focus({preventScroll: true});
+      cell.scrollIntoView({block: "start", inline: "nearest"});
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [target?.blockId]);
   const style = layout.style;
   const custom = style === "custom" ? layout.customStyle : {};
   const visibleBlocks = (blocks: CardBlock[]) => blocks.filter(b => b.modes.includes(mode));
@@ -80,7 +100,7 @@ export function CardLayoutView({ layout, mode, renderBlock }: {
               return (
                 <div key={row.id} data-testid={`card-row-${row.id}`} data-row-columns={rc} className={cn("grid min-w-0", SECTION_GRID[rc], gap, rowBlocks.some(b => b.stretch) && "flex-1")} style={appearance.grid}>
                   {rowBlocks.map(b => (
-                    <div key={b.id} data-testid={`card-cell-${b.id}`} data-block-span={effectiveSpan(b.span, rc)} className={cellClass(b, rc)}>{renderBlock(b)}</div>
+                    <div key={b.id} ref={target?.blockId === b.id ? targetRef : undefined} tabIndex={target?.blockId === b.id ? -1 : undefined} data-testid={`card-cell-${b.id}`} data-block-span={effectiveSpan(b.span, rc)} className={cellClass(b, rc)}>{renderBlock(b)}</div>
                   ))}
                 </div>
               );
@@ -89,7 +109,7 @@ export function CardLayoutView({ layout, mode, renderBlock }: {
         ) : (
           <div className={cn("grid min-w-0", SECTION_GRID[cols], gap, stretches && "flex-1")} style={appearance.grid}>
             {blocks.map(b => (
-              <div key={b.id} data-testid={`card-cell-${b.id}`} data-block-span={effectiveSpan(b.span, cols)} className={cellClass(b, cols)}>
+              <div key={b.id} ref={target?.blockId === b.id ? targetRef : undefined} tabIndex={target?.blockId === b.id ? -1 : undefined} data-testid={`card-cell-${b.id}`} data-block-span={effectiveSpan(b.span, cols)} className={cellClass(b, cols)}>
                 {renderBlock(b)}
               </div>
             ))}
@@ -129,7 +149,7 @@ export function CardLayoutView({ layout, mode, renderBlock }: {
 
   const tabs = layout.tabs.filter(tab => tab.sections.some(s => visibleBlocks(s.blocks).length > 0));
   const body = tabs.length <= 1 ? (tabs[0] ? tabBody(tabs[0]) : null) : (
-    <Tabs defaultValue={tabs[0].id} dir={lang === "he" ? "rtl" : "ltr"} className="min-w-0">
+    <Tabs defaultValue={target?.tabId ?? tabs[0].id} dir={lang === "he" ? "rtl" : "ltr"} className="min-w-0">
       {/* Sticky inside the card shell scroll body: the tab bar never scrolls away. */}
       <div className="sticky top-0 z-10 -mt-1 mb-3 bg-[var(--card-bg,hsl(var(--background)))] pt-1" data-testid="card-tabs-bar">
       <TabsList className="h-auto flex-wrap justify-start">

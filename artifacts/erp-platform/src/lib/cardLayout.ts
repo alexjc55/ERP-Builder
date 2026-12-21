@@ -644,3 +644,13 @@ export const spanChoices = (columns: number) => [1, 2, 3].map(n => ({ n, availab
 export function layoutHasActivity(layout: CardLayout | null | undefined): boolean {
   return !!layout?.tabs.some(t => t.sections.some(s => s.blocks.some(b => b.kind === "activity")));
 }
+
+/** Resolve the first visible related table, never a regular relation picker. */
+export function relatedTableTarget(layout: CardLayout | null, mode: CardMode, key?: string) {
+  if (!key || !layout) return null;
+  for (const tab of layout.tabs) for (const section of tab.sections) {
+    const block = section.blocks.find(b => b.kind === 'relatedTable' && b.fieldKey === key && b.modes.includes(mode));
+    if (block) return { tabId: tab.id, blockId: block.id };
+  }
+  return null;
+}
