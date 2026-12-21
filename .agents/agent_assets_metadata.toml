@@ -583,3 +583,31 @@ mtime_ms = 1797798720554
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/c75848f7-e4f5-4a62-8aaa-71287920450c/cadd8eef-aa17-432e-9f1c-15bae4ccdf9b"
 storage_version_token = "1797798729408470"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Z8RA-eM0qNealzcWgcj72"
+uri = "file://generated-artifacts/erp-projects.zip"
+type = "unspecified"
+title = "Проекты ERP для сверки с CRM"
+description = "Два JSON в UTF-8: 123 проекта с найденными клиентами и полная выгрузка 131 проекта со статусами привязки."
+logical_id = "f17b4a0c-254f-4d24-9e76-1211d65a7b56"
+content_hash = "sha256:6e30c37023c4082916224cd459494d7f1c8c9a5cb160e4f8dfe9b17605bc3545"
+size = 6850
+mtime_ms = 1797863118113
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/f17b4a0c-254f-4d24-9e76-1211d65a7b56/e75b5a9f-629e-4c12-99c4-c5d966b6b069"
+storage_version_token = "1797863126052788"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "_mULZ60OAQvgiLoR746KY"
+uri = "file://generated-artifacts/erp-projects-crm.json"
+type = "unspecified"
+title = "JSON для передачи в CRM"
+description = "123 проекта с подтверждённой привязкой к клиенту."
+logical_id = "610d61fa-3f53-47b7-beab-af828044f1dc"
+content_hash = "sha256:c870f006275522077cfb0fec4ce1e93f1c13c74a31d0996ec28827eef764e807"
+size = 28600
+mtime_ms = 1797863118101
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/610d61fa-3f53-47b7-beab-af828044f1dc/d76d3bfb-3bff-46be-9e6f-ad0862899c07"
+storage_version_token = "1797863132642482"
+content_type = "application/octet-stream"
