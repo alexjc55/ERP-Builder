@@ -1,3 +1,4 @@
+import { dateEditorValue, fileEditorSource } from "@/lib/recordInputDisplay";
 import { isDateType, dateInputNow, PAGE_CURRENT_DATE } from "@workspace/formula";
 import { useServerColumnWidths } from "@/lib/columnWidthPrefs";
 import { memo, useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, useId, useContext, createContext, Fragment, cloneElement, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -13320,7 +13321,7 @@ function InlineCellEditor({
       autoFocus
       type={inputType}
       className="h-auto w-full rounded-sm border-0 bg-transparent p-0 text-sm shadow-none focus-visible:ring-1 focus-visible:ring-blue-400"
-      value={draft === "" || draft === undefined ? "" : String(draft)}
+      value={isDateType(field.fieldType) ? dateEditorValue(field.fieldType, draft) : String(draft ?? "")}
       onChange={(e) => setDraft(e.target.value)}
       onKeyDown={(e) => {
         if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); }
@@ -13531,9 +13532,9 @@ function FieldInput({
       return <NumberInput value={value} onChange={onChange} disabled={disabled} />;
     }
     case "date":
-      return <Input type="date" value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} disabled={disabled} />;
+      return <Input type="date" value={dateEditorValue(field.fieldType, value)} onChange={(e) => onChange(e.target.value)} disabled={disabled} />;
     case "datetime":
-      return <Input type="datetime-local" value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} disabled={disabled} />;
+      return <Input type="datetime-local" value={dateEditorValue(field.fieldType, value)} onChange={(e) => onChange(e.target.value)} disabled={disabled} />;
     case "email":
       return <Input type="email" value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} disabled={disabled} />;
     case "url":
@@ -13646,22 +13647,22 @@ function FileFieldInput({
   // Uploader for the "user" template section (email local part — always Latin).
   const { user: uploaderUser } = useAuth();
   const fileValue = isFileValue(value) ? value : null;
-  const currentKind: FileSource = fileValue
-    ? isLinkFile(fileValue)
-      ? "link"
-      : isGDriveFile(fileValue)
-        ? "gdrive"
-        : "server"
-    : allowedSources[0] ?? "server";
-  const [source, setSource] = useState<FileSource>(
-    allowedSources.includes(currentKind) ? currentKind : allowedSources[0] ?? "server",
-  );
+  // The record can arrive after the editor mounts. Only a deliberate choice
+  // for this file may override its source, never the initial upload order.
+  const savedSource = fileValueSourceOf(fileValue);
+  const fileKey = fileValue && !isLinkFile(fileValue)
+    ? (isGDriveFile(fileValue) ? `drive:${fileValue.fileId}` : `server:${fileValue.path}`)
+    : fileValue?.url ?? null;
+  const [choice, setChoice] = useState<{ key: string | null; source: FileSource } | null>(null);
+  const source = fileEditorSource(savedSource, allowedSources, fileKey, choice);
+  const sources = savedSource && !allowedSources.includes(savedSource) ? [savedSource, ...allowedSources] : allowedSources;
+  const sourceReadOnly = disabled || !allowedSources.includes(source);
   const [uploading, setUploading] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const filesUnresolvedNameText = useFilesText()("unresolvedName");
 
-  const showName = source === fileValueSourceOf(fileValue);
+  const showName = source === savedSource;
 
   const handlePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -13710,28 +13711,28 @@ function FileFieldInput({
   };
 
   return (
-    <div className={cn("grid min-w-0 gap-1.5 items-start", allowedSources.length > 1 && "grid-cols-[minmax(0,2fr)_minmax(0,3fr)]")} data-testid="file-field-input">
-      {allowedSources.length > 1 && (
-        <Select value={source} onValueChange={(s) => setSource(s as FileSource)} disabled={disabled || uploading}>
+    <div className={cn("grid min-w-0 gap-1.5 items-start", sources.length > 1 && "grid-cols-[minmax(0,2fr)_minmax(0,3fr)]")} data-testid="file-field-input">
+      {sources.length > 1 && (
+        <Select value={source} onValueChange={(s) => setChoice({ key: fileKey, source: s as FileSource })} disabled={disabled || uploading}>
           <SelectTrigger className={cn("min-w-0 w-full px-2 text-xs [&>span]:truncate", compact ? "h-8" : "h-9")}
             aria-label={t("records.fileSourceLabel", "Источник файла")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {allowedSources.map(s => <SelectItem key={s} value={s}>{sourceLabel(t, s)}</SelectItem>)}
+            {sources.map(s => <SelectItem key={s} value={s}>{sourceLabel(t, s)}</SelectItem>)}
           </SelectContent>
         </Select>
       )}
 
       {source === "server" && (
         <div className="flex min-w-0 items-center gap-1">
-          <input ref={inputRef} type="file" className="hidden" onChange={handlePick} disabled={disabled || uploading} />
+          <input ref={inputRef} type="file" className="hidden" onChange={handlePick} disabled={sourceReadOnly || uploading} />
           <Button
             type="button"
             variant="outline"
             size="sm"
             className={cn("min-w-0 flex-1 px-2", compact ? "h-8" : "h-9")}
-            disabled={disabled || uploading}
+            disabled={sourceReadOnly || uploading}
             onClick={() => inputRef.current?.click()}
           >
             {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
@@ -13757,13 +13758,13 @@ function FileFieldInput({
 
       {source === "gdrive" && (
         <div className="flex min-w-0 items-center gap-1">
-          <input ref={inputRef} type="file" className="hidden" onChange={handleDriveUpload} disabled={disabled || uploading || !gdriveReady} />
+          <input ref={inputRef} type="file" className="hidden" onChange={handleDriveUpload} disabled={sourceReadOnly || uploading || !gdriveReady} />
           <Button
             type="button"
             variant="outline"
             size="sm"
             className={cn("min-w-0 flex-1 px-2", compact ? "h-8" : "h-9")}
-            disabled={disabled || uploading || !gdriveReady}
+            disabled={sourceReadOnly || uploading || !gdriveReady}
             onClick={() => inputRef.current?.click()}
           >
             {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
@@ -13807,6 +13808,7 @@ function FileFieldInput({
           onChange={(e) => {
             const url = e.target.value;
             if (!url) {
+              setChoice({ key: null, source: "link" });
               onChange("");
               return;
             }
@@ -13814,7 +13816,7 @@ function FileFieldInput({
             onChange({ kind: "link", url, ...(prevName ? { name: prevName } : {}) });
           }}
           placeholder="https://"
-          disabled={disabled}
+          disabled={sourceReadOnly}
           className={cn("min-w-0 w-full", compact ? "h-8 text-sm" : "h-9")}
         />
       )}
@@ -13824,7 +13826,7 @@ function FileFieldInput({
           value={isLinkFile(fileValue) ? (fileValue.name ?? "") : fileValue.name}
           onChange={(e) => onChange({ ...fileValue, name: e.target.value } as FileValue)}
           placeholder={t("records.fileDisplayName", "Отображаемое имя")}
-          disabled={disabled}
+          disabled={sourceReadOnly}
           className={cn("col-span-full min-w-0", compact ? "h-8 text-sm" : undefined)}
         />
       )}
