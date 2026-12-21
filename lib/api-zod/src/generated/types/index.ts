@@ -111,6 +111,7 @@ export * from './calendarConfigColorBy';
 export * from './calendarConfigDefaultMode';
 export * from './cardPublicationConflict';
 export * from './cardPublicationInput';
+export * from './cardRecordSelection';
 export * from './cardResolution';
 export * from './cardResolveInput';
 export * from './cardResolveInputMode';

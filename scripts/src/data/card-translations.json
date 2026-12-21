@@ -627,6 +627,10 @@
     "Could not load the record card.",
     "לא ניתן לטעון את כרטיס הרשומה."
   ],
+  "cards.relatedPartial": [
+    "Some data could not be loaded. Totals will not be recalculated until loading succeeds.",
+    "לא כל הנתונים נטענו. הסכומים לא יחושבו מחדש עד לסיום הטעינה."
+  ],
   "cards.relatedLoadError": [
     "Could not load related records.",
     "לא ניתן לטעון רשומות מקושרות."

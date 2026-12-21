@@ -1,3 +1,4 @@
+import { loadCardRecords } from "@/lib/cardRecordLoader";
 import { useServerColumnWidths } from "@/lib/columnWidthPrefs";
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { normalizeSelectOptions, choosableSelectOptions } from "@/lib/selectOptions";
@@ -6,7 +7,7 @@ import { resolveDataDirection, type DataDirection } from "@/lib/dataDirection";
 import type { ComponentProps } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  getRecord,
+  readCardRecords,
   useGetEntity,
   useListEntityTransitions,
   getGetEntityQueryKey,
@@ -32,7 +33,6 @@ import {
   getGetRecordTransferProgressQueryKey,
   type EntityRecord,
   type Field,
-  type PageRelatedValue,
 } from "@workspace/api-client-react";
 import { Plus, Loader2, X, Check, Lock, Trash2 } from "lucide-react";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
@@ -162,7 +162,7 @@ function errText(e: unknown): string | undefined {
 
 /**
  * Embedded related-records table for a card "relatedTable" block. Records are
- * fetched one by one through getRecord, so the server's record-level
+ * fetched in bounded batches, so the server's record-level
  * authorization decides what is shown; denied records are counted, never
  * rendered. Columns are limited to fields the viewer may see on the related
  * entity.
@@ -252,29 +252,13 @@ export function CardRelatedRecordsTable({
 
   const query = useQuery({
     queryKey: tableQueryKey,
-    enabled: relatedEntityId != null && ids.length > 0,
+    enabled: relatedEntityId != null && !fieldsLoading && ids.length > 0,
     staleTime: 0,
     retry: false,
-    queryFn: async () => {
-      const settled = await Promise.allSettled(ids.map(id => getRecord(id)));
-      const records: EntityRecord[] = [];
-      let denied = 0;
-      for (const r of settled) {
-        if (r.status === "fulfilled") { records.push(r.value as EntityRecord); continue; }
-        const status = (r.reason as { status?: number } | null)?.status;
-        // Only authorization/absence is an expected outcome; anything else fails loudly.
-        if (status === 403 || status === 404) denied += 1;
-        else throw r.reason;
-      }
-      const projections = new Map<string, PageRelatedValue>();
-      const projectedTypes = new Map<string, { type: string; options: unknown }>();
-      if (needsProjection && records.length && relatedEntityId != null) {
-        const res = await getEntityRelatedValues(relatedEntityId, { recordIds: records.map(r => r.id) });
-        for (const c of res.columns) projectedTypes.set(c.fieldKey, { type: c.relatedFieldType ?? "text", options: c.optionsJson ?? [] });
-        for (const v of res.values) projections.set(`${v.recordId}:${v.fieldKey}`, v);
-      }
-      return { records, denied, projections, projectedTypes };
-    },
+    queryFn: ({ signal }) => loadCardRecords(relatedEntityId!, ids,
+      recordIds => readCardRecords(relatedEntityId!, { recordIds }, { signal }),
+      needsProjection ? recordIds => getEntityRelatedValues(relatedEntityId!, { recordIds }, { signal }) : undefined,
+      signal),
   });
   // Refresh is not a new table identity. Retain rows while refreshing the same
   // table, but never carry data across parent/user/selection boundaries.
@@ -661,7 +645,7 @@ export function CardRelatedRecordsTable({
       lastLiveRef.current = sig;
       send(live);
     };
-    const loaded = ids.length === 0 ? { records: [] as EntityRecord[], denied: 0 } : query.data;
+    const loaded = ids.length === 0 ? { records: [] as EntityRecord[], complete: true } : query.data;
     if (relationId == null || relatedEntityId == null || !loaded) { report(null); return; }
     const defs = visible.filter(f => f.fieldType === "function").map(f => ({
       key: f.fieldKey, expression: f.formulaConfigJson?.expression ?? "", decimals: f.formulaConfigJson?.decimals,
@@ -682,9 +666,9 @@ export function CardRelatedRecordsTable({
       }
       return resolve(values);
     });
-    report({ relationId, rows: [...saved, ...typed], complete: !loaded.denied });
+    report({ relationId, rows: [...saved, ...typed], complete: loaded.complete && !query.isError && !fieldsLoading && loaded.records.length === new Set(ids).size });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query.data, ids.length, drafts, visible, relationId, relatedEntityId, settings?.timeZone, settings?.workingDays]);
+  }, [query.data, query.isError, fieldsLoading, idsKey, drafts, visible, relationId, relatedEntityId, settings?.timeZone, settings?.workingDays]);
   useEffect(() => () => onLiveRowsRef.current?.(null), []);
 
   if (relatedEntityId == null) return null;
@@ -755,6 +739,7 @@ export function CardRelatedRecordsTable({
     : undefined;
   const writeThroughLookup = (c: Field) => c.fieldType === "lookup" && c.relationConfigJson?.writeThrough === true && !!renderLinkedFilesCell;
   const editableCell = (rec: EntityRecord, c: Field): ReactNode => {
+    if ((c.fieldType === "relation" || c.fieldType === "lookup") && query.data?.projectionFailures.has(rec.id)) return "—";
     const display = cell(rec, c);
     if (rowLocked(rec)) return display;
     if (writeThroughLookup(c)) {
@@ -917,7 +902,8 @@ export function CardRelatedRecordsTable({
       </td>
     );
   };
-  const showEmpty = !loading && !query.isError && (query.data?.records.length ?? 0) === 0 && drafts.length === 0;
+  const incomplete = query.isError || !!query.data?.failed || !!query.data?.projectionFailures.size;
+  const showEmpty = !loading && !incomplete && !query.data?.denied && (query.data?.records.length ?? 0) === 0 && drafts.length === 0;
   const tableColumns = cols.map(c => c.fieldKey);
   if (showStatus) tableColumns.splice(Math.min(statusIndex, cols.length), 0, RELATED_STATUS_COLUMN);
   if (showProgress) tableColumns.splice(tableColumns.indexOf(cols[progressAfter].fieldKey) + 1, 0, TRANSFERRED_COLUMN, REMAINING_COLUMN);
@@ -930,6 +916,14 @@ export function CardRelatedRecordsTable({
     <div className="w-full min-w-0 max-w-full overflow-hidden rounded-md border border-slate-200" data-testid={`table-related-${field.fieldKey}`}>
       {valueCopy.dialog}
       {progressSummary}
+      {incomplete && (
+        <div role="alert" className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          {t("cards.relatedPartial", "Загрузились не все данные. До полной загрузки итоги не пересчитываются.")}{" "}
+          <button type="button" className="underline disabled:opacity-50" disabled={query.isFetching} onClick={() => void query.refetch()} data-testid={`button-retry-related-${field.fieldKey}`}>
+            {t("common.retry", "Повторить")}
+          </button>
+        </div>
+      )}
       <div className="w-full min-w-0 overflow-x-auto" data-testid={`scroll-related-${field.fieldKey}`}>
         <table className="table-fixed text-sm" style={{ width: tableWidth, minWidth: tableWidth }}>
           <colgroup>
@@ -961,15 +955,7 @@ export function CardRelatedRecordsTable({
                   {showProgress && progressDraftCells()}
                 </tr>
               ))
-            ) : query.isError ? (
-              <tr><td colSpan={colCount} className="px-3 py-3 text-sm text-red-600">
-                {t("cards.relatedLoadError", "Не удалось загрузить связанные записи.")}{" "}
-                {query.error instanceof Error ? <span className="text-xs text-red-500">{query.error.message} </span> : null}
-                <button type="button" className="underline" onClick={() => void query.refetch()} data-testid={`button-retry-related-${field.fieldKey}`}>
-                  {t("common.retry", "Повторить")}
-                </button>
-              </td></tr>
-            ) : showEmpty ? (
+            ) : query.isError ? null : showEmpty ? (
               <tr><td colSpan={colCount} className="px-3 py-4 text-center text-xs text-slate-400">
                 {t("cards.relatedEmpty", "Связанных записей нет")}
               </td></tr>

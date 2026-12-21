@@ -31,6 +31,10 @@ test("related table: inline CAS edit, atomic multi-row create, read-only without
     if (url.endsWith("/entities/2/fields")) return route.fulfill({ json: childFields });
     if (url.endsWith("/entities/2/related-values")) return route.fulfill({ json: { columns: [{ fieldKey: "product", relatedFieldType: "text" }],
       values: [{ recordId: 101, fieldKey: "product", linkedRecordId: 77, value: "Valve DN50" }] } });
+    if (url.endsWith("/entities/2/card/records/query")) {
+      assert.equal(method, "POST");
+      return route.fulfill({ json: !state.deleted && req.postDataJSON().recordIds.includes(101) ? [rec] : [] });
+    }
     if (url.endsWith("/records/101") && method === "GET") {
       if (state.puts.length) await new Promise(resolve => setTimeout(resolve, 600));
       return route.fulfill({ json: rec });

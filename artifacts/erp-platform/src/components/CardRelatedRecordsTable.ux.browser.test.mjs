@@ -42,6 +42,10 @@ test("related table UX: select inline edit, resizable persisted widths, wrapping
     ] });
     if (url.endsWith("/entities/2/related-values")) return route.fulfill({ json: { columns: [{ fieldKey: "product", relatedFieldType: "text" }],
       values: [{ recordId: 101, fieldKey: "product", linkedRecordId: 77, value: "Valve DN50 stainless flanged with very long descriptive name" }] } });
+    if (url.endsWith("/entities/2/card/records/query")) {
+      assert.equal(method, "POST");
+      return route.fulfill({ json: !state.deleted && req.postDataJSON().recordIds.includes(101) ? [rec] : [] });
+    }
     if (url.endsWith("/records/101") && method === "GET") return state.deleted
       ? route.fulfill({ status: 404, json: { error: "Not found" } }) : route.fulfill({ json: rec });
     if (url.endsWith("/records/101") && method === "DELETE") {

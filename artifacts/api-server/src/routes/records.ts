@@ -37,6 +37,7 @@ import {
   CreateEntityRecordParams,
   CreateEntityRecordBody,
   GetRecordParams,
+  ReadCardRecordsParams, ReadCardRecordsBody, ReadCardRecordsResponse,
   UpdateRecordParams,
   UpdateRecordBody,
   CheckRecordStatusDocumentsParams,
@@ -4429,6 +4430,43 @@ router.post("/entities/:entityId/records", requireAuth, requireRecordParam("crea
     formulaOptions: await loadFormulaOptions(),
   });
   res.status(201).json((await withLatestActivity([presentRecord({ ...record, valuesJson: createFormulaValues.get(record.id) ?? record.valuesJson }, hidden, fields)], fields))[0]);
+});
+
+// Same visibility and single-record formula semantics as GET /records/:id.
+// Explicit links include archived rows; reading a card never runs an archive sweep.
+router.post("/entities/:entityId/card/records/query", requireAuth, requireRecordParam("view", { entityOnly: true }), async (req, res): Promise<void> => {
+  const params = ReadCardRecordsParams.safeParse(req.params);
+  const body = ReadCardRecordsBody.safeParse(req.body);
+  if (!params.success || !body.success || !Number.isSafeInteger(params.data.entityId)
+      || params.data.entityId > 2147483647 || !body.data.recordIds.every(Number.isSafeInteger)) {
+    res.status(400).json({ error: "Invalid card record selection" });
+    return;
+  }
+  const { entityId } = params.data;
+  const fields = await loadActiveFields(entityId);
+  const perms = await getPermissions(req);
+  const { scope, scopeFieldKeys } = effectiveScope(perms, entityId);
+  const { hiddenRowStatusIds } = effectiveStatusVisibility(perms, entityId);
+  const { hidden } = await fieldAccessContext(req, entityId, fields);
+  const records = await db.select().from(entityRecordsTable).where(and(
+    eq(entityRecordsTable.entityId, entityId), inArray(entityRecordsTable.id, body.data.recordIds),
+    hiddenRowStatusWhere(hiddenRowStatusIds),
+    scope === "own" ? await ownScopeWhere(entityId, scopeFieldKeys, req.user!.userId, fields) : undefined,
+  ));
+  if (!records.length) { res.json([]); return; }
+  const visible = fields.filter(f => !hidden.has(f.fieldKey));
+  const rows = records.map(r => ({ id: r.id, values: (r.valuesJson ?? {}) as Record<string, unknown> }));
+  const linkedInputs = await mergeLinkedFormulaInputsBatched({
+    entityId, fields: visible, permissions: await interactiveFormulaPermissions(req, entityId),
+    rows: rows.map(r => ({ id: r.id, values: projectViewerFormulaValues(r.values, visible) })),
+  });
+  const values = materializeVisibleEntityFormulas({
+    entityId, rows, fields, hidden, linkedInputs, formulaOptions: await loadFormulaOptions(),
+  });
+  const result = await withLatestActivity(records.map(r => presentRecord(
+    { ...r, valuesJson: values.get(r.id) ?? r.valuesJson }, hidden, fields,
+  )), fields);
+  res.json(ReadCardRecordsResponse.parse(result));
 });
 
 router.get("/records/:id", requireAuth, async (req, res): Promise<void> => {

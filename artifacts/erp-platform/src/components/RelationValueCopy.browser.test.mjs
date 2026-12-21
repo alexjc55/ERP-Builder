@@ -34,6 +34,10 @@ test("copy-on-select: draft + saved rows, confirm/cancel, failures, races, read-
     if (url.endsWith("/entities/2/fields")) return route.fulfill({ json: childFields });
     if (url.endsWith("/entities/3/fields")) return route.fulfill({ json: [{ id: 30, entityId: 3, fieldKey: "name", fieldType: "text", isActive: true, nameJson: {} }, { id: 31, entityId: 3, fieldKey: "price", fieldType: "number", isActive: true, nameJson: {} }] });
     if (url.endsWith("/entities/2/related-values")) return route.fulfill({ json: { columns: [], values: [] } });
+    if (url.endsWith("/entities/2/card/records/query")) {
+      assert.equal(method, "POST");
+      return route.fulfill({ json: !state.deleted && req.postDataJSON().recordIds.includes(101) ? [rec] : [] });
+    }
     if (url.endsWith("/records/101") && method === "GET") return route.fulfill({ json: rec });
     const m = url.match(/\/records\/(77|78)$/);
     if (m && method === "GET") {

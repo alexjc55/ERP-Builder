@@ -10824,6 +10824,41 @@ export const CreateEntityRecordBody = zod.object({
 
 
 /**
+ * @summary Read selected records including archived ones, omitting inaccessible or missing rows
+ */
+
+
+
+export const ReadCardRecordsParams = zod.object({
+  "entityId": zod.coerce.number().min(1)
+})
+
+export const readCardRecordsBodyRecordIdsItemMax = 2147483647;
+
+export const readCardRecordsBodyRecordIdsMax = 100;
+
+
+
+export const ReadCardRecordsBody = zod.object({
+  "recordIds": zod.array(zod.number().min(1).max(readCardRecordsBodyRecordIdsItemMax)).min(1).max(readCardRecordsBodyRecordIdsMax)
+})
+
+export const ReadCardRecordsResponseItem = zod.object({
+  "labels": zod.array(zod.string()).optional(),
+  "id": zod.number(),
+  "entityId": zod.number(),
+  "valuesJson": zod.record(zod.string(), zod.unknown()),
+  "statusId": zod.number().nullable(),
+  "archivedAt": zod.coerce.date().nullable(),
+  "statusChangedAt": zod.coerce.date().nullable(),
+  "version": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ReadCardRecordsResponse = zod.array(ReadCardRecordsResponseItem)
+
+
+/**
  * @summary Get record by ID
  */
 export const GetRecordParams = zod.object({

@@ -61,6 +61,7 @@ import type {
   BulkRecordsResult,
   CardPublicationConflict,
   CardPublicationInput,
+  CardRecordSelection,
   CardResolution,
   CardResolveInput,
   CardStylePreset,
@@ -13372,6 +13373,78 @@ export const useCreateEntityRecord = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getCreateEntityRecordMutationOptions(options));
+    }
+
+export const getReadCardRecordsUrl = (entityId: number,) => {
+
+
+
+
+  return `/api/entities/${entityId}/card/records/query`
+}
+
+/**
+ * @summary Read selected records including archived ones, omitting inaccessible or missing rows
+ */
+export const readCardRecords = async (entityId: number,
+    cardRecordSelection: CardRecordSelection, options?: RequestInit): Promise<EntityRecord[]> => {
+
+  return customFetch<EntityRecord[]>(getReadCardRecordsUrl(entityId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      cardRecordSelection,)
+  }
+);}
+
+
+
+
+export const getReadCardRecordsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readCardRecords>>, TError,{entityId: number;data: BodyType<CardRecordSelection>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof readCardRecords>>, TError,{entityId: number;data: BodyType<CardRecordSelection>}, TContext> => {
+
+const mutationKey = ['readCardRecords'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readCardRecords>>, {entityId: number;data: BodyType<CardRecordSelection>}> = (props) => {
+          const {entityId,data} = props ?? {};
+
+          return  readCardRecords(entityId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadCardRecordsMutationResult = NonNullable<Awaited<ReturnType<typeof readCardRecords>>>
+    export type ReadCardRecordsMutationBody = BodyType<CardRecordSelection>
+    export type ReadCardRecordsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Read selected records including archived ones, omitting inaccessible or missing rows
+ */
+export const useReadCardRecords = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readCardRecords>>, TError,{entityId: number;data: BodyType<CardRecordSelection>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof readCardRecords>>,
+        TError,
+        {entityId: number;data: BodyType<CardRecordSelection>},
+        TContext
+      > => {
+      return useMutation(getReadCardRecordsMutationOptions(options));
     }
 
 export const getGetRecordUrl = (id: number,) => {

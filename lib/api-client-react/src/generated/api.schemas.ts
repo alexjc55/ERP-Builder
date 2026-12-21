@@ -5837,6 +5837,14 @@ export interface AutomationRun {
   createdAt: string;
 }
 
+export interface CardRecordSelection {
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  recordIds: number[];
+}
+
 export type EntityRecordValuesJson = { [key: string]: unknown };
 
 export interface EntityRecord {
