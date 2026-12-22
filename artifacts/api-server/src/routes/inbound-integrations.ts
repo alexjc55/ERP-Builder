@@ -47,6 +47,7 @@ import { validatePageValues } from "./page-fields";
 import { lockAndValidateGdriveFileReferences } from "../lib/gdrive-file-reference-lock";
 import { getAccessToken, getConnection, isGoogleDriveModuleEnabled, uploadToFolder, getDriveFileMetadata, trashDriveFile } from "../lib/googleDrive";
 import type { FileFieldConfig, DriveNameSection } from "@workspace/db";
+import { inboundSelectValue, normalizeInboundSelects } from "../lib/inbound-select";
 import { userSearchRules, omitSkippedUserReferences, inboundFileEntries, validateInboundMapping, resolveInboundValue, readInboundPath, type InboundMatch, type InboundStep } from "../lib/inbound-mapping";
 import { INBOUND_SECRET_PREFIX, classifyInboundDuplicate, hashInboundSecret, parseInboundBearer } from "../lib/inbound-auth";
 import { inboundSafetyIssues, inboundEventAllowed, inboundRoleIsPrivileged, isInboundGuestRole } from "../lib/inbound-safety";
@@ -559,7 +560,7 @@ async function executeStep(
     const link = step.links?.find(l => l.relationId === relationId);
     const parentId = link && results.get(link.toStep)?.id;
     const relationField = fields.find(f => f.fieldType === 'relation' && f.relationConfigJson?.relationId === relationId && access.editable.has(f.fieldKey));
-    const name = values[fieldKey];
+    const name = inboundSelectValue(fields.find(f => f.fieldKey === fieldKey), values[fieldKey]);
     if (!parentId || !relationField || (!perms.superAdmin && (!rp?.create || !rp.view))) throw Error(`Шаг ${step.key}: нет доступа к проверке дублей`);
     if (typeof name !== 'string' || !name.trim()) throw Error(`Шаг ${step.key}: заполните ${fieldKey}`);
     const [relation] = await tx.select().from(relationsTable).where(eq(relationsTable.id,relationId));
@@ -582,7 +583,7 @@ async function executeStep(
       return;
     }
   }
-  let existing = await findMatch(tx, integrationId, step, source, results, access.hidden);
+  let existing = await findMatch(tx, integrationId, step, source, results, access.hidden, fields);
   if (step.operation === "find") {
     if (!existing) throw new Error(`Step ${step.key}: record not found`);
     results.set(step.key, { id: existing.id });
@@ -612,6 +613,7 @@ async function executeStep(
     const scope = await effectiveScopeFor(req, perms, entityId, step.target.pageId);
     if (scope.scope === "own" && !(await isRecordOwned(entityId, existing, scope.scopeFieldKeys, req.user!.userId, fields, tx))) throw new Error(`Step ${step.key}: record is outside row scope`);
     const previous = (existing.valuesJson as Record<string, unknown>) ?? {};
+    normalizeInboundSelects(fields, values);
     Object.assign(values, await resolveInboundFiles(tx, step, source, fields, { ...previous, ...values }, dryRun, _uploadedFileIds, integrationEmail, fileRun, previous));
     const merged = { ...previous, ...values };
     const validated = validateValues(fields, merged, await isGoogleDriveModuleEnabled(), previous);
@@ -655,6 +657,7 @@ async function executeStep(
       return {fieldKey: field.fieldKey, linkedRecordIds};
     });
     pendingLinks = step.links?.filter(l => !required.some(f => f.relationConfigJson?.relationId === l.relationId));
+    normalizeInboundSelects(fields, values);
     Object.assign(values, await resolveInboundFiles(tx, step, source, fields, values, dryRun, _uploadedFileIds, integrationEmail, fileRun));
     const validated = validateValues(fields, values, await isGoogleDriveModuleEnabled());
     if ("error" in validated) throw new Error(validated.error);
@@ -752,7 +755,7 @@ async function executePageStep(tx: Executor, req: Request, integrationId: number
   if (pageId == null) throw new Error(`Step ${step.key}: pageId is required`);
   const entityFields = await tx.select().from(entityFieldsTable).where(and(eq(entityFieldsTable.entityId, entityId), eq(entityFieldsTable.isActive, true)));
   const entityAccess = await fieldAccessContext(req, entityId, entityFields, pageId);
-  const host = await findMatch(tx, integrationId, step, source, results, entityAccess.hidden);
+  const host = await findMatch(tx, integrationId, step, source, results, entityAccess.hidden, entityFields);
   if (!host) throw new Error(`Step ${step.key}: host record not found`);
   if (step.updateOnMatch === false && (step.operation === "upsert" || step.operation === "update")) {
     results.set(step.key, { id: host.id });
@@ -779,6 +782,7 @@ async function executePageStep(tx: Executor, req: Request, integrationId: number
   await tx.execute(sql`SELECT pg_advisory_xact_lock((${pageId}::bigint << 32) | ${host.id}::bigint)`);
   const [stored] = await tx.select().from(pageRecordValuesTable).where(and(eq(pageRecordValuesTable.pageId, pageId), eq(pageRecordValuesTable.recordId, host.id))).for("update");
   const previous = (stored?.valuesJson as Record<string, unknown> | undefined) ?? {};
+  normalizeInboundSelects(fields, values);
   const checked = validatePageValues(fields, { ...previous, ...values }, false, previous);
   if ("error" in checked) throw new Error(checked.error);
   const changedPageFieldKeys = diffValues(previous, checked.values, fields.map((field) => field.fieldKey)).map((change) => change.fieldKey);
@@ -1148,17 +1152,17 @@ async function validateFinal(tx: Executor, entityId: number, fields: typeof enti
     await checkUniqueKeys(tx, entityId, fields.filter((f) => f.isKey), values, id);
 }
 
-async function findMatch(tx: Executor, integrationId: number, step: InboundStep, source: unknown, results: Map<string, { id: number }>, hidden: Set<string>) {
+async function findMatch(tx: Executor, integrationId: number, step: InboundStep, source: unknown, results: Map<string, { id: number }>, hidden: Set<string>, fields: typeof entityFieldsTable.$inferSelect[]) {
   if (step.target.kind === "user") return null;
   for (const match of step.matches ?? []) {
-    const found = await runMatch(tx, integrationId, step.target.entityId, match, source, results, hidden);
+    const found = await runMatch(tx, integrationId, step.target.entityId, match, source, results, hidden, fields);
     if (found === "continue") continue;
     if (found) return found;
   }
   return null;
 }
 
-async function runMatch(tx: Executor, integrationId: number, entityId: number, match: InboundMatch, source: unknown, results: Map<string, { id: number }>, hidden: Set<string>) {
+async function runMatch(tx: Executor, integrationId: number, entityId: number, match: InboundMatch, source: unknown, results: Map<string, { id: number }>, hidden: Set<string>, fields: typeof entityFieldsTable.$inferSelect[]) {
   if (match.kind === "external") {
     const externalId = String(match.value ? resolveInboundValue(match.value, source, results) ?? "" : "").trim();
     if (!externalId && match.skipWhenEmpty) return "continue" as const;
@@ -1180,7 +1184,7 @@ async function runMatch(tx: Executor, integrationId: number, entityId: number, m
   const clauses = [eq(entityRecordsTable.entityId, entityId), sql`${entityRecordsTable.archivedAt} is null`];
   for (const condition of match.conditions ?? []) {
     if (hidden.has(condition.fieldKey)) throw new Error(`Match field ${condition.fieldKey} is hidden`);
-    const value = resolveInboundValue(condition.value, source, results);
+    const value = inboundSelectValue(fields.find(f => f.fieldKey === condition.fieldKey), resolveInboundValue(condition.value, source, results));
     if ((value == null || value === "") && match.skipWhenEmpty) return "continue" as const;
     clauses.push(sql`${entityRecordsTable.valuesJson} ->> ${condition.fieldKey} = ${String(value ?? "")}`);
   }

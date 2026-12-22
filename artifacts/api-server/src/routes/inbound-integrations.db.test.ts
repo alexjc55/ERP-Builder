@@ -619,4 +619,33 @@ test("inbound worker PostgreSQL concurrency and atomicity regressions", async (t
     assert.equal(queued.status, "queued");
     assert.equal(queued.attentionDismissedAt, null);
   });
+
+  await t.test("product select labels resolve during create, match and update; invalid choices never overwrite", async () => {
+    await db.insert(entityFieldsTable).values({ entityId: ids.entity!, fieldKey: 'paint', fieldType: 'select',
+      nameJson: { ru: 'Спецификация цвета' }, optionsJson: [
+        { value: 'Нет', labelJson: { ru: 'ללא', he: 'ללא' } },
+        { value: 'D103', labelJson: { en: 'Blue', ru: 'Синий' } },
+        { value: 'old', archived: true, labelJson: { en: 'Former' } },
+      ] });
+    const key = `${runId}:paint`;
+    const literal = (value: string) => ({ operand: { kind: 'static', value } });
+    const version = (match?: string) => addVersion({ atomic: true, steps: [{
+      key: 'product', operation: match ? 'update' : 'create', target: { kind: 'entity', entityId: ids.entity },
+      ...(match ? { matches: [{ kind: 'fields', conditions: [{ fieldKey: 'paint', value: literal(match) }] }] } : {}),
+      values: { external_key: literal(key), paint: source('name') },
+    }] });
+    const create = await version(), update = await version('ללא'), reject = await version('Синий');
+    for (const [v, name, expected, error] of [
+      [create, ' ללא ', 'Нет', null], [update, 'Blue', 'D103', null],
+      [reject, 'Former', 'D103', /в архиве/], [reject, 'D404', 'D103', /D404.*не найдено/],
+    ] as const) {
+      const id = await addDelivery(v, `paint-${name}`, { name });
+      await claimAndProcessInboundDelivery(id);
+      const result = await delivery(id);
+      assert.equal(result.status, error ? 'failed' : 'completed', result.errorMessage ?? '');
+      if (error) assert.match(result.errorMessage ?? '', error);
+      const records = await db.select().from(entityRecordsTable).where(eq(entityRecordsTable.entityId, ids.entity!));
+      assert.deepEqual(records.map(r => r.valuesJson as Record<string, unknown>).filter(r => r.external_key === key).map(r => r.paint), [expected]);
+    }
+  });
 });
