@@ -337,7 +337,7 @@ function Candidate({
           </option>
           {result.data?.candidates.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.label} (#{c.id})
+              {c.label}
             </option>
           ))}
         </select>
