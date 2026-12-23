@@ -639,3 +639,17 @@ mtime_ms = 1797863485497
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/dd24a859-31a4-4d5a-a680-7f67d0c70336/689872e1-8d92-478b-a80d-598135557396"
 storage_version_token = "1797863496911721"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "T0BU1evBH76-Qy4M5wR9u"
+uri = "file://generated-artifacts/field-change-requests-sql.zip"
+type = "unspecified"
+title = "SQL для удалённого сервера — заявки на изменение"
+description = "Таблица заявок, пункт административного меню и переводы. Выполните SQL из архива перед запуском обновлённого API."
+logical_id = "7c3f1890-da46-4c9b-90df-e0e41d929294"
+content_hash = "sha256:43fe54dd8f4bfdc12702f425d21081dc1b1e372fa8045c49088a5ebf251e5ea3"
+size = 2290
+mtime_ms = 1798025242513
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/7c3f1890-da46-4c9b-90df-e0e41d929294/9728cfe4-02c8-4470-83a4-fbe29e781e32"
+storage_version_token = "1798025253991072"
+content_type = "application/octet-stream"

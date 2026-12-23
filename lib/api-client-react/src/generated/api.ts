@@ -117,6 +117,10 @@ import type {
   ErrorResponse,
   Field,
   FieldInput,
+  FieldRequestChange,
+  FieldRequestDecision,
+  FieldRequestInput,
+  FieldRequestSummary,
   FieldUpdate,
   FieldUserInput,
   FieldsReorderInput,
@@ -289,6 +293,279 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+
+export const getListFieldRequestsUrl = () => {
+
+
+
+
+  return `/api/field-requests`
+}
+
+export const listFieldRequests = async ( options?: RequestInit): Promise<FieldRequestSummary[]> => {
+
+  return customFetch<FieldRequestSummary[]>(getListFieldRequestsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListFieldRequestsQueryKey = () => {
+    return [
+    `/api/field-requests`
+    ] as const;
+    }
+
+
+export const getListFieldRequestsQueryOptions = <TData = Awaited<ReturnType<typeof listFieldRequests>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listFieldRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListFieldRequestsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFieldRequests>>> = ({ signal }) => listFieldRequests({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listFieldRequests>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListFieldRequestsQueryResult = NonNullable<Awaited<ReturnType<typeof listFieldRequests>>>
+export type ListFieldRequestsQueryError = ErrorType<unknown>
+
+
+
+export function useListFieldRequests<TData = Awaited<ReturnType<typeof listFieldRequests>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listFieldRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListFieldRequestsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSubmitFieldRequestUrl = () => {
+
+
+
+
+  return `/api/field-requests`
+}
+
+export const submitFieldRequest = async (fieldRequestInput: FieldRequestInput, options?: RequestInit): Promise<SuccessResponse> => {
+
+  return customFetch<SuccessResponse>(getSubmitFieldRequestUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      fieldRequestInput,)
+  }
+);}
+
+
+
+
+export const getSubmitFieldRequestMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitFieldRequest>>, TError,{data: BodyType<FieldRequestInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitFieldRequest>>, TError,{data: BodyType<FieldRequestInput>}, TContext> => {
+
+const mutationKey = ['submitFieldRequest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitFieldRequest>>, {data: BodyType<FieldRequestInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  submitFieldRequest(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitFieldRequestMutationResult = NonNullable<Awaited<ReturnType<typeof submitFieldRequest>>>
+    export type SubmitFieldRequestMutationBody = BodyType<FieldRequestInput>
+    export type SubmitFieldRequestMutationError = ErrorType<unknown>
+
+    export const useSubmitFieldRequest = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitFieldRequest>>, TError,{data: BodyType<FieldRequestInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof submitFieldRequest>>,
+        TError,
+        {data: BodyType<FieldRequestInput>},
+        TContext
+      > => {
+      return useMutation(getSubmitFieldRequestMutationOptions(options));
+    }
+
+export const getInspectFieldRequestUrl = (id: number,) => {
+
+
+
+
+  return `/api/field-requests/${id}`
+}
+
+export const inspectFieldRequest = async (id: number, options?: RequestInit): Promise<FieldRequestChange[]> => {
+
+  return customFetch<FieldRequestChange[]>(getInspectFieldRequestUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getInspectFieldRequestQueryKey = (id: number,) => {
+    return [
+    `/api/field-requests/${id}`
+    ] as const;
+    }
+
+
+export const getInspectFieldRequestQueryOptions = <TData = Awaited<ReturnType<typeof inspectFieldRequest>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof inspectFieldRequest>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getInspectFieldRequestQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof inspectFieldRequest>>> = ({ signal }) => inspectFieldRequest(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof inspectFieldRequest>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type InspectFieldRequestQueryResult = NonNullable<Awaited<ReturnType<typeof inspectFieldRequest>>>
+export type InspectFieldRequestQueryError = ErrorType<unknown>
+
+
+
+export function useInspectFieldRequest<TData = Awaited<ReturnType<typeof inspectFieldRequest>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof inspectFieldRequest>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getInspectFieldRequestQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getDecideFieldRequestUrl = (id: number,) => {
+
+
+
+
+  return `/api/field-requests/${id}`
+}
+
+export const decideFieldRequest = async (id: number,
+    fieldRequestDecision: FieldRequestDecision, options?: RequestInit): Promise<SuccessResponse> => {
+
+  return customFetch<SuccessResponse>(getDecideFieldRequestUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      fieldRequestDecision,)
+  }
+);}
+
+
+
+
+export const getDecideFieldRequestMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideFieldRequest>>, TError,{id: number;data: BodyType<FieldRequestDecision>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideFieldRequest>>, TError,{id: number;data: BodyType<FieldRequestDecision>}, TContext> => {
+
+const mutationKey = ['decideFieldRequest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideFieldRequest>>, {id: number;data: BodyType<FieldRequestDecision>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  decideFieldRequest(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideFieldRequestMutationResult = NonNullable<Awaited<ReturnType<typeof decideFieldRequest>>>
+    export type DecideFieldRequestMutationBody = BodyType<FieldRequestDecision>
+    export type DecideFieldRequestMutationError = ErrorType<unknown>
+
+    export const useDecideFieldRequest = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideFieldRequest>>, TError,{id: number;data: BodyType<FieldRequestDecision>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof decideFieldRequest>>,
+        TError,
+        {id: number;data: BodyType<FieldRequestDecision>},
+        TContext
+      > => {
+      return useMutation(getDecideFieldRequestMutationOptions(options));
+    }
 
 export const getGetProjectDocumentsPolicyUrl = (entityId: number,) => {
 

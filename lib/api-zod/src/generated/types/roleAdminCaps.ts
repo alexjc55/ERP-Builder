@@ -21,6 +21,7 @@ export interface RoleAdminCaps {
   googleDrive: boolean;
   settings: boolean;
   dataImport: boolean;
+  fieldRequests?: boolean;
   inboundIntegrations?: boolean;
   documentGeneration?: boolean;
   tags?: boolean;

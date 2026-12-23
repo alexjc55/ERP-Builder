@@ -1,3 +1,4 @@
+import FieldRequests from "@/pages/admin/field-requests";
 import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DirectionProvider } from "@radix-ui/react-direction";
@@ -280,6 +281,7 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
+      <Route path="/admin/field-requests"><ProtectedRoute adminCap="fieldRequests"><FieldRequests /></ProtectedRoute></Route>
       <Route path="/admin/inbound-integrations/:id">
         <ProtectedRoute adminCap="inboundIntegrations">
           <InboundIntegrationWorkspacePage />

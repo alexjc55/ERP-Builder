@@ -5,6 +5,54 @@
  * Production ERP Builder API
  * OpenAPI spec version: 0.1.0
  */
+export type FieldRequestInputDecisionsItem = {
+  fieldId: number;
+  keep: boolean;
+  /** @maxLength 10000 */
+  value?: string;
+};
+
+export interface FieldRequestInput {
+  /** @minimum 1 */
+  recordId: number;
+  /** @minimum 1 */
+  fieldId: number;
+  /** @minimum 0 */
+  version: number;
+  /** @maxLength 1000 */
+  reason?: string;
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  decisions: FieldRequestInputDecisionsItem[];
+}
+
+export interface FieldRequestDecision {
+  approve: boolean;
+  /** @maxLength 1000 */
+  note?: string;
+}
+
+export interface FieldRequestSummary {
+  id: number;
+  recordId: number;
+  requester: string;
+  createdAt: string;
+  state: string;
+  reason: string;
+  note: string;
+}
+
+export interface FieldRequestChange {
+  recordId: number;
+  entity: string;
+  field: string;
+  before: string;
+  after: string;
+  kept: boolean;
+}
+
 export interface ProjectDocumentsPolicy {
   /** @nullable */
   projectEntityId: number | null;
@@ -1773,6 +1821,7 @@ export interface RoleAdminCaps {
   googleDrive: boolean;
   settings: boolean;
   dataImport: boolean;
+  fieldRequests?: boolean;
   inboundIntegrations?: boolean;
   documentGeneration?: boolean;
   tags?: boolean;

@@ -1,3 +1,4 @@
+import { FieldRequestBanner } from "@/pages/admin/field-requests";
 import { useAuth } from "@/lib/auth";
 import { ActivityBell } from "@/components/activity/ActivityBell";
 import { useML, useT, useLang, LANGS } from "@/lib/i18n";
@@ -420,6 +421,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             )}
           </div>
         )}
+        {!isGuest && canAdmin("fieldRequests") && <FieldRequestBanner />}
         <SecurityAlertBanner />
         {isGuest && (
           <div className="flex items-center gap-2 px-4 py-2 bg-sky-100 border-b border-sky-300 text-sm text-sky-900">

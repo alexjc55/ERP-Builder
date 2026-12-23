@@ -1,3 +1,4 @@
+import { FieldRequestTrigger } from "./FieldRequest";
 import { loadCardRecords } from "@/lib/cardRecordLoader";
 import { useServerColumnWidths } from "@/lib/columnWidthPrefs";
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
@@ -742,6 +743,10 @@ export function CardRelatedRecordsTable({
     if ((c.fieldType === "relation" || c.fieldType === "lookup") && query.data?.projectionFailures.has(rec.id)) return "—";
     const display = cell(rec, c);
     if (rowLocked(rec)) return display;
+    if (canUpdate && c.lockAfterCreate && !isAutoNumberField(c) && fieldAccess(c, relatedEntityId) === "edit"
+      && (c.fieldType === "relation" ? c.relationConfigJson?.selectionMode !== "multiple" && projected(rec, c)?.linkedRecordId != null : !isEmpty(rec.valuesJson[c.fieldKey]))) {
+      return <FieldRequestTrigger field={c} recordId={rec.id}>{display}</FieldRequestTrigger>;
+    }
     if (writeThroughLookup(c)) {
       const linked = projected(rec, c)?.linkedRecordId ?? null;
       if (linked == null) return display;

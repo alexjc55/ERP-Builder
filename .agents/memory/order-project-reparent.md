@@ -8,3 +8,10 @@ Moving an ERP order to another project must move all its items to that project w
 **Why:** asking users to clear the order/project relations creates an impossible workflow and risks losing the existing ERP hierarchy.
 
 **How to apply:** use the configured single-choice dependent relations, not hardcoded ERP entity IDs. Validate the final dependency graph atomically, including client compatibility and access to changed records/fields. Multiple-selection lists are not ownership: never move their other members or clear them implicitly to force a transfer. Merging projects must validate the graph after all links have been repointed, not reject every configured dependency in advance.
+
+
+«Ты можешь поменять клиента у проекта только, а в проект вложены все заказы а к заказам привязаны все изделия». Право согласования выдаётся отдельно через роль.
+
+**Why:** Клиент заказа — проекция проекта, а не самостоятельный выбор. В заявке «оставить заказ» при смене проекта означает перенос всего заказа, а не перепривязку одной позиции.
+
+**How to apply:** При смене клиента с сохранением проекта показывать влияние на заказы и изделия проекта, не записывать клиенту заказа отдельное значение. При выборе другого заказа менять принадлежность исходного изделия. Не снимать защиту глобально.

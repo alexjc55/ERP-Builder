@@ -8,6 +8,82 @@
 import * as zod from 'zod';
 
 
+export const ListFieldRequestsResponseItem = zod.object({
+  "id": zod.number(),
+  "recordId": zod.number(),
+  "requester": zod.string(),
+  "createdAt": zod.string(),
+  "state": zod.string(),
+  "reason": zod.string(),
+  "note": zod.string()
+})
+export const ListFieldRequestsResponse = zod.array(ListFieldRequestsResponseItem)
+
+
+
+
+export const submitFieldRequestBodyVersionMin = 0;
+
+export const submitFieldRequestBodyReasonMax = 1000;
+
+export const submitFieldRequestBodyDecisionsItemValueMax = 10000;
+
+export const submitFieldRequestBodyDecisionsMax = 100;
+
+
+
+export const SubmitFieldRequestBody = zod.object({
+  "recordId": zod.number().min(1),
+  "fieldId": zod.number().min(1),
+  "version": zod.number().min(submitFieldRequestBodyVersionMin),
+  "reason": zod.string().max(submitFieldRequestBodyReasonMax).optional(),
+  "decisions": zod.array(zod.object({
+  "fieldId": zod.number(),
+  "keep": zod.boolean(),
+  "value": zod.string().max(submitFieldRequestBodyDecisionsItemValueMax).optional()
+})).min(1).max(submitFieldRequestBodyDecisionsMax)
+})
+
+export const SubmitFieldRequestResponse = zod.object({
+  "success": zod.boolean(),
+  "message": zod.string().optional()
+})
+
+
+export const InspectFieldRequestParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const InspectFieldRequestResponseItem = zod.object({
+  "recordId": zod.number(),
+  "entity": zod.string(),
+  "field": zod.string(),
+  "before": zod.string(),
+  "after": zod.string(),
+  "kept": zod.boolean()
+})
+export const InspectFieldRequestResponse = zod.array(InspectFieldRequestResponseItem)
+
+
+export const DecideFieldRequestParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const decideFieldRequestBodyNoteMax = 1000;
+
+
+
+export const DecideFieldRequestBody = zod.object({
+  "approve": zod.boolean(),
+  "note": zod.string().max(decideFieldRequestBodyNoteMax).optional()
+})
+
+export const DecideFieldRequestResponse = zod.object({
+  "success": zod.boolean(),
+  "message": zod.string().optional()
+})
+
+
 export const GetProjectDocumentsPolicyParams = zod.object({
   "entityId": zod.coerce.number()
 })
@@ -2217,6 +2293,7 @@ export const LoginResponse = zod.object({
   "googleDrive": zod.boolean(),
   "settings": zod.boolean(),
   "dataImport": zod.boolean(),
+  "fieldRequests": zod.boolean().optional(),
   "inboundIntegrations": zod.boolean().optional(),
   "documentGeneration": zod.boolean().optional(),
   "tags": zod.boolean().optional()
@@ -2298,6 +2375,7 @@ export const GetMeResponse = zod.object({
   "googleDrive": zod.boolean(),
   "settings": zod.boolean(),
   "dataImport": zod.boolean(),
+  "fieldRequests": zod.boolean().optional(),
   "inboundIntegrations": zod.boolean().optional(),
   "documentGeneration": zod.boolean().optional(),
   "tags": zod.boolean().optional()
@@ -2377,6 +2455,7 @@ export const UpdateMeResponse = zod.object({
   "googleDrive": zod.boolean(),
   "settings": zod.boolean(),
   "dataImport": zod.boolean(),
+  "fieldRequests": zod.boolean().optional(),
   "inboundIntegrations": zod.boolean().optional(),
   "documentGeneration": zod.boolean().optional(),
   "tags": zod.boolean().optional()
@@ -2454,6 +2533,7 @@ export const ImpersonateResponse = zod.object({
   "googleDrive": zod.boolean(),
   "settings": zod.boolean(),
   "dataImport": zod.boolean(),
+  "fieldRequests": zod.boolean().optional(),
   "inboundIntegrations": zod.boolean().optional(),
   "documentGeneration": zod.boolean().optional(),
   "tags": zod.boolean().optional()
@@ -2528,6 +2608,7 @@ export const StopImpersonationResponse = zod.object({
   "googleDrive": zod.boolean(),
   "settings": zod.boolean(),
   "dataImport": zod.boolean(),
+  "fieldRequests": zod.boolean().optional(),
   "inboundIntegrations": zod.boolean().optional(),
   "documentGeneration": zod.boolean().optional(),
   "tags": zod.boolean().optional()
@@ -2606,6 +2687,7 @@ export const RedeemGuestLinkResponse = zod.object({
   "googleDrive": zod.boolean(),
   "settings": zod.boolean(),
   "dataImport": zod.boolean(),
+  "fieldRequests": zod.boolean().optional(),
   "inboundIntegrations": zod.boolean().optional(),
   "documentGeneration": zod.boolean().optional(),
   "tags": zod.boolean().optional()
@@ -3072,6 +3154,7 @@ export const ListRolesResponseItem = zod.object({
   "googleDrive": zod.boolean(),
   "settings": zod.boolean(),
   "dataImport": zod.boolean(),
+  "fieldRequests": zod.boolean().optional(),
   "inboundIntegrations": zod.boolean().optional(),
   "documentGeneration": zod.boolean().optional(),
   "tags": zod.boolean().optional()
@@ -3137,6 +3220,7 @@ export const CreateRoleBody = zod.object({
   "googleDrive": zod.boolean(),
   "settings": zod.boolean(),
   "dataImport": zod.boolean(),
+  "fieldRequests": zod.boolean().optional(),
   "inboundIntegrations": zod.boolean().optional(),
   "documentGeneration": zod.boolean().optional(),
   "tags": zod.boolean().optional()
@@ -3203,6 +3287,7 @@ export const GetRoleResponse = zod.object({
   "googleDrive": zod.boolean(),
   "settings": zod.boolean(),
   "dataImport": zod.boolean(),
+  "fieldRequests": zod.boolean().optional(),
   "inboundIntegrations": zod.boolean().optional(),
   "documentGeneration": zod.boolean().optional(),
   "tags": zod.boolean().optional()
@@ -3271,6 +3356,7 @@ export const UpdateRoleBody = zod.object({
   "googleDrive": zod.boolean(),
   "settings": zod.boolean(),
   "dataImport": zod.boolean(),
+  "fieldRequests": zod.boolean().optional(),
   "inboundIntegrations": zod.boolean().optional(),
   "documentGeneration": zod.boolean().optional(),
   "tags": zod.boolean().optional()
@@ -3329,6 +3415,7 @@ export const UpdateRoleResponse = zod.object({
   "googleDrive": zod.boolean(),
   "settings": zod.boolean(),
   "dataImport": zod.boolean(),
+  "fieldRequests": zod.boolean().optional(),
   "inboundIntegrations": zod.boolean().optional(),
   "documentGeneration": zod.boolean().optional(),
   "tags": zod.boolean().optional()

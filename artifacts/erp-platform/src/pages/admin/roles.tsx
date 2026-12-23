@@ -72,7 +72,7 @@ type StatusTagRecordPermission = RecordPermission & {
 function emptyPerms(): RolePermissions {
   return {
     superAdmin: false,
-    admin: { pages: false, entities: false, roles: false, users: false, translations: false, events: false, modules: false, columnGroups: false, googleDrive: false, settings: false, automations: false, customFilters: false, dataImport: false, inboundIntegrations: false, documentGeneration: false, tags: false, cardTemplates: false },
+    admin: { pages: false, entities: false, roles: false, users: false, translations: false, events: false, modules: false, columnGroups: false, googleDrive: false, settings: false, automations: false, customFilters: false, dataImport: false, fieldRequests: false, inboundIntegrations: false, documentGeneration: false, tags: false, cardTemplates: false },
     pageIds: [],
     records: {},
   };
@@ -93,6 +93,7 @@ const ADMIN_CAP_LABELS: { key: keyof RoleAdminCaps; label: string; help?: string
   { key: "automations", label: "Автоматизации" },
   { key: "customFilters", label: "Кастомные фильтры" },
   { key: "dataImport", label: "Импорт данных" },
+  { key: "fieldRequests", label: "Согласование изменений защищённых полей" },
   { key: "inboundIntegrations", label: "Входящие вебхуки" },
   { key: "documentGeneration", label: "Генерация документов", help: "Manage document templates and their generation history." },
   { key: "cardTemplates", label: "Конструктор карточек", help: "Create, copy and publish record card templates." },
@@ -122,6 +123,7 @@ const CAP_SHORT: { key: keyof RoleAdminCaps; label: string }[] = [
   { key: "automations", label: "Автоматизации" },
   { key: "customFilters", label: "Кастомные фильтры" },
   { key: "dataImport", label: "Импорт" },
+  { key: "fieldRequests", label: "Заявки на изменение" },
   { key: "inboundIntegrations", label: "Вебхуки" },
   { key: "documentGeneration", label: "Документы" },
   { key: "cardTemplates", label: "Карточки" },

@@ -1,3 +1,4 @@
+import { FieldRequestTrigger } from "./FieldRequest";
 import { dateEditorValue, fileEditorSource } from "@/lib/recordInputDisplay";
 import { isDateType, dateInputNow, PAGE_CURRENT_DATE } from "@workspace/formula";
 import { useServerColumnWidths } from "@/lib/columnWidthPrefs";
@@ -607,6 +608,8 @@ const EntityRecordTableRow = memo(function EntityRecordTableRow({
                         lockedFieldKey={relDep?.relatedFilterFieldKey} lockedValue={relParentValue} labelFieldKey={f.relationConfigJson?.relatedFieldKey} />}
                       onChanged={() => setRefreshTick(x => x + 1)}
                       onEditingChange={open => setEditingCell(open ? { recordId: record.id, fieldKey: f.fieldKey } : null)} />
+                  ) : canUpdate && access === "edit" && !record.archivedAt && f.fieldType === "relation" && relationFieldLocked(f,rel?.linkedRecordId) ? (
+                    <FieldRequestTrigger field={f} recordId={record.id}>{display}</FieldRequestTrigger>
                   ) : relAssignable || keepRelationPickerMounted ? (
                     <EntityRelationLinkPicker
                       entityId={entityId} fieldKey={f.fieldKey} recordId={record.id}
@@ -688,7 +691,7 @@ const EntityRecordTableRow = memo(function EntityRecordTableRow({
                 className={`px-4 py-3 max-w-[240px] ${f.wrapText ? "whitespace-normal break-words align-top" : "truncate"} ${cellEditable ? "cursor-pointer hover:bg-blue-50/60 rounded" : ""}`}
                 style={{ ...pinStyle(`f:${f.id}`, rowBgConcrete), ...cellStyle, ...colWidthStyle(`f:${f.id}`) }}
                 title={cellEditable ? t("records.clickToEdit", "Нажмите, чтобы изменить") : undefined}>
-                {renderCellValue(f, values[f.fieldKey], t, userNames, cellText, ml)}
+                {canUpdate && access === "edit" && !record.archivedAt && scalarFieldLocked(f,values[f.fieldKey]) && !isAutoNumberField(f) ? <FieldRequestTrigger field={f} recordId={record.id}>{renderCellValue(f, values[f.fieldKey], t, userNames, cellText, ml)}</FieldRequestTrigger> : renderCellValue(f, values[f.fieldKey], t, userNames, cellText, ml)}
               </td>
             );
           }
@@ -11778,7 +11781,9 @@ function RecordFormBody({
           )}
         </Label>
         )}
-        {field.fieldType === "relation" && field.relationConfigJson?.selectionMode === "multiple" ? (
+        {mode === "edit" && recordId && !callerLocked && access === "edit" && !isAutoNumber && field.relationConfigJson?.selectionMode !== "multiple" && (relLocked || scalarFieldLocked(field,form[field.fieldKey])) ? (
+          <FieldRequestTrigger field={field} recordId={recordId}>{roBox(field.fieldType === "relation" ? relDisplayFor(field) : renderCellValue(field,form[field.fieldKey],t,userNames,undefined,ml))}</FieldRequestTrigger>
+        ) : field.fieldType === "relation" && field.relationConfigJson?.selectionMode === "multiple" ? (
           <MultipleRelationPicker entityId={entityId} fieldKey={field.fieldKey}
             trigger={opts.pickerTrigger}
             showStatus={field.relationConfigJson?.showStatus} allowCreate={field.relationConfigJson?.allowCreate}

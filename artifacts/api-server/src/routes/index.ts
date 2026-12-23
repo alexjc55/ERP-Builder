@@ -1,3 +1,4 @@
+import fieldRequestsRouter from "./field-requests";
 import projectDocumentsRouter from "./project-documents";
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
@@ -84,6 +85,7 @@ router.use(importRouter);
 router.use(aiAgentsRouter);
 router.use(agentApiSchemaRouter);
 router.use(collaborationRouter);
+router.use(fieldRequestsRouter);
 router.use(inboundIntegrationsRouter);
 router.use(documentGenerationRouter);
 router.use(tagsRouter);
