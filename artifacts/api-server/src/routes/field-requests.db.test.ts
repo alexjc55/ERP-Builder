@@ -54,7 +54,7 @@ test(
             permissionsJson: {
               ...NO_ACCESS_PERMS,
               ...(index === 2 ? {} : { submitFieldRequests: true }),
-              admin: { ...NO_ACCESS_PERMS.admin, fieldRequests },
+              admin: { ...NO_ACCESS_PERMS.admin, fieldRequests, users: index === 1 },
               records: rights,
             },
           })),
@@ -72,13 +72,16 @@ test(
           })),
         )
         .returning();
-      const post = async (n: number, url: string, body?: unknown, expected = 200) => {
+      const post = async (n: number, url: string, body?: unknown, expected = 200, via?: number) => {
         const address = server.address();
         assert.ok(address && typeof address !== "string");
         const response = await fetch(`http://127.0.0.1:${address.port}/api/field-requests${url}`, {
           method: body ? "POST" : "GET",
           headers: {
-            authorization: `Bearer ${signToken({ userId: users[n]!.id, roleId: roles[n]!.id })}`,
+            authorization: `Bearer ${signToken({
+              userId: users[n]!.id, roleId: roles[n]!.id,
+              ...(via == null ? {} : { impersonatorId: users[via]!.id, impersonatorSessionVersion: users[via]!.sessionVersion }),
+            })}`,
             "content-type": "application/json",
           },
           body: JSON.stringify(body),
@@ -186,11 +189,15 @@ test(
       await post(2, "", await proposal([null, b, null]), 403);
       await post(0, "", await proposal([null, b]), 422);
       await post(0, "", await proposal([null, null, y]), 422);
-      await post(0, "", await proposal([null, b, null]));
+      await post(2, "", await proposal([null, b, null]), 403, 1);
+      await post(0, "", await proposal([null, b, null]), 403, 2);
+      await post(0, "", await proposal([null, b, null]), 200, 1);
+      assert.equal((await post(1, ""))[0].requester, `Test 0 (через администратора #${users[1]!.id})`);
       const move = await pending();
       assert.equal(await target(x, op), a);
       assert.equal((await post(1, move)).filter((r: { kept: boolean }) => !r.kept).length, 3);
       await post(0, move, { approve: true }, 403);
+      await post(2, move, { approve: true }, 403, 1);
       // Force the second audit write to fail after links have already been replaced.
       await bootstrap.query(`CREATE UNIQUE INDEX rollback_fixture ON "${schema}".audit_log (user_id)`);
       await post(1, move, { approve: true }, 409);

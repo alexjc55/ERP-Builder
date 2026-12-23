@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { and, eq, desc, ne } from "drizzle-orm";
+import { and, eq, desc, ne, sql } from "drizzle-orm";
 import { isDeepStrictEqual } from "node:util";
 import { db, fieldRequestsTable as requests, usersTable } from "@workspace/db";
 import {
@@ -19,11 +19,11 @@ import { emitEvent } from "../lib/events";
 
 const router = Router();
 const review = requireAdmin("fieldRequests");
-function handle(fn: (req: Request, res: Response) => Promise<void>) {
+function handle(fn: (req: Request, res: Response) => Promise<void>, allowDelegatedSubmission = false) {
   return async (req: Request, res: Response) => {
     try {
       check(
-        req.user && !req.user.guest && !req.user.agentId && !req.user.impersonatorId,
+        req.user && !req.user.guest && !req.user.agentId && (!req.user.impersonatorId || allowDelegatedSubmission),
         "Требуется личная учётная запись",
         403,
       );
@@ -61,6 +61,11 @@ router.post(
     await db.transaction(
       async (tx) => {
         const requester = await actor(tx, req.user!.userId);
+        const impersonatorId = req.user!.impersonatorId;
+        if (impersonatorId) {
+          const admin = (await actor(tx, impersonatorId)).permissions!;
+          check(admin.superAdmin || (admin.admin.users && !requester.permissions!.superAdmin), "Нет права действовать от имени пользователя", 403);
+        }
         const plan = await planChanges(tx, input, requester);
         await authorizePlan(tx, requester, plan, false);
         await executePlan(tx, plan, req.user!.userId, false);
@@ -71,14 +76,14 @@ router.post(
             fieldId: input.fieldId,
             requesterId: req.user!.userId,
             reason: input.reason?.trim() ?? "",
-            decisions: input,
+            decisions: { ...input, impersonatorId: impersonatorId ?? null },
             snapshot: plan.snapshot,
           });
       },
       { isolationLevel: "repeatable read" },
     );
     res.json({ success: true });
-  }),
+  }, true),
 );
 router.get(
   "/field-requests",
@@ -90,6 +95,7 @@ router.get(
         .select({
           id: requests.id,
           recordId: requests.recordId,
+          impersonatorId: sql<string | null>`${requests.decisions} ->> 'impersonatorId'`,
           first: usersTable.firstName,
           last: usersTable.lastName,
           createdAt: requests.createdAt,
@@ -108,7 +114,8 @@ router.get(
         rows.map((r) => ({
           ...r,
           createdAt: r.createdAt.toISOString(),
-          requester: `${r.first ?? ""} ${r.last ?? ""}`.trim(),
+          requester: `${r.first ?? ""} ${r.last ?? ""}`.trim() +
+            (r.impersonatorId ? ` (через администратора #${r.impersonatorId})` : ""),
           note: r.note ?? "",
         })),
       ),
