@@ -123,6 +123,7 @@ export function mergePermissions(list: RolePermissions[]): RolePermissions {
     for (const id of p.pageIds ?? []) pageIdSet.add(id);
   }
   merged.pageIds = [...pageIdSet];
+  if (list.some((p) => p.submitFieldRequests === true)) merged.submitFieldRequests = true;
   // Dashboard access: sparse, absent = allowed. Union most-permissive — any
   // role that does NOT explicitly deny keeps it visible.
   if (list.every((p) => p.dashboard === false)) merged.dashboard = false;

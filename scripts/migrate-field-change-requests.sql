@@ -39,6 +39,7 @@ INSERT INTO translations(translation_key,translations_json) VALUES
 ('fr.note','{"ru": "Комментарий к решению", "en": "Decision comment", "he": "הערה להחלטה"}'),
 ('fr.reject','{"ru": "Отклонить", "en": "Reject", "he": "דחייה"}'),
 ('fr.approve','{"ru": "Одобрить и применить", "en": "Approve and apply", "he": "אישור והחלה"}'),
+('roles.submitFieldRequests','{"ru": "Отправка заявок на изменение защищённых полей", "en": "Submit protected field change requests", "he": "שליחת בקשות לשינוי שדות מוגנים"}'),
 ('roles.cap.fieldRequests','{"ru": "Согласование изменений защищённых полей", "en": "Approve protected field changes", "he": "אישור שינויים בשדות מוגנים"}'),
 ('roles.capShort.fieldRequests','{"ru": "Заявки на изменение", "en": "Change requests", "he": "בקשות שינוי"}')
 ON CONFLICT(translation_key) DO NOTHING;

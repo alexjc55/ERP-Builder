@@ -13,6 +13,7 @@ export interface RolePermissions {
   admin: RoleAdminCaps;
   pageIds: number[];
   records: RolePermissionsRecords;
+  submitFieldRequests?: boolean;
   /** Access to the built-in home dashboard (route "/"). Absent = allowed. Navigation-only; superAdmin bypasses. */
   dashboard?: boolean;
   /**

@@ -29,6 +29,8 @@ type Props = { field: Field; recordId: number };
 export function FieldRequestTrigger({ field, recordId, children }: Props & { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const t = useT();
+  const { permissions, isSuperAdmin, isGuest, user } = useAuth();
+  if (isGuest || user?.impersonator || (!isSuperAdmin && !permissions?.submitFieldRequests)) return <>{children}</>;
   return (
     <>
       <button

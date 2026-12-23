@@ -1,5 +1,11 @@
 [
   {
+    "key": "roles.submitFieldRequests",
+    "ru": "Отправка заявок на изменение защищённых полей",
+    "en": "Submit protected field change requests",
+    "he": "שליחת בקשות לשינוי שדות מוגנים"
+  },
+  {
     "key": "fr.title",
     "ru": "Запросить изменение поля",
     "en": "Request a field change",

@@ -147,7 +147,6 @@ const processRequest = handle(async (req, res) => {
       await authorizePlan(tx, reviewer, plan, true);
       if (!decision)
         return { preview: InspectFieldRequestResponse.parse(await describePlan(tx, plan, reviewer)), events: [] };
-      check(request.requesterId !== reviewerId, "Собственную заявку должен подтвердить другой сотрудник", 403);
       const events = await executePlan(tx, plan, reviewerId, true);
       await finish("approved");
       return { events };

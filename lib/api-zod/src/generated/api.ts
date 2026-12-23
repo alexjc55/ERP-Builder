@@ -2318,6 +2318,7 @@ export const LoginResponse = zod.object({
   "hideStatusColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Status\" column in the records table (mirrors hiddenStatusIds semantics: superAdmin bypasses).'),
   "hideActionsColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Actions\" column (edit\/history\/ archive\/delete) in the records table. superAdmin bypasses.')
 })),
+  "submitFieldRequests": zod.boolean().optional(),
   "dashboard": zod.boolean().optional().describe('Access to the built-in home dashboard (route \"\/\"). Absent = allowed. Navigation-only; superAdmin bypasses.'),
   "homePageId": zod.number().nullish().describe('Start page id for this role (opens instead of the dashboard). Null\/absent = dashboard.')
 }).optional(),
@@ -2400,6 +2401,7 @@ export const GetMeResponse = zod.object({
   "hideStatusColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Status\" column in the records table (mirrors hiddenStatusIds semantics: superAdmin bypasses).'),
   "hideActionsColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Actions\" column (edit\/history\/ archive\/delete) in the records table. superAdmin bypasses.')
 })),
+  "submitFieldRequests": zod.boolean().optional(),
   "dashboard": zod.boolean().optional().describe('Access to the built-in home dashboard (route \"\/\"). Absent = allowed. Navigation-only; superAdmin bypasses.'),
   "homePageId": zod.number().nullish().describe('Start page id for this role (opens instead of the dashboard). Null\/absent = dashboard.')
 }).optional(),
@@ -2480,6 +2482,7 @@ export const UpdateMeResponse = zod.object({
   "hideStatusColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Status\" column in the records table (mirrors hiddenStatusIds semantics: superAdmin bypasses).'),
   "hideActionsColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Actions\" column (edit\/history\/ archive\/delete) in the records table. superAdmin bypasses.')
 })),
+  "submitFieldRequests": zod.boolean().optional(),
   "dashboard": zod.boolean().optional().describe('Access to the built-in home dashboard (route \"\/\"). Absent = allowed. Navigation-only; superAdmin bypasses.'),
   "homePageId": zod.number().nullish().describe('Start page id for this role (opens instead of the dashboard). Null\/absent = dashboard.')
 }).optional(),
@@ -2558,6 +2561,7 @@ export const ImpersonateResponse = zod.object({
   "hideStatusColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Status\" column in the records table (mirrors hiddenStatusIds semantics: superAdmin bypasses).'),
   "hideActionsColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Actions\" column (edit\/history\/ archive\/delete) in the records table. superAdmin bypasses.')
 })),
+  "submitFieldRequests": zod.boolean().optional(),
   "dashboard": zod.boolean().optional().describe('Access to the built-in home dashboard (route \"\/\"). Absent = allowed. Navigation-only; superAdmin bypasses.'),
   "homePageId": zod.number().nullish().describe('Start page id for this role (opens instead of the dashboard). Null\/absent = dashboard.')
 }).optional(),
@@ -2633,6 +2637,7 @@ export const StopImpersonationResponse = zod.object({
   "hideStatusColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Status\" column in the records table (mirrors hiddenStatusIds semantics: superAdmin bypasses).'),
   "hideActionsColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Actions\" column (edit\/history\/ archive\/delete) in the records table. superAdmin bypasses.')
 })),
+  "submitFieldRequests": zod.boolean().optional(),
   "dashboard": zod.boolean().optional().describe('Access to the built-in home dashboard (route \"\/\"). Absent = allowed. Navigation-only; superAdmin bypasses.'),
   "homePageId": zod.number().nullish().describe('Start page id for this role (opens instead of the dashboard). Null\/absent = dashboard.')
 }).optional(),
@@ -2712,6 +2717,7 @@ export const RedeemGuestLinkResponse = zod.object({
   "hideStatusColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Status\" column in the records table (mirrors hiddenStatusIds semantics: superAdmin bypasses).'),
   "hideActionsColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Actions\" column (edit\/history\/ archive\/delete) in the records table. superAdmin bypasses.')
 })),
+  "submitFieldRequests": zod.boolean().optional(),
   "dashboard": zod.boolean().optional().describe('Access to the built-in home dashboard (route \"\/\"). Absent = allowed. Navigation-only; superAdmin bypasses.'),
   "homePageId": zod.number().nullish().describe('Start page id for this role (opens instead of the dashboard). Null\/absent = dashboard.')
 }).optional(),
@@ -3179,6 +3185,7 @@ export const ListRolesResponseItem = zod.object({
   "hideStatusColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Status\" column in the records table (mirrors hiddenStatusIds semantics: superAdmin bypasses).'),
   "hideActionsColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Actions\" column (edit\/history\/ archive\/delete) in the records table. superAdmin bypasses.')
 })),
+  "submitFieldRequests": zod.boolean().optional(),
   "dashboard": zod.boolean().optional().describe('Access to the built-in home dashboard (route \"\/\"). Absent = allowed. Navigation-only; superAdmin bypasses.'),
   "homePageId": zod.number().nullish().describe('Start page id for this role (opens instead of the dashboard). Null\/absent = dashboard.')
 }),
@@ -3245,6 +3252,7 @@ export const CreateRoleBody = zod.object({
   "hideStatusColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Status\" column in the records table (mirrors hiddenStatusIds semantics: superAdmin bypasses).'),
   "hideActionsColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Actions\" column (edit\/history\/ archive\/delete) in the records table. superAdmin bypasses.')
 })),
+  "submitFieldRequests": zod.boolean().optional(),
   "dashboard": zod.boolean().optional().describe('Access to the built-in home dashboard (route \"\/\"). Absent = allowed. Navigation-only; superAdmin bypasses.'),
   "homePageId": zod.number().nullish().describe('Start page id for this role (opens instead of the dashboard). Null\/absent = dashboard.')
 }).optional()
@@ -3312,6 +3320,7 @@ export const GetRoleResponse = zod.object({
   "hideStatusColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Status\" column in the records table (mirrors hiddenStatusIds semantics: superAdmin bypasses).'),
   "hideActionsColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Actions\" column (edit\/history\/ archive\/delete) in the records table. superAdmin bypasses.')
 })),
+  "submitFieldRequests": zod.boolean().optional(),
   "dashboard": zod.boolean().optional().describe('Access to the built-in home dashboard (route \"\/\"). Absent = allowed. Navigation-only; superAdmin bypasses.'),
   "homePageId": zod.number().nullish().describe('Start page id for this role (opens instead of the dashboard). Null\/absent = dashboard.')
 }),
@@ -3381,6 +3390,7 @@ export const UpdateRoleBody = zod.object({
   "hideStatusColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Status\" column in the records table (mirrors hiddenStatusIds semantics: superAdmin bypasses).'),
   "hideActionsColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Actions\" column (edit\/history\/ archive\/delete) in the records table. superAdmin bypasses.')
 })),
+  "submitFieldRequests": zod.boolean().optional(),
   "dashboard": zod.boolean().optional().describe('Access to the built-in home dashboard (route \"\/\"). Absent = allowed. Navigation-only; superAdmin bypasses.'),
   "homePageId": zod.number().nullish().describe('Start page id for this role (opens instead of the dashboard). Null\/absent = dashboard.')
 }).optional()
@@ -3440,6 +3450,7 @@ export const UpdateRoleResponse = zod.object({
   "hideStatusColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Status\" column in the records table (mirrors hiddenStatusIds semantics: superAdmin bypasses).'),
   "hideActionsColumn": zod.boolean().optional().describe('Cosmetic per-role hide of the whole \"Actions\" column (edit\/history\/ archive\/delete) in the records table. superAdmin bypasses.')
 })),
+  "submitFieldRequests": zod.boolean().optional(),
   "dashboard": zod.boolean().optional().describe('Access to the built-in home dashboard (route \"\/\"). Absent = allowed. Navigation-only; superAdmin bypasses.'),
   "homePageId": zod.number().nullish().describe('Start page id for this role (opens instead of the dashboard). Null\/absent = dashboard.')
 }),

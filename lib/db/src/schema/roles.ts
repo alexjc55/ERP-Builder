@@ -134,6 +134,7 @@ export interface RolePermissions {
    * per-mirror-page override.
    */
   records: Record<string, RecordPermission>;
+  submitFieldRequests?: boolean;
   /**
    * Access to the built-in home dashboard (Панель управления, route "/").
    * SPARSE: absent = allowed (backward compatible). Display/navigation-only —

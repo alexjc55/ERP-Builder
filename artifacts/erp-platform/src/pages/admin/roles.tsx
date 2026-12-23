@@ -217,6 +217,7 @@ export default function RolesPage() {
             admin: { ...base.admin, ...(p.admin ?? {}) },
             pageIds: p.pageIds ?? [],
             records,
+            submitFieldRequests: p.submitFieldRequests === true,
             ...(p.dashboard === false ? { dashboard: false } : {}),
             ...(p.homePageId != null ? { homePageId: p.homePageId } : {}),
           }
@@ -556,7 +557,7 @@ export default function RolesPage() {
       });
 
     if (
-      caps.length === 0 &&
+      !p.submitFieldRequests && caps.length === 0 &&
       pageNames.length === 0 &&
       entityPerms.length === 0 &&
       mirrorPerms.length === 0
@@ -648,6 +649,7 @@ export default function RolesPage() {
             </div>
           </div>
         )}
+        {p.submitFieldRequests && <p className="text-xs text-blue-700">{t("roles.submitFieldRequests", "Отправка заявок на изменение защищённых полей")}</p>}
         {caps.length > 0 && (
           <div>
             <p className={sectionTitle}>{t("roles.cardAdmin", "Администрирование")}</p>
@@ -860,6 +862,11 @@ export default function RolesPage() {
               <div>
                 <h4 className="text-sm font-semibold text-slate-700 mb-2">{t("roles.adminSections", "Разделы администрирования")}</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label className="flex items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 cursor-pointer hover:bg-slate-50">
+                    <Checkbox checked={locked || perms.submitFieldRequests === true} disabled={locked}
+                      onCheckedChange={(v) => setPerms((prev) => ({ ...prev, submitFieldRequests: v === true }))} />
+                    <span className="text-sm text-slate-700">{t("roles.submitFieldRequests", "Отправка заявок на изменение защищённых полей")}</span>
+                  </label>
                   {ADMIN_CAP_LABELS.map(({ key, label, help }) => (
                     <label key={key} className="flex items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 cursor-pointer hover:bg-slate-50">
                       <Checkbox

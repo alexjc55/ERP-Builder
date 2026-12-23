@@ -8132,6 +8132,8 @@ components:
           type: object
           additionalProperties:
             $ref: "#/components/schemas/RecordPermission"
+        submitFieldRequests:
+          type: boolean
         dashboard:
           type: boolean
           description: Access to the built-in home dashboard (route "/"). Absent = allowed. Navigation-only; superAdmin bypasses.

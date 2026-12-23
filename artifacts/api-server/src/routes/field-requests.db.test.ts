@@ -49,10 +49,11 @@ test(
       const roles = await db
         .insert(rolesTable)
         .values(
-          [false, true].map((fieldRequests) => ({
-            nameJson: { en: String(fieldRequests) },
+          [false, true, true].map((fieldRequests, index) => ({
+            nameJson: { en: String(index) },
             permissionsJson: {
               ...NO_ACCESS_PERMS,
+              ...(index === 2 ? {} : { submitFieldRequests: true }),
               admin: { ...NO_ACCESS_PERMS.admin, fieldRequests },
               records: rights,
             },
@@ -182,6 +183,7 @@ test(
       });
       const pending = async () => "/" + (await post(1, ""))[0].id;
       await post(0, "", undefined, 403);
+      await post(2, "", await proposal([null, b, null]), 403);
       await post(0, "", await proposal([null, b]), 422);
       await post(0, "", await proposal([null, null, y]), 422);
       await post(0, "", await proposal([null, b, null]));
@@ -196,7 +198,7 @@ test(
       assert.equal(await target(n, ip), a);
       assert.equal(await pending(), move);
       await bootstrap.query(`DROP INDEX "${schema}".rollback_fixture`);
-      await post(1, move, { approve: true });
+      await post(2, move, { approve: true });
       await post(1, move, { approve: true }, 409);
       assert.equal(await target(x, op), b);
       assert.equal(await target(n, ip), b);
@@ -221,9 +223,13 @@ test(
       assert.deepEqual((await get(b)).valuesJson, { owner: other });
       await post(1, "", await proposal([client, null, null]));
       const own = await pending();
+      const role = roles[1]!;
+      await db.update(rolesTable).set({ permissionsJson: roles[2]!.permissionsJson }).where(eq(rolesTable.id, role.id));
       await post(1, own, { approve: true }, 403);
-      await post(1, own, { approve: false });
       assert.deepEqual((await get(b)).valuesJson, { owner: other });
+      await db.update(rolesTable).set({ permissionsJson: role.permissionsJson }).where(eq(rolesTable.id, role.id));
+      await post(1, own, { approve: true });
+      assert.deepEqual((await get(b)).valuesJson, { owner: client });
     } finally {
       server.close();
       await bootstrap.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);

@@ -63,9 +63,10 @@ export type PlannedCell = {
  * explicit single selections convey ownership. Never edit a newly selected
  * target to make a contradictory proposal appear valid. */
 export async function planChanges(tx: SelectionTx, input: Proposal, requester: Request) {
+  const permissions = requester.permissions!;
+  check(permissions.superAdmin || permissions.submitFieldRequests === true, "Нет права отправлять заявки на изменение защищённых полей", 403);
   const [anchor] = await tx.select().from(entityFieldsTable).where(eq(entityFieldsTable.id, input.fieldId));
   check(anchor?.isActive && anchor.lockAfterCreate, "Поле не защищено", 422);
-  const permissions = requester.permissions!;
   const denied = "Недостаточно прав для заявки";
   check(
     canRecord(permissions, anchor.entityId, "update") &&
