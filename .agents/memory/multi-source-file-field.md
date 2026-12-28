@@ -155,3 +155,8 @@ accepted v1.
 - Drive files upload MID-FORM; if a template FIELD section is empty at upload, the gdrive value gets `pendingRename: true`. After record save the client re-composes from FINAL values and calls POST /google-drive/rename — ONLY for pendingRename values and ONLY when every field section now resolves (else hash/date sections would churn the name on every save).
 - The rename endpoint mirrors the record UPDATE boundary (mirror-page override via mirrorPermKey + effectiveScopeFor + field edit access + own scope) and must stay in parity with records update. DB write is an atomic targeted jsonb_set guarded on the stored fileId (never read-modify-write the whole valuesJson — lost-update race).
 - Template section kinds: text / field(+alts) / hash / date (local `YYYY-MM-DD_HH-mm`) / user (email local part — always Latin). Literals duplicated in db type, openapi enum, client type, server normalization, editor.
+
+## Internal links
+Users want the native Drive link for colleagues who already have Google folder access, and an opaque ERP link for server files, never a folder path.
+**Why:** Sending a link internally is not permission to publish a file or widen access.
+**How to apply:** Keep the link tied to the selected file version. Preserve Drive permissions, and require the recipient's current ERP read rights for server attachments.

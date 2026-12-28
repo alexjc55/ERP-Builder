@@ -1,5 +1,29 @@
 [
   {
+    "key": "records.copyFileLink",
+    "ru": "Скопировать ссылку на файл",
+    "en": "Copy file link",
+    "he": "העתקת קישור לקובץ"
+  },
+  {
+    "key": "records.fileLinkCopied",
+    "ru": "Ссылка скопирована",
+    "en": "Link copied",
+    "he": "הקישור הועתק"
+  },
+  {
+    "key": "records.fileLinkError",
+    "ru": "Проверьте, что запись сохранена и файл доступен.",
+    "en": "Check that the record is saved and the file is accessible.",
+    "he": "יש לוודא שהרשומה נשמרה והקובץ זמין."
+  },
+  {
+    "key": "records.fileLinkUnavailable",
+    "ru": "Файл удалён, ссылка неверна или у вас нет доступа.",
+    "en": "The file was deleted, the link is invalid or you do not have access.",
+    "he": "הקובץ נמחק, הקישור שגוי או שאין לך הרשאה."
+  },
+  {
     "key": "roles.submitFieldRequests",
     "ru": "Отправка заявок на изменение защищённых полей",
     "en": "Submit protected field change requests",

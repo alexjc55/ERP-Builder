@@ -1,3 +1,4 @@
+import { CopyFileLink } from "./CopyFileLink";
 import { useEffect, useRef, useState } from "react";
 import { Cloud, Download, ExternalLink, FileText, Loader2, ZoomIn, ZoomOut } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -47,16 +48,16 @@ type Preview = {
   original?: string;
   nodes?: Node[];
 };
-export function ManagedFileViewer({ file, label, local }: { file: ManagedFile; label?: string; local?: File }) {
+export function ManagedFileViewer({ file, label, local, initiallyOpen }: { file: ManagedFile; label?: string; local?: File; initiallyOpen?: boolean }) {
   const key = isGDriveFile(file) ? `drive:${file.fileId}` : `server:${file.path}`;
-  return <Viewer key={`${key}:${file.name}:${file.contentType}`} file={file} label={label} local={local} />;
+  return <Viewer key={`${key}:${file.name}:${file.contentType}`} file={file} label={label} local={local} initiallyOpen={initiallyOpen} />;
 }
-function Viewer({ file, label, local }: { file: ManagedFile; label?: string; local?: File }) {
+function Viewer({ file, label, local, initiallyOpen }: { file: ManagedFile; label?: string; local?: File; initiallyOpen?: boolean }) {
   const t = useT(),
     { lang } = useLang(),
     s = messages[lang];
   const [hover, setHover] = useState(false),
-    [open, setOpen] = useState(false),
+    [open, setOpen] = useState(!!initiallyOpen),
     [retry, setRetry] = useState(0),
     [zoom, setZoom] = useState(1);
   const [side, setSide] = useState<"top" | "bottom">("bottom");
@@ -261,6 +262,7 @@ function Viewer({ file, label, local }: { file: ManagedFile; label?: string; loc
           <ExternalLink className="size-3.5 text-slate-500" />
         </a>
       )}
+      <CopyFileLink file={file} driveLink={driveLink} />
       {open && (
         <Dialog
           open
@@ -310,6 +312,7 @@ function Viewer({ file, label, local }: { file: ManagedFile; label?: string; loc
                   Google Drive
                 </a>
               )}
+              <CopyFileLink file={file} driveLink={driveLink} />
               {preview?.original && (
                 <a
                   href={preview.original}

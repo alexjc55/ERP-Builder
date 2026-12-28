@@ -170,7 +170,7 @@ export async function uploadToGoogleDrive(
 
 /** API serving URL for a stored object path (e.g. `/objects/uploads/uuid`). */
 export function objectServingUrl(path: string): string {
-  return `/api/storage${path}`;
+  return `/api/storage${path.split("/").map(encodeURIComponent).join("/")}`;
 }
 
 /** API serving URL for a managed Google Drive file's content (auth-gated proxy). */

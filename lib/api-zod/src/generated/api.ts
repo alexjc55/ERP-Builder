@@ -2063,6 +2063,58 @@ export const UpdatePagePresenceBody = zod.object({
 
 
 /**
+ * @summary Read-only internal file reference; requires current access to the file
+ */
+export const createInternalFileLinkBodyPathMax = 1024;
+
+export const createInternalFileLinkBodyNameMax = 512;
+
+
+
+export const CreateInternalFileLinkBody = zod.object({
+  "path": zod.string().min(1).max(createInternalFileLinkBodyPathMax),
+  "name": zod.string().min(1).max(createInternalFileLinkBodyNameMax)
+})
+
+export const createInternalFileLinkResponseCodeMin = 40;
+export const createInternalFileLinkResponseCodeMax = 8192;
+
+
+export const createInternalFileLinkResponseCodeRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+
+
+export const CreateInternalFileLinkResponse = zod.object({
+  "code": zod.string().min(createInternalFileLinkResponseCodeMin).max(createInternalFileLinkResponseCodeMax).regex(createInternalFileLinkResponseCodeRegExp)
+})
+
+
+/**
+ * @summary Read-only internal file reference; requires current access to the file
+ */
+export const resolveInternalFileLinkBodyCodeMin = 40;
+export const resolveInternalFileLinkBodyCodeMax = 8192;
+
+
+export const resolveInternalFileLinkBodyCodeRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+
+
+export const ResolveInternalFileLinkBody = zod.object({
+  "code": zod.string().min(resolveInternalFileLinkBodyCodeMin).max(resolveInternalFileLinkBodyCodeMax).regex(resolveInternalFileLinkBodyCodeRegExp)
+})
+
+export const resolveInternalFileLinkResponsePathMax = 1024;
+
+export const resolveInternalFileLinkResponseNameMax = 512;
+
+
+
+export const ResolveInternalFileLinkResponse = zod.object({
+  "path": zod.string().min(1).max(resolveInternalFileLinkResponsePathMax),
+  "name": zod.string().min(1).max(resolveInternalFileLinkResponseNameMax)
+})
+
+
+/**
  * Returns a presigned GCS URL for direct upload. The client sends JSON
 metadata here, then uploads the file directly to the returned URL.
 

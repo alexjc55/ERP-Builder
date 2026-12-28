@@ -8,6 +8,7 @@ import { AuthProvider, useAuth } from "@/lib/auth";
 import { I18nProvider, dirFor, useLang, useT } from "@/lib/i18n";
 import Layout from "@/components/layout/Layout";
 import { BrandingFavicon } from "@/components/BrandingFavicon";
+import FileLinkPage from "@/pages/file-link";
 import LoginPage from "@/pages/login";
 import GuestEntryPage from "@/pages/guest";
 import DashboardPage from "@/pages/dashboard";
@@ -169,6 +170,7 @@ function HomeRoute() {
 function Router() {
   return (
     <Switch>
+      <Route path="/file-link" component={FileLinkPage} />
       <Route path="/login">
         <PublicRoute>
           <LoginPage />

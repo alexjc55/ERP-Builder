@@ -90,6 +90,8 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
 function isGuestReadSafe(req: Request): boolean {
   if (req.method === "POST" && req.path === "/card-templates/resolve" && req.body?.mode === "view") return true;
   if (req.method === "GET") return true;
+  // Stateless locator queries: no sharing grants or persisted changes.
+  if (req.method === "POST" && ["/storage/file-links/link", "/storage/file-links/resolve"].includes(req.path)) return true;
   if (req.method === "POST" && /\/records\/query$/.test(req.path)) return true;
   if (req.method === "POST" && /\/pages\/\d+\/record-values\/query$/.test(req.path)) return true;
   return false;

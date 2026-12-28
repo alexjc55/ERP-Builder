@@ -15,7 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { getML, useT, type Lang } from "@/lib/i18n";
 import { Building2, Loader2 } from "lucide-react";
 
-export default function LoginPage() {
+export default function LoginPage({ stayOnPage = false }: { stayOnPage?: boolean } = {}) {
   const [failedLogo, setFailedLogo] = useState<string | null>(null);
   const [waitSeconds, setWaitSeconds] = useState(0);
   useEffect(() => {
@@ -49,7 +49,7 @@ export default function LoginPage() {
     mutation: {
       onSuccess: (data) => {
         login(data.token, data.user);
-        setLocation("/");
+        if (!stayOnPage) setLocation("/");
       },
       onError: (error) => {
         const status = (error as { status?: number }).status;

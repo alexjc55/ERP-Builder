@@ -80,10 +80,13 @@ export async function listProjectDocuments(req: Request, recordId: number, reade
     canShare: ctx.project.canWrite, documents: result };
 }
 
-export async function canReadProjectDocumentFile(req: Request, path: string) {
-  const rows = await db.select({ doc: documents }).from(revisions).innerJoin(documents, eq(documents.id, revisions.documentId))
+export async function canReadProjectDocumentFile(req: Request, path: string, name?: string) {
+  const rows = await db.select({ doc: documents, file: revisions.file }).from(revisions).innerJoin(documents, eq(documents.id, revisions.documentId))
     .where(sql`${revisions.file}->>'path' = ${path}`);
-  for (const { doc } of rows) if (await documentAccess(req, doc)) return true;
+  for (const { doc, file } of rows) {
+    if (name !== undefined && (file as {name?: string})?.name !== name) continue;
+    if (await documentAccess(req, doc)) return true;
+  }
   return false;
 }
 

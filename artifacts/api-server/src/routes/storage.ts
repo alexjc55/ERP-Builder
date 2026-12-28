@@ -1,3 +1,4 @@
+import { openFileLocator, sealFileLocator } from "../lib/internal-file-link";
 import { canReadProjectDocumentFile } from "../lib/project-documents";
 import { multipleFileReferences } from "../lib/multiple-files";
 import { Router, type IRouter, type Request, type Response } from "express";
@@ -15,6 +16,8 @@ import {
   type FieldPermissions,
 } from "@workspace/db";
 import {
+  CreateInternalFileLinkBody, CreateInternalFileLinkResponse,
+  ResolveInternalFileLinkBody, ResolveInternalFileLinkResponse,
   RequestUploadUrlBody,
   RequestUploadUrlResponse,
 } from "@workspace/api-zod";
@@ -43,11 +46,12 @@ const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
 
 /** True if a stored field value is a file object pointing at `objectPath`. */
-function fileValueRefersTo(value: unknown, objectPath: string): boolean {
-  if (Array.isArray(value)) return multipleFileReferences(value).some(v => fileValueRefersTo(v, objectPath));
+function fileValueRefersTo(value: unknown, objectPath: string, name?: string): boolean {
+  if (Array.isArray(value)) return multipleFileReferences(value).some(v => fileValueRefersTo(v, objectPath, name));
   return (
     !!value &&
     typeof value === "object" &&
+    (name === undefined || (value as Record<string, unknown>).name === name) &&
     (value as Record<string, unknown>).path === objectPath
   );
 }
@@ -60,18 +64,19 @@ function fileValueRefersTo(value: unknown, objectPath: string): boolean {
  * the records endpoints enforce, so object serving never leaks bytes a user could
  * not have seen via the record itself. Returns false when no such record exists.
  */
-export async function canReadObjectPath(req: Request, objectPath: string): Promise<boolean> {
+export async function canReadObjectPath(req: Request, objectPath: string, name?: string): Promise<boolean> {
   if (!req.user) return false;
-  if (await canReadProjectDocumentFile(req, objectPath)) return true;
+  if (await canReadProjectDocumentFile(req, objectPath, name)) return true;
   const candidates = await db
     .select({
       id: entityRecordsTable.id,
+      statusId: entityRecordsTable.statusId,
       entityId: entityRecordsTable.entityId,
       valuesJson: entityRecordsTable.valuesJson,
     })
     .from(entityRecordsTable)
     .where(sql`${entityRecordsTable.valuesJson}::text LIKE ${"%" + objectPath + "%"}`);
-  if (candidates.length === 0) return false;
+
 
   const perms = await getPermissions(req);
   const roleIds = await getUserRoleIds(req);
@@ -80,6 +85,7 @@ export async function canReadObjectPath(req: Request, objectPath: string): Promi
 
   for (const rec of candidates) {
     if (!canRecord(perms, rec.entityId, "view")) continue;
+    if (rec.statusId != null && effectiveStatusVisibility(perms, rec.entityId).hiddenRowStatusIds.includes(rec.statusId)) continue;
     let fields = fieldsByEntity.get(rec.entityId);
     if (!fields) {
       fields = await db
@@ -90,7 +96,7 @@ export async function canReadObjectPath(req: Request, objectPath: string): Promi
     }
     const values = (rec.valuesJson as Record<string, unknown>) ?? {};
     const holder = fields.find(
-      (f) => (f.fieldType === "file" || f.fieldType === "files") && fileValueRefersTo(values[f.fieldKey], objectPath),
+      (f) => (f.fieldType === "file" || f.fieldType === "files") && fileValueRefersTo(values[f.fieldKey], objectPath, name),
     );
     if (!holder) continue;
     if (resolveFieldAccess(holder, perms, roleIds, rec.entityId) === "hidden") continue;
@@ -100,7 +106,7 @@ export async function canReadObjectPath(req: Request, objectPath: string): Promi
   }
   // Fall back to page-local file fields: their values live in
   // page_record_values, not on the record itself.
-  return canReadFileViaPageValues(req, objectPath, (v) => fileValueRefersTo(v, objectPath));
+  return canReadFileViaPageValues(req, objectPath, (v) => fileValueRefersTo(v, objectPath, name));
 }
 
 /**
@@ -430,5 +436,26 @@ router.get("/storage/objects/*path", requireAuth, async (req: Request, res: Resp
     res.status(500).json({ error: "Failed to serve object" });
   }
 });
+
+// Both operations are read-only. Neither a copied code nor its creator's
+// permissions confer any access on the recipient.
+for (const operation of ["link", "resolve"] as const) {
+  router.post(`/storage/file-links/${operation}`, requireAuth, async (req, res): Promise<void> => {
+    res.setHeader("Cache-Control", "private, no-store");
+    const code = operation === "resolve" ? ResolveInternalFileLinkBody.safeParse(req.body).data?.code : undefined;
+    const locator = CreateInternalFileLinkBody.safeParse(
+      operation === "link" ? req.body : code ? openFileLocator(code) : null,
+    ).data;
+    if (!locator || !/^\/(local|objects)\//.test(locator.path) ||
+        locator.path.slice(1).split("/").some(part => !part || part === "." || part === ".." || /[\\\x00]/.test(part)) ||
+        !(await canReadObjectPath(req, locator.path, locator.name))) {
+      res.status(404).json({ error: "File unavailable" });
+      return;
+    }
+    res.json(operation === "link"
+      ? CreateInternalFileLinkResponse.parse({ code: sealFileLocator(locator) })
+      : ResolveInternalFileLinkResponse.parse(locator));
+  });
+}
 
 export default router;

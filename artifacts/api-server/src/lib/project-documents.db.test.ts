@@ -1,3 +1,5 @@
+import { canReadObjectPath } from "../routes/storage";
+import { sealFileLocator, openFileLocator } from "./internal-file-link";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -54,7 +56,7 @@ test("project documents: scope, permissions, exact revisions, snapshots, optimis
       { projectId: project.id, ownerId: sibling.id, title: "Other", type: "Drawing" },
     ]).returning();
     const [old, current] = await db.insert(revisions).values([
-      { documentId: shared.id, file: { kind: "server", path: "/local/test-old.pdf" } },
+      { documentId: shared.id, file: { kind: "server", path: "/local/test-old.pdf", name: "old.pdf" } },
       { documentId: shared.id, file: { kind: "link", url: "https://example.com/current.pdf" } },
     ]).returning();
     await db.update(documents).set({ currentRevisionId: current.id }).where(eq(documents.id, shared.id));
@@ -73,6 +75,20 @@ test("project documents: scope, permissions, exact revisions, snapshots, optimis
     const denied = { user: { userId: deniedUser.id, roleId: deniedRole.id } } as any;
     await assert.rejects(listProjectDocuments(denied, project.id), /not available/);
     assert.equal(await canReadProjectDocumentFile(denied, "/local/test-old.pdf"), false);
+    const locator = { path: "/local/files/test/вложение.pdf", name: "הצעה.pdf" };
+    await db.insert(entityFieldsTable).values({entityId: offerEntity.id, fieldKey: "files", nameJson: {}, fieldType: "files"});
+    await db.update(entityRecordsTable).set({valuesJson: {files:[{file:{path:"/local/current"}, versions:[locator]}]}}).where(eq(entityRecordsTable.id, offer.id));
+    assert.equal(await canReadObjectPath(req, "/local/test-old.pdf", "old.pdf"), true);
+    assert.equal(await canReadObjectPath(req, locator.path, "wrong.pdf"), false);
+    const code = sealFileLocator(locator);
+    assert.match(code, /^[a-zA-Z0-9_-]+$/);
+    assert.notEqual(code, sealFileLocator(locator));
+    assert.equal(openFileLocator(code.slice(1)), null);
+    assert.deepEqual(openFileLocator(code), locator);
+    assert.equal(await canReadObjectPath(req, locator.path, locator.name), true);
+    assert.equal(await canReadObjectPath(denied, locator.path, locator.name), false);
+    await db.update(entityRecordsTable).set({valuesJson:{}}).where(eq(entityRecordsTable.id, offer.id));
+    assert.equal(await canReadObjectPath(req, locator.path, locator.name), false);
     assert.equal((await listProjectDocuments({ user: { ...req.user, guest: true } } as any, project.id)).canWrite, false);
     await db.update(recordLinksTable).set({ targetRecordId: otherProject.id }).where(eq(recordLinksTable.sourceRecordId, offer.id));
     assert.equal(await documentAccess(req, own), null);

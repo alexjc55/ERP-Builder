@@ -5,6 +5,28 @@
  * Production ERP Builder API
  * OpenAPI spec version: 0.1.0
  */
+export interface StoredFileLocator {
+  /**
+     * @minLength 1
+     * @maxLength 1024
+     */
+  path: string;
+  /**
+     * @minLength 1
+     * @maxLength 512
+     */
+  name: string;
+}
+
+export interface InternalFileLink {
+  /**
+     * @minLength 40
+     * @maxLength 8192
+     * @pattern ^[A-Za-z0-9_-]+$
+     */
+  code: string;
+}
+
 export type FieldRequestInputDecisionsItem = {
   fieldId: number;
   keep: boolean;

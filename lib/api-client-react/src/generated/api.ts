@@ -152,6 +152,7 @@ import type {
   InboundMapping,
   InboundMappingVersion,
   InboundWebhookAccepted,
+  InternalFileLink,
   LinkInput,
   LinkedRecord,
   ListActivityAssigneesParams,
@@ -244,6 +245,7 @@ import type {
   StatusInput,
   StatusUpdate,
   StatusesReorderInput,
+  StoredFileLocator,
   StreamCollaborationPageEventsParams,
   SuccessResponse,
   SystemEventList,
@@ -4994,6 +4996,148 @@ export const useUpdatePagePresence = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdatePagePresenceMutationOptions(options));
+    }
+
+export const getCreateInternalFileLinkUrl = () => {
+
+
+
+
+  return `/api/storage/file-links/link`
+}
+
+/**
+ * @summary Read-only internal file reference; requires current access to the file
+ */
+export const createInternalFileLink = async (storedFileLocator: StoredFileLocator, options?: RequestInit): Promise<InternalFileLink> => {
+
+  return customFetch<InternalFileLink>(getCreateInternalFileLinkUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      storedFileLocator,)
+  }
+);}
+
+
+
+
+export const getCreateInternalFileLinkMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInternalFileLink>>, TError,{data: BodyType<StoredFileLocator>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createInternalFileLink>>, TError,{data: BodyType<StoredFileLocator>}, TContext> => {
+
+const mutationKey = ['createInternalFileLink'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createInternalFileLink>>, {data: BodyType<StoredFileLocator>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createInternalFileLink(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateInternalFileLinkMutationResult = NonNullable<Awaited<ReturnType<typeof createInternalFileLink>>>
+    export type CreateInternalFileLinkMutationBody = BodyType<StoredFileLocator>
+    export type CreateInternalFileLinkMutationError = ErrorType<void>
+
+    /**
+ * @summary Read-only internal file reference; requires current access to the file
+ */
+export const useCreateInternalFileLink = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInternalFileLink>>, TError,{data: BodyType<StoredFileLocator>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createInternalFileLink>>,
+        TError,
+        {data: BodyType<StoredFileLocator>},
+        TContext
+      > => {
+      return useMutation(getCreateInternalFileLinkMutationOptions(options));
+    }
+
+export const getResolveInternalFileLinkUrl = () => {
+
+
+
+
+  return `/api/storage/file-links/resolve`
+}
+
+/**
+ * @summary Read-only internal file reference; requires current access to the file
+ */
+export const resolveInternalFileLink = async (internalFileLink: InternalFileLink, options?: RequestInit): Promise<StoredFileLocator> => {
+
+  return customFetch<StoredFileLocator>(getResolveInternalFileLinkUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      internalFileLink,)
+  }
+);}
+
+
+
+
+export const getResolveInternalFileLinkMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveInternalFileLink>>, TError,{data: BodyType<InternalFileLink>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resolveInternalFileLink>>, TError,{data: BodyType<InternalFileLink>}, TContext> => {
+
+const mutationKey = ['resolveInternalFileLink'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resolveInternalFileLink>>, {data: BodyType<InternalFileLink>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  resolveInternalFileLink(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResolveInternalFileLinkMutationResult = NonNullable<Awaited<ReturnType<typeof resolveInternalFileLink>>>
+    export type ResolveInternalFileLinkMutationBody = BodyType<InternalFileLink>
+    export type ResolveInternalFileLinkMutationError = ErrorType<void>
+
+    /**
+ * @summary Read-only internal file reference; requires current access to the file
+ */
+export const useResolveInternalFileLink = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveInternalFileLink>>, TError,{data: BodyType<InternalFileLink>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resolveInternalFileLink>>,
+        TError,
+        {data: BodyType<InternalFileLink>},
+        TContext
+      > => {
+      return useMutation(getResolveInternalFileLinkMutationOptions(options));
     }
 
 export const getRequestUploadUrlUrl = () => {

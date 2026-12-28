@@ -9,6 +9,7 @@ import {
   getEntityRelatedValues,
   getEntityRelatedCandidates,
   listUserOptions,
+  type UserOption,
   submitFieldRequest,
   getListFieldRequestsQueryKey,
 } from "@workspace/api-client-react";
@@ -106,7 +107,7 @@ function RequestForm({ field, recordId, close }: Props & { close: () => void }) 
           : null,
         ordered.some((f) => f.fieldType === "user")
           ? listUserOptions({ includeServiceAccounts: false }, { signal })
-          : [],
+          : ([] as UserOption[]),
       ]);
       const current: Record<string, string> = {};
       const labels: Record<string, string> = {};

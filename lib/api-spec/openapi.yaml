@@ -959,6 +959,42 @@ paths:
       responses:
         "204": { description: Presence accepted }
         "403": { description: Guests and unauthorized users cannot publish presence }
+  /storage/file-links/link:
+    post:
+      tags: [Storage]
+      operationId: createInternalFileLink
+      summary: Read-only internal file reference; requires current access to the file
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StoredFileLocator" }
+      responses:
+        "200":
+          description: Authorized file reference
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InternalFileLink" }
+        "401": { description: Login required }
+        "404": { description: Unavailable file }
+  /storage/file-links/resolve:
+    post:
+      tags: [Storage]
+      operationId: resolveInternalFileLink
+      summary: Read-only internal file reference; requires current access to the file
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InternalFileLink" }
+      responses:
+        "200":
+          description: Authorized file reference
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StoredFileLocator" }
+        "401": { description: Login required }
+        "404": { description: Unavailable file }
   /storage/uploads/request-url:
     post:
       tags: [Storage]
@@ -5539,6 +5575,17 @@ components:
       scheme: bearer
       description: Opaque one-time-disclosed inbound integration secret
   schemas:
+    StoredFileLocator:
+      type: object
+      required: [path, name]
+      properties:
+        path: { type: string, minLength: 1, maxLength: 1024 }
+        name: { type: string, minLength: 1, maxLength: 512 }
+    InternalFileLink:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, minLength: 40, maxLength: 8192, pattern: '^[A-Za-z0-9_-]+$' }
     FieldRequestInput:
       type: object
       required: [recordId, fieldId, version, decisions]
