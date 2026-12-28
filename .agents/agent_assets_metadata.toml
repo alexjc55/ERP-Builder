@@ -653,3 +653,17 @@ mtime_ms = 1798025242513
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/7c3f1890-da46-4c9b-90df-e0e41d929294/9728cfe4-02c8-4470-83a4-fbe29e781e32"
 storage_version_token = "1798025253991072"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Cdj0FOT3x1DOzRS44h17P"
+uri = "file://generated-artifacts/erp-public-pages.zip"
+type = "unspecified"
+title = "Davidov & Co. Ltd — публичные страницы для Google"
+description = "Две страницы на английском и общий файл стилей. Изменения экрана входа входят в код фронтенда, не в архив."
+logical_id = "57613ff1-c566-40a4-8833-8cb4c5d26428"
+content_hash = "sha256:503ffb9347c7d152f7422941e7a5fd6cbdd664f62b7f4f155610e8fdf35c1e12"
+size = 5137
+mtime_ms = 1798443359780
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:cb04eea0-49cb-4266-943a-bbf163babf78/57613ff1-c566-40a4-8833-8cb4c5d26428/e53dea0f-7a42-48d5-a067-33b92d6cb403"
+storage_version_token = "1798443383215867"
+content_type = "application/octet-stream"

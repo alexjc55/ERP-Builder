@@ -16,6 +16,7 @@ import { getML, useT, type Lang } from "@/lib/i18n";
 import { Building2, Loader2 } from "lucide-react";
 
 export default function LoginPage() {
+  const [failedLogo, setFailedLogo] = useState<string | null>(null);
   const [waitSeconds, setWaitSeconds] = useState(0);
   useEffect(() => {
     if (!waitSeconds) return;
@@ -35,6 +36,11 @@ export default function LoginPage() {
   const brandName = getML(settings?.appNameJson, brandLanguage) || "ERP Builder";
   const brandSubtitle =
     getML(settings?.subtitleJson, brandLanguage) || "Production Platform";
+  const legal = {
+    ru: ["Внутренняя система управления проектами, заказами и производством. Google Drive используется для хранения рабочих документов.", "Политика конфиденциальности", "Условия использования"],
+    he: ["מערכת פנימית לניהול פרויקטים, הזמנות וייצור. מסמכי עבודה נשמרים ב-Google Drive כאשר החיבור פעיל.", "מדיניות פרטיות", "תנאי שימוש"],
+    en: ["Internal ERP for managing projects, orders and production. Google Drive stores work documents when connected.", "Privacy Policy", "Terms of Service"],
+  }[brandLanguage] ?? [];
   const brandLogoUrl = settings?.logoObjectPath
     ? `/api/storage/branding-logo?v=${encodeURIComponent(settings.updatedAt)}`
     : null;
@@ -75,9 +81,10 @@ export default function LoginPage() {
       <div className="w-full max-w-md">
         <div className="flex justify-center mb-8">
           <div className="flex items-center gap-3 text-white">
-            {brandLogoUrl ? (
+            {brandLogoUrl && brandLogoUrl !== failedLogo ? (
               <img
                 src={brandLogoUrl}
+                onError={() => setFailedLogo(brandLogoUrl)}
                 alt=""
                 className="w-12 h-12 rounded-xl object-contain shadow-lg"
               />
@@ -140,7 +147,14 @@ export default function LoginPage() {
           </CardContent>
         </Card>
 
-        <p className="text-center text-xs text-slate-500 mt-6">
+        <footer lang={brandLanguage} dir={brandLanguage === "he" ? "rtl" : "ltr"} className="mt-6 text-center text-xs leading-5 text-slate-300">
+          <p>{legal[0]}</p>
+          <nav className="mt-2 flex flex-wrap justify-center gap-x-4 text-blue-300 underline underline-offset-4">
+            <a href={`${import.meta.env.BASE_URL}privacy-policy.html`} hrefLang="en" target="_blank" rel="noopener noreferrer">{legal[1]}</a>
+            <a href={`${import.meta.env.BASE_URL}terms-of-service.html`} hrefLang="en" target="_blank" rel="noopener noreferrer">{legal[2]}</a>
+          </nav>
+        </footer>
+        <p className="text-center text-xs text-slate-400 mt-3">
           {brandName} © 2026
         </p>
       </div>
