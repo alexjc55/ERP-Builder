@@ -12,7 +12,7 @@ test("CRM attachments: filenames, unknown types and safe PDF embedding", async (
   const pdf = await asPdf(new Blob(["%PDF-1.7\n"], { type: "application/octet-stream" }));
   assert.equal(pdf.type, "application/pdf");
   await assert.rejects(asPdf(new Blob(["<html>not pdf</html>"])));
-  assert.equal(await previewText(new Blob(["Размеры"]), false), "Размеры");
+  assert.equal(await previewText(new Blob(["Размеры"])), "Размеры");
 });
 test("Word preview reads document text XML and rejects missing or oversized documents", async () => {
   const archive = new JSZip();

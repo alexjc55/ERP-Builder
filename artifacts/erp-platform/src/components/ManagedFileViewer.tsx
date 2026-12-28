@@ -3,7 +3,8 @@ import { Cloud, Download, ExternalLink, FileText, Loader2, ZoomIn, ZoomOut } fro
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { HoverCard, HoverCardTrigger, HoverCardContent } from "@/components/ui/hover-card";
 import { fetchManagedFile, isGDriveFile, type ManagedFile } from "@/lib/storage";
-import { previewKind, previewText, asPdf } from "@/lib/filePreview";
+import { WordPreview } from "./WordPreview";
+import { previewKind, previewText, asPdf, wordPages } from "@/lib/filePreview";
 import { useLang, useT } from "@/lib/i18n";
 
 const messages = {
@@ -44,6 +45,7 @@ type Preview = {
   url?: string;
   text?: string;
   original?: string;
+  nodes?: Node[];
 };
 export function ManagedFileViewer({ file, label, local }: { file: ManagedFile; label?: string; local?: File }) {
   const key = isGDriveFile(file) ? `drive:${file.fileId}` : `server:${file.path}`;
@@ -69,7 +71,7 @@ function Viewer({ file, label, local }: { file: ManagedFile; label?: string; loc
   const kind = previewKind(file.contentType, file.name);
   // Reuse an already loaded local/server preview on click. Drive thumbnails
   // and heavyweight or unsupported files still need the original on demand.
-  const separate = (drive && !local) || (file.size ?? 0) > 20 * 1024 * 1024 || kind === "other";
+  const separate = (drive && !local && kind !== "docx") || (file.size ?? 0) > 20 * 1024 * 1024 || kind === "other";
   const mode = open ? "full" : hover ? (separate ? "hover" : "full") : "off";
   useEffect(() => {
     if (mode === "off") {
@@ -101,8 +103,9 @@ function Viewer({ file, label, local }: { file: ManagedFile; label?: string; loc
       const original = objectUrl(blob.slice(0, blob.size, "application/octet-stream"));
       try {
         if (kind === "pdf") return { kind, url: objectUrl(await asPdf(blob)), original };
-        if (kind === "text" || kind === "docx") {
-          const text = await previewText(blob, kind === "docx");
+        if (kind === "docx") return { kind, nodes: await wordPages(blob, signal), original };
+        if (kind === "text") {
+          const text = await previewText(blob);
           return { kind: text ? kind : "other", text, original };
         }
         return { kind, url: kind === "other" ? undefined : objectUrl(blob), original };
@@ -175,6 +178,7 @@ function Viewer({ file, label, local }: { file: ManagedFile; label?: string; loc
       case "audio":
         return <audio src={preview.url} controls className="m-auto max-w-full" onError={failed} />;
       case "docx":
+        return <WordPreview nodes={preview.nodes!} full={full} zoom={zoom} name={file.name} />;
       case "text":
         return (
           <div className="w-full p-4 bg-white text-sm">
@@ -209,7 +213,7 @@ function Viewer({ file, label, local }: { file: ManagedFile; label?: string; loc
                 const el = e.currentTarget;
                 const top =
                   el.closest("table")?.querySelector(".erp-main-header")?.getBoundingClientRect().bottom ?? 8;
-                setSide(el.getBoundingClientRect().top - top > 365 ? "top" : "bottom");
+                setSide(el.getBoundingClientRect().top - top > (kind === "docx" ? 485 : 365) ? "top" : "bottom");
               }}
               onClick={(e) => {
                 e.stopPropagation();
@@ -236,7 +240,11 @@ function Viewer({ file, label, local }: { file: ManagedFile; label?: string; loc
           className="pointer-events-none w-[min(24rem,90vw)] p-2 shadow-lg"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex h-[min(18rem,42vh)] overflow-hidden rounded bg-slate-100">{body(false)}</div>
+          <div
+            className={`flex overflow-hidden rounded bg-slate-100 ${kind === "docx" ? "h-[min(27rem,55vh,calc(var(--radix-hover-card-content-available-height,100vh)-3rem))]" : "h-[min(18rem,42vh)]"}`}
+          >
+            {body(false)}
+          </div>
           <p dir="auto" className="mt-2 truncate text-xs text-slate-600">
             {file.name}
           </p>
@@ -275,7 +283,7 @@ function Viewer({ file, label, local }: { file: ManagedFile; label?: string; loc
               <DialogTitle dir="auto" className="flex-1 min-w-24 truncate text-base" title={file.name}>
                 {file.name}
               </DialogTitle>
-              {preview?.kind === "image" && (
+              {(preview?.kind === "image" || preview?.kind === "docx") && (
                 <div className="flex items-center gap-2">
                   <button
                     type="button"

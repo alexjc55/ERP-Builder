@@ -19,6 +19,14 @@ export async function asPdf(blob: Blob) {
 export async function documentXml(blob: Blob) {
   const { default: JSZip } = await import("jszip");
   const archive = await JSZip.loadAsync(await blob.arrayBuffer());
+  // Limit the complete archive, including media and embedded fonts.
+  const entries = Object.values(archive.files);
+  const total = entries.reduce(
+    (n, file) =>
+      n + ((file as typeof file & { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0),
+    0,
+  );
+  if (entries.length > 2500 || total > 80 * 1024 * 1024) throw new Error("Large document");
   const document = archive.file("word/document.xml");
   if (!document) throw new Error("Missing document");
   return new Promise<string>((resolve, reject) => {
@@ -39,18 +47,31 @@ export async function documentXml(blob: Blob) {
         xml += chunk;
       })
       .on("error", reject)
-      .on("end", () => resolve(xml))
+      .on("end", () => (/<!DOCTYPE/i.test(xml) ? reject(new Error("Invalid document")) : resolve(xml)))
       .resume();
   });
 }
 
-export async function previewText(blob: Blob, docx: boolean) {
-  if (!docx) return blob.slice(0, 2_000_000).text();
-  const xml = await documentXml(blob);
-  if (/<!DOCTYPE/i.test(xml)) throw new Error("Invalid document");
-  const document = new DOMParser().parseFromString(xml, "application/xml");
-  const lines = Array.from(document.getElementsByTagNameNS("*", "p"), (p) =>
-    Array.from(p.getElementsByTagNameNS("*", "t"), (t) => t.textContent).join(""),
-  );
-  return lines.join("\n").trim();
+export async function previewText(blob: Blob) {
+  return blob.slice(0, 2_000_000).text();
+}
+
+export async function wordPages(blob: Blob, signal: AbortSignal) {
+  await documentXml(blob);
+  signal.throwIfAborted();
+  const { parseAsync, renderDocument } = await import("docx-preview");
+  const options = {
+    useBase64URL: true,
+    renderAltChunks: false,
+    renderHeaders: true,
+    renderFooters: true,
+    ignoreLastRenderedPageBreak: false,
+    breakPages: true,
+  };
+  const parsed = await parseAsync(await blob.arrayBuffer(), options);
+  signal.throwIfAborted();
+  const nodes = await renderDocument(parsed, options);
+  if (!nodes.some((n) => n instanceof Element && n.querySelector("section.docx")))
+    throw new Error("Missing pages");
+  return nodes;
 }
