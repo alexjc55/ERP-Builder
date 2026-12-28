@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { KanbanActivityRow } from "./activity/LatestActivityValue";
 import { RecordLabels } from "./RecordLabels";
 import {
   queryEntityRecords,
@@ -687,6 +688,14 @@ export function KanbanView(props: KanbanViewProps) {
 
   // ---------- render ----------
   const cardFieldRefs = config?.fields ?? [];
+  // One midnight refresh per board, even when the board is left open overnight.
+  const [cardDate, setCardDate] = useState(() => new Date());
+  useEffect(() => {
+    const midnight = new Date(cardDate);
+    midnight.setHours(24, 0, 0, 0);
+    const timer = window.setTimeout(() => setCardDate(new Date()), Math.max(0, midnight.getTime() - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [cardDate]);
 
   const renderValue = (it: DisplayItem) => (
     <span dir={it.dir} className="min-w-0 text-start [overflow-wrap:anywhere]">
@@ -812,6 +821,9 @@ export function KanbanView(props: KanbanViewProps) {
               const it = resolveItem(rec, ref);
               if (!it) return null;
               if (config?.hideEmptyFields && isEmptyValue(it.value)) return null;
+              if (it.field.fieldType === "activity") {
+                return <KanbanActivityRow key={ref} value={it.value} label={it.label} date={cardDate} />;
+              }
               return (
                 <div key={ref} dir={it.dir} className="flex min-w-0 items-baseline gap-1">
                   {config?.showLabels && <dt className="shrink-0 font-medium text-slate-400">{it.label}:</dt>}

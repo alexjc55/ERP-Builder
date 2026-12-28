@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { recordHref, fromLocalInput, toLocalInput, taskDraftError, taskDraftToInput, dueState } from "./activity.ts";
+import { kanbanActivityDate, recordHref, fromLocalInput, toLocalInput, taskDraftError, taskDraftToInput, dueState } from "./activity.ts";
 import { applyMonitor, buildRecipientAction, emptyMonitor, emptyRecipients, monitorFromTrigger } from "./activityAutomation.ts";
 
 test("recordHref maps recordId to the table deep-link param", () => {
@@ -102,4 +102,14 @@ test("card layout accepts the activity block kind", async () => {
   assert.ok(l);
   assert.equal(layoutHasActivity(l), true);
   assert.equal(layoutHasActivity(null), false);
+});
+
+test('kanban activity date follows local midnight and preserves older years', () => {
+  const now = new Date(2026, 0, 1, 0, 15);
+  assert.equal(kanbanActivityDate(new Date(2026, 0, 1, 0, 3), 'ru', now), 'Сегодня, 00:03');
+  assert.equal(kanbanActivityDate(new Date(2025, 11, 31, 23, 55), 'ru', now), 'Вчера, 23:55');
+  assert.equal(kanbanActivityDate(now, 'en', now), 'Today, 00:15');
+  assert.equal(kanbanActivityDate(now, 'he', now), 'היום, 00:15');
+  assert.match(kanbanActivityDate(new Date(2025, 11, 28), 'ru', now), /2025/);
+  assert.doesNotMatch(kanbanActivityDate(new Date(2026, 0, 1), 'ru', new Date(2026, 0, 8)), /2026/);
 });

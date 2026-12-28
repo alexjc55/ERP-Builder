@@ -100,3 +100,16 @@ export const apiErrorStatus = (e: unknown): number | undefined => (e as { status
 
 /** Background refresh so other users' changes appear; local form state is untouched. */
 export const ACTIVITY_REFRESH_MS = 30_000;
+
+/** Relative days follow the viewer's local calendar, not elapsed 24-hour periods. */
+export function kanbanActivityDate(date: Date, lang: string, now = new Date()): string {
+  const locale = lang === 'he' ? 'he-IL' : lang === 'ru' ? 'ru-RU' : 'en-GB';
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const delta = (day(date) - day(now)) / 86400000;
+  const time = date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const label = delta === 0 || delta === -1
+    ? new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(delta, 'day')
+    : date.toLocaleDateString(locale, { day: 'numeric', month: 'short',
+        year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+  return `${label.charAt(0).toLocaleUpperCase(locale)}${label.slice(1)}, ${time}`;
+}
