@@ -56,6 +56,7 @@ function Viewer({ file, label, local, initiallyOpen }: { file: ManagedFile; labe
   const t = useT(),
     { lang } = useLang(),
     s = messages[lang];
+  const [copyActive, setCopyActive] = useState(false);
   const [hover, setHover] = useState(false),
     [open, setOpen] = useState(!!initiallyOpen),
     [retry, setRetry] = useState(0),
@@ -200,7 +201,7 @@ function Viewer({ file, label, local, initiallyOpen }: { file: ManagedFile; labe
   }
   return (
     <span className="inline-flex min-w-0 max-w-full items-center gap-1 align-middle">
-      <HoverCard open={hover && !open} onOpenChange={(v) => setHover(v && !open)} openDelay={250} closeDelay={80}>
+      <HoverCard open={(hover || copyActive) && !open} onOpenChange={(v) => setHover(v && !open)} openDelay={250} closeDelay={250}>
         {/* Keep the anchor independent of the button: Radix cancels touchstart
             on its trigger, which would suppress a tap on a phone. */}
         <HoverCardTrigger asChild onFocus={(e) => e.preventDefault()}>
@@ -238,11 +239,28 @@ function Viewer({ file, label, local, initiallyOpen }: { file: ManagedFile; labe
           side={side}
           collisionPadding={10}
           align="start"
-          className="pointer-events-none w-[min(24rem,90vw)] p-2 shadow-lg"
+          sideOffset={2}
+          className="relative pointer-events-auto w-[min(24rem,90vw)] p-2 shadow-lg"
+          onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
         >
+          <div className="absolute right-3 top-3 z-10 flex gap-1.5">
+            <CopyFileLink file={file} driveLink={driveLink} holdPreview={setCopyActive} />
+            {driveLink && (
+              <a
+                href={driveLink}
+                target="_blank"
+                rel="noreferrer"
+                title={t("records.openInDrive", "Открыть в Google Drive")}
+                aria-label={t("records.openInDrive", "Открыть в Google Drive")}
+                className="inline-flex size-8 items-center justify-center rounded-md bg-slate-900/80 text-white shadow hover:bg-slate-900"
+              >
+                <ExternalLink className="size-4" />
+              </a>
+            )}
+          </div>
           <div
-            className={`flex overflow-hidden rounded bg-slate-100 ${kind === "docx" ? "h-[min(27rem,55vh,calc(var(--radix-hover-card-content-available-height,100vh)-3rem))]" : "h-[min(18rem,42vh)]"}`}
+            className={`pointer-events-none flex overflow-hidden rounded bg-slate-100 ${kind === "docx" ? "h-[min(27rem,55vh,calc(var(--radix-hover-card-content-available-height,100vh)-3rem))]" : "h-[min(18rem,42vh)]"}`}
           >
             {body(false)}
           </div>
@@ -251,18 +269,6 @@ function Viewer({ file, label, local, initiallyOpen }: { file: ManagedFile; labe
           </p>
         </HoverCardContent>
       </HoverCard>
-      {driveLink && (
-        <a
-          href={driveLink}
-          target="_blank"
-          rel="noreferrer"
-          title={t("records.openInDrive", "Открыть в Google Drive")}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <ExternalLink className="size-3.5 text-slate-500" />
-        </a>
-      )}
-      <CopyFileLink file={file} driveLink={driveLink} />
       {open && (
         <Dialog
           open

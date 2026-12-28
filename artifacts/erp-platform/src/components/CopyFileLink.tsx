@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link2, Loader2 } from "lucide-react";
 import { createInternalFileLink } from "@workspace/api-client-react";
 import { isGDriveFile, type ManagedFile } from "@/lib/storage";
@@ -6,9 +6,18 @@ import { useLang, useT } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
-export function CopyFileLink({ file, driveLink }: { file: ManagedFile; driveLink: string | null }) {
+export function CopyFileLink({ file, driveLink, holdPreview }: {
+  file: ManagedFile;
+  driveLink: string | null;
+  holdPreview?: (active: boolean) => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [manual, setManual] = useState("");
+  // Keep the manual-copy dialog mounted even if the pointer leaves the preview.
+  useEffect(() => {
+    holdPreview?.(busy || !!manual);
+    return () => holdPreview?.(false);
+  }, [busy, manual, holdPreview]);
   const { toast } = useToast();
   const t = useT();
   const { lang } = useLang();
@@ -63,7 +72,9 @@ export function CopyFileLink({ file, driveLink }: { file: ManagedFile; driveLink
         disabled={busy}
         title={title}
         aria-label={title}
-        className="inline-flex size-6 shrink-0 items-center justify-center rounded text-slate-500 hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500"
+        className={holdPreview
+          ? "inline-flex size-8 items-center justify-center rounded-md bg-slate-900/80 text-white shadow hover:bg-slate-900"
+          : "inline-flex size-6 shrink-0 items-center justify-center rounded text-slate-500 hover:bg-blue-50 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500"}
         onPointerDown={(e) => e.stopPropagation()}
         onDoubleClick={(e) => e.stopPropagation()}
         onClick={(e) => {
