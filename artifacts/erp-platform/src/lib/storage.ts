@@ -188,16 +188,28 @@ export function gdriveThumbnailUrl(fileId: string): string {
  * `<img>`/`<iframe>` can't carry the Authorization header, so we fetch the bytes
  * and hand back a blob URL. The caller must revoke it.
  */
-async function fetchAuthedBlobUrl(url: string): Promise<string> {
+async function fetchAuthedBlob(url: string, signal?: AbortSignal): Promise<Blob> {
   const token = localStorage.getItem("erp_token");
   const resp = await fetch(url, {
+    signal,
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   if (!resp.ok) {
     throw new Error(`Failed to load (${resp.status})`);
   }
-  const blob = await resp.blob();
-  return URL.createObjectURL(blob);
+  return resp.blob();
+}
+
+async function fetchAuthedBlobUrl(url: string) {
+  return URL.createObjectURL(await fetchAuthedBlob(url));
+}
+
+export type ManagedFile = ServerFileValue | GDriveFileValue;
+export function fetchManagedFile(file: ManagedFile, signal: AbortSignal, thumbnail = false) {
+  const url = isGDriveFile(file)
+    ? (thumbnail ? gdriveThumbnailUrl(file.fileId) : gdriveContentUrl(file.fileId))
+    : objectServingUrl(file.path);
+  return fetchAuthedBlob(url, signal);
 }
 
 /** Fetch a managed Google Drive file's content as a blob object URL. */

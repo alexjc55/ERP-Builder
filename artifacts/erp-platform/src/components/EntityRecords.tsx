@@ -1,3 +1,4 @@
+import { ManagedFileViewer } from "./ManagedFileViewer";
 import { FieldRequestTrigger } from "./FieldRequest";
 import { dateEditorValue, fileEditorSource } from "@/lib/recordInputDisplay";
 import { isDateType, dateInputNow, PAGE_CURRENT_DATE } from "@workspace/formula";
@@ -192,13 +193,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ValueChecklistPicker } from "@/components/FilterValuePicker";
 import {
   uploadFile,
-  openObjectInNewTab,
-  openGDriveInNewTab,
-  fetchObjectBlobUrl,
-  fetchGDriveBlobUrl,
-  fetchGDriveThumbnailBlobUrl,
   detectUrlPreview,
-  contentTypeKind,
   isFileValue,
   isGDriveFile,
   isLinkFile,
@@ -252,7 +247,7 @@ import { useCollaboration, type CollaborationPresence } from "@/lib/useCollabora
 import { invalidateEntityActivity } from "@/lib/activityQueries";
 import { CollaborationNotice } from "@/components/CollaborationNotice";
 import { useManualDataRefresh } from "@/lib/manualDataRefresh";
-import { Plus, Pencil, Trash2, Loader2, Inbox, X, Search, LayoutList, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronDown, Star, ShieldAlert, Archive, ArchiveRestore, History, Settings2, Check, Filter, Upload, FileText, FileQuestion, Columns3, CircleDot, Share2, Workflow, Calendar as CalendarIcon, Cloud, ExternalLink, UserPlus, Zap, ChevronsUpDown, ChevronsDownUp, ArrowUp, ArrowDown, ArrowUpDown, ListChecks, Merge, RefreshCw, Eye } from "lucide-react";
+import { Plus, Pencil, Trash2, Loader2, Inbox, X, Search, LayoutList, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronDown, Star, ShieldAlert, Archive, ArchiveRestore, History, Settings2, Check, Filter, Upload, FileText, Columns3, CircleDot, Share2, Workflow, Calendar as CalendarIcon, Cloud, ExternalLink, UserPlus, Zap, ChevronsUpDown, ChevronsDownUp, ArrowUp, ArrowDown, ArrowUpDown, ListChecks, Merge, RefreshCw, Eye } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Link, useLocation, useSearch } from "wouter";
 import { Calendar } from "@/components/ui/calendar";
@@ -1406,137 +1401,6 @@ function LinkedFilesLookupEditor({
   );
 }
 
-/**
- * Auth-gated preview of a file fetched as a blob (image inline, pdf in an
- * iframe). `load` fetches a blob object URL (server object or proxied Drive
- * file); the loaded URL is revoked on cleanup.
- */
-function BlobPreview({
-  load,
-  loadKey,
-  contentType,
-  name,
-}: {
-  load: () => Promise<string>;
-  loadKey: string;
-  contentType?: string;
-  name: string;
-}) {
-  const t = useT();
-  const kind = contentTypeKind(contentType, name);
-  const [url, setUrl] = useState<string | null>(null);
-  const [error, setError] = useState(false);
-
-  useEffect(() => {
-    if (kind === "other") return;
-    let active = true;
-    let made: string | null = null;
-    setUrl(null);
-    setError(false);
-    load()
-      .then((u) => {
-        if (active) {
-          made = u;
-          setUrl(u);
-        } else {
-          URL.revokeObjectURL(u);
-        }
-      })
-      .catch(() => active && setError(true));
-    return () => {
-      active = false;
-      if (made) URL.revokeObjectURL(made);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadKey, kind]);
-
-  if (kind === "other") {
-    return (
-      <div className="flex items-center gap-2 py-3 text-sm text-slate-600">
-        <FileQuestion className="h-4 w-4 shrink-0 text-slate-400" />
-        <span className="truncate">{name}</span>
-      </div>
-    );
-  }
-  if (error) {
-    return <div className="py-3 text-sm text-red-500">{t("records.filePreviewError", "Не удалось загрузить предпросмотр")}</div>;
-  }
-  if (!url) {
-    return (
-      <div className="flex h-40 items-center justify-center">
-        <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
-      </div>
-    );
-  }
-  if (kind === "image") {
-    return <img src={url} alt={name} className="max-h-64 w-full rounded object-contain" />;
-  }
-  return <iframe src={`${url}#toolbar=0&navpanes=0&view=FitH`} title={name} className="h-80 w-full rounded border-0" />;
-}
-
-/**
- * Hover preview for a managed Google Drive file. Loads Google's fast thumbnail
- * first (a small rendered image, even for PDFs); if the file has no thumbnail,
- * falls back to the full-content proxy preview (image inline / pdf iframe).
- */
-function GDrivePreview({ fileId, contentType, name }: { fileId: string; contentType?: string; name: string }) {
-  const kind = contentTypeKind(contentType, name);
-  const [thumbUrl, setThumbUrl] = useState<string | null>(null);
-  const [thumbFailed, setThumbFailed] = useState(false);
-
-  useEffect(() => {
-    if (kind === "other") return;
-    let active = true;
-    let made: string | null = null;
-    setThumbUrl(null);
-    setThumbFailed(false);
-    fetchGDriveThumbnailBlobUrl(fileId)
-      .then((u) => {
-        if (active) {
-          made = u;
-          setThumbUrl(u);
-        } else {
-          URL.revokeObjectURL(u);
-        }
-      })
-      .catch(() => active && setThumbFailed(true));
-    return () => {
-      active = false;
-      if (made) URL.revokeObjectURL(made);
-    };
-  }, [fileId, kind]);
-
-  if (kind === "other" || thumbFailed) {
-    return (
-      <BlobPreview
-        load={() => fetchGDriveBlobUrl(fileId)}
-        loadKey={`gdrive-full:${fileId}`}
-        contentType={contentType}
-        name={name}
-      />
-    );
-  }
-  if (!thumbUrl) {
-    return (
-      <div className="flex h-40 items-center justify-center">
-        <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
-      </div>
-    );
-  }
-  return (
-    <img
-      src={thumbUrl}
-      alt={name}
-      className="max-h-64 w-full rounded object-contain"
-      onError={() => {
-        URL.revokeObjectURL(thumbUrl);
-        setThumbUrl(null);
-        setThumbFailed(true);
-      }}
-    />
-  );
-}
-
 type PreviewSide = "top" | "bottom";
 
 /**
@@ -1556,77 +1420,11 @@ function previewSideForTrigger(trigger: HTMLElement): PreviewSide {
 
 /** A filled file cell, rendered per source (server / Google Drive / link). */
 function FileCell({ value }: { value: FileValue }) {
-  const t = useT();
-  const [previewSide, setPreviewSide] = useState<PreviewSide>("top");
   if (isLinkFile(value)) {
     return <UrlPreviewCell url={value.url} label={value.name && value.name.trim() ? value.name : value.url} />;
   }
 
-  const isGDrive = isGDriveFile(value);
-  const open = () =>
-    isGDrive ? openGDriveInNewTab(value.fileId) : openObjectInNewTab(value.path);
-  const driveLink = isGDrive ? value.webViewLink : undefined;
-
-  return (
-    <span className="inline-flex max-w-full items-center gap-1">
-      <HoverCard openDelay={200}>
-        <HoverCardTrigger asChild>
-          <button
-            type="button"
-            onPointerEnter={(e) => setPreviewSide(previewSideForTrigger(e.currentTarget))}
-            onClick={(e) => {
-              e.stopPropagation();
-              void open();
-            }}
-            className="inline-flex max-w-full items-center gap-1.5 text-blue-600 hover:underline"
-          >
-            {isGDrive ? (
-              <Cloud className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-            ) : (
-              <FileText className="h-3.5 w-3.5 shrink-0" />
-            )}
-            <span className="truncate">{value.name}</span>
-          </button>
-        </HoverCardTrigger>
-        <HoverCardContent
-          side={previewSide}
-          align="start"
-          sideOffset={2}
-          className="w-80 p-2"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {isGDrive && (
-            <div className="mb-1.5 inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700">
-              <Cloud className="h-3 w-3" />
-              Google Drive
-            </div>
-          )}
-          {isGDrive ? (
-            <GDrivePreview fileId={value.fileId} contentType={value.contentType} name={value.name} />
-          ) : (
-            <BlobPreview
-              load={() => fetchObjectBlobUrl(value.path)}
-              loadKey={`server:${value.path}`}
-              contentType={value.contentType}
-              name={value.name}
-            />
-          )}
-        </HoverCardContent>
-      </HoverCard>
-      {driveLink && (
-        <a
-          href={driveLink}
-          target="_blank"
-          rel="noreferrer"
-          onClick={(e) => e.stopPropagation()}
-          className="shrink-0 text-slate-400 hover:text-emerald-600"
-          title={t("records.openInDrive", "Открыть в Google Drive")}
-        >
-          <ExternalLink className="h-3 w-3" />
-        </a>
-      )}
-    </span>
-  );
+  return <ManagedFileViewer file={value} />;
 }
 
 /** A url cell: a link, plus a hover preview when it points to an image, pdf, or Google Drive file. */
@@ -13674,6 +13472,7 @@ function FileFieldInput({
   const filesUnresolvedNameText = useFilesText()("unresolvedName");
 
   const showName = source === savedSource;
+  const [picked, setPicked] = useState<{key: string; file: File} | null>(null);
 
   const handlePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -13682,6 +13481,7 @@ function FileFieldInput({
     setUploading(true);
     try {
       const res = await uploadFile(file, localFolderId);
+      setPicked({ key: `server:${res.path}`, file });
       onChange({
         kind: "server",
         path: res.path,
@@ -13704,6 +13504,7 @@ function FileFieldInput({
     try {
       const composed = composeDriveFileNameDetailed(file.name, activeTemplate, rowValues, uploaderUser?.email);
       const res = await uploadToGoogleDrive(file, driveFolderId, composed.name ?? undefined);
+      setPicked({ key: `drive:${res.fileId}`, file });
       onChange({
         kind: "gdrive",
         fileId: res.fileId,
@@ -13832,6 +13633,11 @@ function FileFieldInput({
         />
       )}
 
+      {showName && fileValue && !isLinkFile(fileValue) && (
+        <div className="col-span-full min-w-0 text-sm">
+          <ManagedFileViewer file={fileValue} local={picked?.key === fileKey ? picked?.file : undefined} />
+        </div>
+      )}
       {showName && fileValue && (
         <Input
           value={isLinkFile(fileValue) ? (fileValue.name ?? "") : fileValue.name}

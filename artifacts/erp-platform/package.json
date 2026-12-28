@@ -106,6 +106,7 @@
     "zod": "catalog:"
   },
   "dependencies": {
-    "@workspace/db": "workspace:*"
+    "@workspace/db": "workspace:*",
+    "jszip": "^3.10.1"
   }
 }

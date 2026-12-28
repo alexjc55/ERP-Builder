@@ -17,7 +17,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { AlertTriangle, Archive, ArchiveRestore, Check, ExternalLink, FileText, FolderOpen, Link2, Loader2, Lock, Pencil, Plus, RefreshCw, Upload, Users } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useLang } from "@/lib/i18n";
-import { openObjectInNewTab, openGDriveInNewTab } from "@/lib/storage";
+import { isFileValue, isLinkFile } from "@/lib/storage";
+import { ManagedFileViewer } from "./ManagedFileViewer";
 import {
   projectDocStrings, parseTags, isValidUrl, isDriveUrl, revisionFile, revisionName,
   errStatus, errText, uploadProjectDocumentFile, type ProjectDocStrings,
@@ -159,13 +160,14 @@ function DocumentRow({ doc, s, lang, busy, uploading, onEdit, onLink, onUpload, 
   const fileRef = useRef<HTMLInputElement>(null);
   const shared = doc.ownerId == null;
   const locale = lang === "he" ? "he-IL" : lang === "en" ? "en-GB" : "ru-RU";
+  const current = doc.revisions.find(r => r.id === doc.currentRevisionId);
   const revs = [...doc.revisions].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return (
     <li className={`rounded-lg border bg-white ${doc.archived ? "border-slate-200 opacity-60" : "border-slate-200"}`} data-testid={`project-doc-${doc.id}`}>
       <div className="flex flex-wrap items-start justify-between gap-2 px-3 py-2.5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="truncate text-sm font-medium text-slate-800" data-testid={`text-project-doc-title-${doc.id}`}>{doc.title}</span>
+            <span className="truncate text-sm font-medium text-slate-800" data-testid={`text-project-doc-title-${doc.id}`}>{current ? <DocumentFile file={revisionFile(current)} name={revisionName(current)} label={doc.title} /> : doc.title}</span>
             {doc.type && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">{doc.type}</span>}
             <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] ${shared ? "bg-sky-50 text-sky-700" : "bg-amber-50 text-amber-700"}`} data-testid={`badge-project-doc-scope-${doc.id}`}>
               {shared ? <Users className="h-3 w-3" /> : <Lock className="h-3 w-3" />}{shared ? s.shared : s.own}
@@ -204,12 +206,9 @@ function DocumentRow({ doc, s, lang, busy, uploading, onEdit, onLink, onUpload, 
               const f = revisionFile(r);
               return (
                 <li key={r.id} className={`flex items-center justify-between gap-2 rounded px-2 py-1 text-xs ${isCur ? "bg-emerald-50" : ""}`} data-testid={`row-project-doc-rev-${r.id}`}>
-                  <span className="flex min-w-0 items-center gap-2">
+                  <span className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                     <span className="font-mono text-slate-400">r{revs.length - i}</span>
-                    <button type="button" className="truncate text-start text-slate-700 hover:text-sky-700 hover:underline" onClick={() => openRevision(f)}>
-                      {revisionName(r)}
-                    </button>
-                    {(f.kind === "link" || f.kind === "gdrive") && <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" />}
+                    <DocumentFile file={f} name={revisionName(r)} />
                     <span className="shrink-0 text-slate-400">{new Date(r.createdAt).toLocaleString(locale)}</span>
                   </span>
                   {isCur ? (
@@ -227,10 +226,14 @@ function DocumentRow({ doc, s, lang, busy, uploading, onEdit, onLink, onUpload, 
   );
 }
 
-function openRevision(f: ReturnType<typeof revisionFile>) {
-  if (f.kind === "link" && f.url) { window.open(f.url, "_blank", "noopener"); return; }
-  if (f.kind === "gdrive") { if (f.webViewLink) window.open(f.webViewLink, "_blank", "noopener"); else if (f.fileId) void openGDriveInNewTab(f.fileId); return; }
-  if (f.path) void openObjectInNewTab(f.path);
+function DocumentFile({ file, name, label }: { file: ReturnType<typeof revisionFile>; name: string; label?: string }) {
+  const value = { ...file, name };
+  if (isFileValue(value) && !isLinkFile(value)) return <ManagedFileViewer file={value} label={label} />;
+  const url = file.url || file.webViewLink;
+  if (!url || !isValidUrl(url)) return <span className="truncate">{label || name}</span>;
+  return <a className="inline-flex min-w-0 max-w-full items-center gap-1 text-blue-600 hover:underline" href={url} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()}>
+    <span className="truncate">{label || name}</span><ExternalLink className="size-3 shrink-0" />
+  </a>;
 }
 
 function DocumentFormDialog({ state, recordId, s, canOwn, canShare, typeListId, tagOptions, onClose, onDone, onError }: {
